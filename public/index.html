@@ -67,7 +67,7 @@ function fit(){
   if(c.width!==W){c.width=W;c.height=W*1.9}
   K=W/200;bg=null;handCache={};
 }
-let gutT=0,ret=null,sink=0,launch=null,offX=0,offY=0;
+let nextCol=false,gutT=0,ret=null,sink=0,launch=null,offX=0,offY=0;
 let token,me,state,es,phase='idle',t=0,x=100,a=0,frames=null,f=0,hold=0,drop=1,clock=0,party=0,word='',bits=[],fall=[];
 const rack=()=>{const p=[[100,350,0]];for(let r=0;r<4;r++)for(let i=0;i<=r;i++)p.push([100+(i-r/2)*32,28-r*28,0]);return p};
 let shown=rack();
@@ -142,7 +142,7 @@ function aim(e){
 }
 function fire(){
   const power=+$('speed').value;drag=null;
-  launch={x,a,v:6*power,n:0,bx:x,by:350};
+  nextCol=true;launch={x,a,v:6*power,n:0,bx:x,by:350};
   phase='idle';pending=true;wind=0;drop=0;
   api('throw',{x,a,p:power,col}).catch(()=>{pending=false;launch=null;reset();render()});
   render();
@@ -181,8 +181,11 @@ function tick(){
     shown[0][0]+=offX;shown[0][1]+=offY;offX*=.85;offY*=.85;
     const slow=/STRIKE|TURKEY/.test(state.ev)&&fall.length;
     if(wind){if(!--wind)follow=30}else f+=slow?1/9:1/3;
-    if(f>=frames.length){ret={t:0,col:ballColor(who())};sink=Math.max(sink,1);frames=null;hold=110;celebrate();render()}
-  }else if(hold&&!--hold)reset();
+    if(f>=frames.length){ret={t:-50,col:ballColor(who())};sink=Math.max(sink,1);frames=null;hold=200;celebrate();render()}
+  }else if(hold){
+    if(--hold===100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
+    if(!hold){reset();if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}
+  }
   shown.forEach((o,i)=>{if(!o[2])return;if(fall[i]===undefined){const[X,Y]=P(o[0],o[1]);burst(X,Y-12,9,'#ffe9a0')}fall[i]=Math.min(1,(fall[i]||0)+.03)});
   if(follow)follow--;
   if((frames||pending)&&shown[0][1]<-95)sink++;else if(sink)sink++;
@@ -448,7 +451,7 @@ function returnBall(X,Y,r,col,turn){
   for(const[d,o]of[[0,.5],[.55,.5],[.3,.22]]){const q=turn+d,z=Math.cos(q);if(z>0)oval(X+(d===.3?r*.2:(d-.27)*r*.7),Y+Math.sin(q)*r*o*1.4,r*.11,r*.11*z,'#05030f')}
 }
 function returnMachine(){
-  if(!ret)return;
+  if(!ret||ret.t<0)return;
   const pts=railPath(),T=ret.t;
   // waits in the hood, speeds up down the rails, then eases into the rack and bumps
   const e=Math.max(0,Math.min(1,(T-28)/100)),s=e<.7?e*e/.7:1-(1-e)*(1-e)/.3;
@@ -460,6 +463,28 @@ function returnMachine(){
   returnBall(X,Y,5+5*s,ret.col,s*22);
   g.restore();
 }
+const ramp=(k,a,b)=>Math.max(0,Math.min(1,(k-a)/(b-a)));
+const sweepY=k=>60-ramp(k,55,95)*170;
+function setPin(ox,oy,i){
+  if(!hold){pin(ox,oy,i);return}
+  const k=200-hold;
+  if(k<100&&fall[i]){const y=sweepY(k);if(y>-100)pin(ox,Math.min(oy,y),i);return} // swept into the pit
+  const up=k<100?ramp(k,25,45):1-ramp(k,100,140);
+  g.save();g.translate(0,-45*up);pin(ox,oy,i);g.restore();
+}
+function pinsetter(){
+  if(!hold)return;
+  const k=200-hold,down=k<100?ramp(k,0,25)-ramp(k,25,45):ramp(k,100,140)-ramp(k,145,175),y=38+46*down;
+  // table with pin cups on two hydraulic rods
+  for(const x of[72,128]){g.fillStyle=lin(x-2,0,x+2,0,['#4a5068','#eef1f8','#4a5068']);g.fillRect(x-2,0,4,y)}
+  rrect(56,y,88,9,2,lin(0,y,0,y+9,['#e8ecf6','#8d95a8','#3b4256']),'#12141c',.6);
+  for(let i=0;i<7;i++){oval(64+i*12,y+10,4,2.6,'#1a1d26');oval(64+i*12,y+4,1,1,'#ffd24a')}
+  // sweep bar drops in front of the deck and rakes the fallen pins back
+  const show=ramp(k,40,55)-ramp(k,105,125);
+  if(show>0){const[X,Y,s]=P(100,k<100?sweepY(k):60-ramp(k,105,125)*60),top=Y-12*s-(1-show)*50;
+    for(const x of[-78,78]){g.fillStyle='#59607a';g.fillRect(X+x*s-1,0,2,top)}
+    rrect(X-90*s,top,180*s,9*s,2,lin(0,top,0,top+9*s,['#ff5b5b','#c8202c','#5a0d12']),'#12141c',.6)}
+}
 function draw(){
   const rolling=(frames||pending)&&!wind,aim=rolling?1+.3*Math.min(1,Math.max(0,(350-shown[0][1])/320)):party?1.3:1;
   zoom+=(aim-zoom)*.06;
@@ -468,26 +493,24 @@ function draw(){
   scene();
   backWall(rolling);
   returnMachine();
-  if(hold&&hold<55){const[X,Y,s]=P(100,60-hold*2.6);rrect(X-88*s,Y-3,176*s,6,3,lin(0,Y-3,0,Y+3,['#f4f6fc','#8d95a8','#3b4256']))}
   if(phase==='ang')aimArrows();
-  shown.forEach(([ox,oy],i)=>i&&mirror(ox,oy,i));
+  if(!hold)shown.forEach(([ox,oy],i)=>i&&mirror(ox,oy,i));
   shown.map((o,i)=>[...o,i]).sort((p,q)=>p[1]-q[1]).forEach(([ox,oy,,i])=>{
-    if(i){if(!(hold&&hold<55&&fall[i]&&oy<60-hold*2.6))pin(ox,oy,i);return}
+    if(i){setPin(ox,oy,i);return}
     if(wind||(held()&&!pending))return;
-    if(rolling&&!low){const[X,Y,s]=P(ox,oy);trail.push([X,Y-15*s,15*s]);if(trail.length>12)trail.shift();
-      trail.forEach(([tx,ty,tr],n)=>oval(tx,ty,tr*n/13,tr*n/13,`rgba(120,170,255,${n/40})`))}
-    if(sink){
-      if(sink<22){const[X,Y,s]=P(ox,Math.max(oy,-100));g.globalAlpha=1-sink/22;g.drawImage(ballSprite(true,ballColor(who())),X-15*s,Y-30*s+sink*1.4,30*s,30*s);g.globalAlpha=1}
+    if(sink){ // falls off the end of the lane into the pit
+      const[X,Y,sc]=P(ox,Math.max(oy,-100)),r=15*sc,drop_=sink*sink*.09*sc;
+      if(drop_<r*2.2){g.save();g.beginPath();g.rect(0,0,200,Y+1);g.clip();g.drawImage(ballSprite(true,ballColor(who())),X-r,Y-r*2+drop_,r*2,r*2);g.restore()}
       return;
     }
     const d=Math.max(0,Math.min(1,(ox<100?20-ox:ox-180)/11));
     if(!d){gutT=0;ball(ox,oy)}else{
       // drop over the lane edge, bounce twice on the channel floor, then roll along it
-      gutT++;const s=P(ox,oy)[2],hop=Math.abs(Math.sin(gutT/5))*5*Math.exp(-gutT/14),[x1,x2]=ox<100?[-6,18]:[182,206];
-      g.save();g.beginPath();[P(x1,400),P(x2,400),P(x2,-110),P(x1,-110)].forEach(p=>g.lineTo(p[0],p[1]));g.clip();
-      g.translate(0,(d*13-hop)*s);ball(ox,oy);g.restore();
+      gutT++;const s=P(ox,oy)[2],hop=Math.abs(Math.sin(gutT/5))*5*Math.exp(-gutT/14);
+      const[X,Y]=P(ox,oy);g.save();g.translate(X,Y+(d*9-hop)*s);g.scale(1-.2*d,1-.2*d);g.translate(-X,-Y);ball(ox,oy);g.restore();
     }
   });
+  pinsetter();
   swing();
   sparks.forEach((s,i)=>(!low||i%3===0)&&oval(s.x,s.y,1.6,1.6,s.c));
   g.restore();
