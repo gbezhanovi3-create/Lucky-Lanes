@@ -31,6 +31,8 @@ button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;borde
     <select id="skinTone"><option value="light">Light</option><option value="medium" selected>Medium</option><option value="tan">Tan</option><option value="deep">Deep</option></select>
     <label for="hand">Bowling hand</label>
     <select id="hand"><option value="right" selected>Right hand</option><option value="left">Left hand</option></select>
+    <label for="nailColor">Nail polish (female character)</label>
+    <select id="nailColor"><option value="rose">Rose pink</option><option value="red">Ruby red</option><option value="purple">Purple</option><option value="natural">Natural</option><option value="blue">Blue</option></select>
     <div class="profileHint">Your selection appears on the live scoreboard when it is your turn.</div>
   </div>
   <button class="big" id="solo">Play with computer</button>
@@ -58,7 +60,7 @@ button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;borde
 const $=id=>document.getElementById(id),g=$('c').getContext('2d');
 g.scale(3,3);
 let token,me,state,es,phase='idle',t=0,x=100,a=0,frames=null,f=0,hold=0,drop=1,clock=0,party=0,word='',bits=[],fall=[];
-let profile={gender:'male',hand:'right',skinTone:'medium'};
+let profile={gender:'male',hand:'right',skinTone:'medium',nailColor:'rose'};
 const rack=()=>{const p=[[100,350,0]];for(let r=0;r<4;r++)for(let i=0;i<=r;i++)p.push([100+(i-r/2)*32,118-r*28,0]);return p};
 let shown=rack();
 let wind=0,follow=0,zoom=1,trail=[],sparks=[],coins=[],bank=500;
@@ -71,7 +73,7 @@ async function api(path,data){
 }
 async function enter(opts){
   $('msg').textContent='Connecting…';
-  profile={gender:$('gender').value,hand:$('hand').value,skinTone:$('skinTone').value};
+  profile={gender:$('gender').value,hand:$('hand').value,skinTone:$('skinTone').value,nailColor:$('nailColor').value};
   if(!token){const u=await api('login',{name:$('name').value,...profile});token=u.token;me=u.id}
   else await api('updateProfile',profile);
   await api('join',opts);
@@ -183,23 +185,121 @@ function ball(ox,oy){
 }
 function hand(X,Y,r,alpha){
   g.save();g.globalAlpha=alpha;
+  // Mirror the complete hand, including skin details and accessories, for left-handed play.
   if(profile.hand==='left'){g.translate(X*2,0);g.scale(-1,1)}
-  const tones={light:['#c98d69','#f4c9a7','#a96e4f'],medium:['#a8643f','#f2b98d','#8d4f30'],tan:['#87502f','#d69a68','#65391f'],deep:['#542d20','#a96c49','#3a1d16']};
+  const tones={
+    light:{shadow:'#a96e4f',mid:'#d99d79',light:'#f8d2b4',highlight:'#ffe4cf'},
+    medium:{shadow:'#75412c',mid:'#bd805b',light:'#e7ad86',highlight:'#f8c9a6'},
+    tan:{shadow:'#60351f',mid:'#a96b43',light:'#d99a6b',highlight:'#efb88a'},
+    deep:{shadow:'#32190f',mid:'#75432d',light:'#a96c4b',highlight:'#c58a66'}
+  };
   const tone=tones[profile.skinTone]||tones.medium;
-  const w=g.createLinearGradient(X-20,0,X+30,0);w.addColorStop(0,tone[0]);w.addColorStop(.45,tone[1]);w.addColorStop(1,tone[2]);
-  const handWidth=profile.gender==='female'?.88:1.12;
-  g.strokeStyle=w;g.lineCap='round';
-  const line=(a,b,c,d,s)=>{g.lineWidth=s;g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()};
-  line(X+r*2.2,Y+110,X+r*.7,Y+r*.9,r*1.15*handWidth);
-  g.strokeStyle=profile.gender==='female'?'#c77aa8':'#222a55';
-  line(X+r*2.6,Y+135,X+r*1.9,Y+82,r*1.5*handWidth);
-  g.strokeStyle=w;
-  oval(X+r*.45,Y+r*.55,r*.8*handWidth,r*.7*handWidth,w);
-  line(X-r*.1,Y+r*.6,X-r*.95,Y-r*.05,r*.38*handWidth);
-  for(const[dx,dy]of[[0,-.45],[.4,-.4],[.75,-.2]])line(X+r*(dx+.25),Y+r*.5,X+r*dx,Y+r*dy,r*.32*handWidth);
-  if(profile.gender==='female'){
-    g.fillStyle='#e88cae';
-    for(const[dx,dy]of[[0,-.45],[.4,-.4],[.75,-.2]])oval(X+r*dx,Y+r*dy,Math.max(1,r*.09),Math.max(1,r*.07),'#f4a9c4');
+  const female=profile.gender==='female';
+  const width=female?.88:1.14;
+  const fingerWidth=female?.145:.19;
+  const skin=g.createLinearGradient(X-r*1.2,Y-r*.8,X+r*1.5,Y+r*1.5);
+  skin.addColorStop(0,tone.shadow);skin.addColorStop(.28,tone.mid);
+  skin.addColorStop(.68,tone.light);skin.addColorStop(1,tone.shadow);
+  const shine=g.createLinearGradient(X-r,Y-r,X+r,Y+r);
+  shine.addColorStop(0,'#ffffff38');shine.addColorStop(.5,'#ffffff08');shine.addColorStop(1,'#00000022');
+
+  const path=(draw,fill,stroke=null,lineWidth=1)=>{
+    g.beginPath();draw();if(fill){g.fillStyle=fill;g.fill()}
+    if(stroke){g.strokeStyle=stroke;g.lineWidth=lineWidth;g.lineCap='round';g.lineJoin='round';g.stroke()}
+  };
+  const capsule=(x1,y1,x2,y2,w)=>{
+    g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);
+    g.lineWidth=w;g.lineCap='round';g.strokeStyle=skin;g.stroke();
+    g.lineWidth=Math.max(1,w*.22);g.strokeStyle='#ffffff25';g.stroke();
+  };
+  const detail=(x1,y1,x2,y2,w,color)=>{
+    g.beginPath();g.moveTo(x1,y1);g.quadraticCurveTo((x1+x2)/2,(y1+y2)/2-1,x2,y2);
+    g.lineWidth=w;g.lineCap='round';g.strokeStyle=color;g.stroke();
+  };
+
+  // Forearm and cuff/sleeve.
+  capsule(X+r*.72,Y+r*.82,X+r*2.15,Y+110,r*1.03*width);
+  path(()=>{
+    g.moveTo(X+r*1.48,Y+r*.92);g.lineTo(X+r*2.03,Y+78);
+    g.lineTo(X+r*2.58,Y+132);g.lineTo(X+r*2.18,Y+148);g.closePath();
+  },female?'#a94f91':'#26345f','#ffffff35',1);
+  // Cuff seam gives the clothing a separate material from the hand.
+  detail(X+r*1.88,Y+91,X+r*2.38,Y+137,Math.max(1,r*.055),'#ffffff75');
+
+  // Palm silhouette with a rounded heel and a gentle highlight.
+  g.save();g.translate(X+r*.48,Y+r*.47);g.rotate(-.18);
+  g.beginPath();g.ellipse(0,0,r*.83*width,r*.72*width,0,0,Math.PI*2);
+  g.fillStyle=skin;g.fill();g.strokeStyle='#5b3024aa';g.lineWidth=Math.max(1,r*.045);g.stroke();
+  g.beginPath();g.ellipse(-r*.16,-r*.19,r*.48*width,r*.19*width,-.18,0,Math.PI*2);
+  g.fillStyle=shine;g.fill();
+  g.restore();
+
+  // Four separately shaped fingers. Individual widths, joints and highlights make
+  // the fingers visibly textured instead of reading as one flat mitten.
+  const fingers=[
+    {bx:.02,by:.02,tx:-.68,ty:-.66,len:.0},
+    {bx:.28,by:-.02,tx:-.30,ty:-.91},
+    {bx:.52,by:.02,tx:.12,ty:-.87},
+    {bx:.70,by:.15,tx:.47,ty:-.61}
+  ];
+  fingers.forEach((f,i)=>{
+    const bx=X+r*f.bx*width,by=Y+r*f.by;
+    const tx=X+r*f.tx*width,ty=Y+r*f.ty;
+    const w=r*fingerWidth*(i===0?.94:i===3?.88:1);
+    g.beginPath();g.moveTo(bx,by);
+    g.quadraticCurveTo(bx+(tx-bx)*.18-w*.35,by+(ty-by)*.48,tx,ty);
+    g.lineWidth=w;g.lineCap='round';g.strokeStyle=skin;g.stroke();
+    // Narrow reflected edge along each finger.
+    g.beginPath();g.moveTo(bx-w*.18,by-w*.15);
+    g.quadraticCurveTo(bx+(tx-bx)*.24-w*.25,by+(ty-by)*.48-w*.22,tx-w*.13,ty-w*.12);
+    g.lineWidth=Math.max(1,w*.18);g.strokeStyle='#fff2df55';g.stroke();
+    // Knuckle pads and joint creases.
+    [0.34,0.67].forEach((t,j)=>{
+      const kx=bx+(tx-bx)*t,ky=by+(ty-by)*t;
+      g.beginPath();g.ellipse(kx,ky,w*.48,w*.29,-.35,0,Math.PI*2);
+      g.fillStyle='#ffffff18';g.fill();
+      detail(kx-w*.28,ky+w*.12,kx+w*.27,ky+w*.04,Math.max(1,r*.025),'#653b2c70');
+    });
+    // Fingertip and nail bed.
+    g.beginPath();g.arc(tx,ty,w*.52,0,Math.PI*2);
+    g.fillStyle=tone.light;g.fill();
+    if(female){
+      const polish={rose:'#e889ae',red:'#d94355',purple:'#9a72dc',natural:'#f4c6b3',blue:'#55aee8'};
+      const nail=polish[profile.nailColor]||polish.rose;
+      g.save();g.translate(tx,ty);g.rotate(-.18);
+      g.beginPath();g.ellipse(0,-w*.05,w*.28,w*.43,0,0,Math.PI*2);
+      g.fillStyle=nail;g.fill();g.strokeStyle='#ffffff88';g.lineWidth=Math.max(.7,r*.018);g.stroke();
+      g.beginPath();g.ellipse(-w*.07,-w*.17,w*.09,w*.13,0,0,Math.PI*2);
+      g.fillStyle='#ffffff80';g.fill();g.restore();
+    } else {
+      // Subtle natural nail edge on the male model, not glossy polish.
+      g.beginPath();g.ellipse(tx,ty-w*.08,w*.19,w*.28,-.15,0,Math.PI*2);
+      g.fillStyle='#f0c5a5aa';g.fill();
+    }
+  });
+
+  // Thumb crossing the near side of the palm.
+  capsule(X-r*.05,Y+r*.43,X-r*.66,Y-r*.05,r*.34*width);
+  g.beginPath();g.arc(X-r*.66,Y-r*.05,r*.17*width,0,Math.PI*2);
+  g.fillStyle=tone.light;g.fill();
+
+  // Palm creases, fine skin folds and subtle pores.
+  detail(X-r*.08,Y+r*.48,X+r*.55,Y+r*.55,Math.max(1,r*.035),'#70422f66');
+  detail(X+r*.12,Y+r*.67,X+r*.62,Y+r*.59,Math.max(1,r*.025),'#70422f55');
+  detail(X+r*.16,Y+r*.15,X+r*.53,Y+r*.24,Math.max(1,r*.022),'#fff0df55');
+  for(let i=0;i<9;i++){
+    const px=X+r*(-.22+(i%3)*.23),py=Y+r*(.20+Math.floor(i/3)*.18);
+    g.beginPath();g.arc(px,py,Math.max(.45,r*.012),0,Math.PI*2);
+    g.fillStyle=i%2?'#5b30242b':'#fff4e52b';g.fill();
+  }
+
+  // Optional jewelry on the female hand; male wrist keeps a sport-band look.
+  if(female){
+    g.beginPath();g.ellipse(X+r*.68,Y+r*.78,r*.44,r*.13,-.15,0,Math.PI*2);
+    g.strokeStyle='#f3d6e8';g.lineWidth=Math.max(1,r*.07);g.stroke();
+  } else {
+    g.beginPath();g.ellipse(X+r*.68,Y+r*.78,r*.48,r*.15,-.15,0,Math.PI*2);
+    g.strokeStyle='#b8c7df';g.lineWidth=Math.max(1,r*.055);g.stroke();
   }
   g.restore();
 }
