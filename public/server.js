@@ -1,0 +1,134 @@
+// Lucky Lanes online server. Play chips only. No dependencies.
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const users=new Map(),rooms=new Map();
+const T=[[7,1.3],[9,2],[10,4]];
+
+function simulate(x,a,hard){
+  const pins=[];
+  for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:118-r*28,vx:0,vy:0,r:7,m:1,down:false});
+  a+=(Math.random()-.5)*(hard?.14:.03);
+  const ball={x,y:350,vx:Math.sin(a)*6,vy:-Math.cos(a)*6,r:13,m:4,gut:false},frames=[];
+  const hit=(p,q)=>{
+    let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=p.r+q.r-d;
+    if(o<=0||!d)return;
+    dx/=d;dy/=d;p.x-=dx*o/2;p.y-=dy*o/2;q.x+=dx*o/2;q.y+=dy*o/2;
+    const v=(p.vx-q.vx)*dx+(p.vy-q.vy)*dy;
+    if(v<=0)return;
+    const j=1.85*v/(1/p.m+1/q.m);
+    p.vx-=j*dx/p.m;p.vy-=j*dy/p.m;q.vx+=j*dx/q.m;q.vy+=j*dy/q.m;p.down=q.down=true;
+  };
+  for(let t=0;t<150;t++){
+    for(let s=0;s<3;s++){
+      for(const o of [ball,...pins]){o.x+=o.vx/3;o.y+=o.vy/3}
+      if(!ball.gut&&ball.y>140&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx=0;ball.x=ball.x<100?9:191}
+      if(!ball.gut)pins.forEach(p=>hit(ball,p));
+      pins.forEach((p,i)=>pins.slice(i+1).forEach(q=>hit(p,q)));
+    }
+    pins.forEach(p=>{p.vx*=.96;p.vy*=.96});
+    if(t%3===0)frames.push([ball,...pins].map(o=>[Math.round(o.x),Math.round(o.y),o.down?1:0]));
+  }
+  return{frames,n:pins.filter(p=>p.down).length};
+}
+
+const view=r=>({code:r.code,turn:r.players[r.turn]?.id,
+  players:r.players.map(u=>({id:u.id,name:u.name,chips:u.chips,net:u.net})),
+  log:r.log,
+  top:[...users.values()].sort((a,b)=>b.net-a.net).slice(0,10).map(u=>({name:u.name,net:u.net}))});
+function send(r,extra){
+  const msg=`data: ${JSON.stringify({...view(r),...extra})}\n\n`;
+  r.players.forEach(u=>u.res?.write(msg));
+}
+function next(r){
+  clearTimeout(r.timer);
+  r.turn=r.players.length?(r.turn+1)%r.players.length:0;
+  arm(r);
+}
+function arm(r){
+  clearTimeout(r.timer);
+  const p=r.players[r.turn];
+  if(p?.bot)r.timer=setTimeout(()=>{
+    try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,stake:Math.random()<.5?10:25,target:Math.random()<.7?0:1},p)}
+    catch{next(r);send(r)}
+  },8000);
+  else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},30000);
+}
+function leave(u){
+  const r=rooms.get(u.room);if(!r)return;
+  const i=r.players.indexOf(u);if(i<0)return;
+  r.players.splice(i,1);u.room=null;
+  if(!r.players.some(p=>!p.bot)){clearTimeout(r.timer);rooms.delete(r.code);return}
+  if(i<r.turn)r.turn--;
+  r.turn%=r.players.length;arm(r);send(r);
+}
+function join(u,code,open){
+  leave(u);
+  let r=code?rooms.get(code):open?[...rooms.values()].find(r=>r.open&&r.players.length<6):null;
+  if(code&&!r)throw'No room with that code.';
+  if(r&&r.players.length>=6)throw'That room is full.';
+  if(!r){
+    let c;do c=crypto.randomBytes(3).toString('hex').toUpperCase();while(rooms.has(c));
+    r={code:c,open,players:[],turn:0,log:[],busy:0};rooms.set(c,r);
+  }
+  r.players.push(u);u.room=r.code;
+  if(r.players.length===1)arm(r);
+  return r;
+}
+const api={
+  login({name}){
+    const token=crypto.randomUUID(),id=crypto.randomUUID().slice(0,8);
+    users.set(token,{id,name:String(name||'Player').slice(0,12),chips:500,net:0,room:null});
+    return{token,id};
+  },
+  leave(d,u){leave(u);return{}},
+  join({code,open,bot},u){
+    const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open);
+    if(bot){r.solo=true;r.players.push({id:'bot',name:'Computer',chips:500,net:0,room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
+  throw({x,a,stake,target},u){
+    const r=rooms.get(u.room);
+    if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
+    if(Date.now()<r.busy)throw'Wait for the ball to stop.';
+    if(u.chips<1)u.chips=500;
+    const hard=stake==='all',bet=hard?u.chips:Math.min(u.chips,[10,25,100].includes(stake)?stake:10);
+    if(!T[target]||!Number.isFinite(x)||!Number.isFinite(a))throw'Bad throw.';
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.24,Math.min(.24,a)),hard);
+    const win=s.n>=T[target][0]?Math.floor(bet*T[target][1]):0;
+    u.chips+=win-bet;u.net+=win-bet;
+    r.log=[{name:u.name,n:s.n,bet,win},...r.log].slice(0,10);
+    r.busy=Date.now()+3000;next(r);send(r,{frames:s.frames});
+    return{};
+  }
+};
+http.createServer((req,res)=>{
+  const url=new URL(req.url,'http://x');
+  if(url.pathname==='/events'){
+    const u=users.get(url.searchParams.get('token')),r=u&&rooms.get(u.room);
+    if(!r){res.writeHead(404);return res.end()}
+    res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});
+    u.res=res;send(r);
+    req.on('close',()=>{if(u.res===res){u.res=null;setTimeout(()=>{if(!u.res)leave(u)},15000)}});
+    return;
+  }
+  const fn=url.pathname.slice(5);
+  if(req.method==='POST'&&url.pathname.startsWith('/api/')&&Object.hasOwn(api,fn)){
+    let body='';
+    req.on('data',d=>{body+=d;if(body.length>2000)req.destroy()});
+    req.on('end',()=>{
+      let code=200,out;
+      try{
+        const d=JSON.parse(body||'{}'),u=users.get(d.token);
+        if(fn!=='login'&&!u)throw'Please reload and sign in again.';
+        out=api[fn](d,u);
+      }catch(e){code=400;out={error:typeof e==='string'?e:'Bad request.'}}
+      res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(out));
+    });
+    return;
+  }
+  const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/.well-known/assetlinks.json':'application/json'};
+  if(Object.hasOwn(files,url.pathname)){
+    const file=path.join(__dirname,'public',path.basename(url.pathname));
+    if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
+    res.writeHead(200,{'Content-Type':files[url.pathname]});return fs.createReadStream(file).pipe(res);
+  }
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+  fs.createReadStream(path.join(__dirname,'public','index.html')).pipe(res);
+}).listen(process.env.PORT||3000,()=>console.log('Lucky Lanes running'));
