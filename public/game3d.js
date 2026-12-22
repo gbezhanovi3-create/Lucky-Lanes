@@ -1,17 +1,26 @@
 // Real 3D lane (plain WebGL). Keeps game rules, input, hand and scoreboard from index.html.
 (()=>{
-const cv=document.createElement('canvas'),gl=cv.getContext('webgl',{antialias:true});if(!gl)return;
+const cv=document.createElement('canvas'),gl=cv.getContext('webgl',{antialias:true,stencil:true});if(!gl)return;
 const C=$('c');C.parentNode.insertBefore(cv,C);cv.style.cssText='position:absolute;border-radius:14px;pointer-events:none';
 C.style.position='relative';C.style.zIndex=1;$('balls').style.zIndex=2;
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
 gl.attachShader(pr,sh(35633,`attribute vec3 p,n;uniform mat4 V,M;varying vec3 N,L,W;void main(){L=p;vec4 w=M*vec4(p,1.);W=w.xyz;N=mat3(M)*n;gl_Position=V*w;}`));
-gl.attachShader(pr,sh(35632,`precision mediump float;uniform vec3 c,E;uniform int m;varying vec3 N,L,W;
+gl.attachShader(pr,sh(35632,`#define END_Z -15.05
+#define LEN_Z 19.05
+precision mediump float;uniform vec3 c,E;uniform int m;uniform float al;uniform sampler2D tx;varying vec3 N,L,W;
 void main(){vec3 n=normalize(N),b=c,v=normalize(E-W),l=normalize(vec3(.3,1.,.4));float s=.15,q=40.;
-if(m==1){float i=floor(W.x*19.);b*=.86+.2*fract(sin(i*91.7)*437.)+.04*sin(W.z*3.+i*7.+sin(W.x*60.));s=.5;q=90.;b+=vec3(.16)*pow(max(0.,sin(W.x*1.21+1.57)),30.)*smoothstep(-1.,-6.,W.z);}
+float lx=mod(W.x+2.6,5.2)-2.6,gloss=0.;
+if(m==1){b=texture2D(tx,vec2(lx/4.1+.5,(W.z-END_Z)/LEN_Z)).rgb;s=.12;q=60.;
+float ex=abs(lx);b*=1.-.42*smoothstep(1.82,2.04,ex);b+=vec3(.12,.09,.05)*smoothstep(.02,0.,abs(ex-2.015));
+float oil=(1.-smoothstep(.7,1.85,ex))*smoothstep(-13.,-8.,W.z);
+vec3 r=reflect(-v,n);vec3 h=W+r*(3.2/max(r.y,.08));
+float lamp=exp(-pow(mod(h.x+2.6,5.2)-2.6,2.)*5.)*(.25+.75*pow(.5+.5*cos(h.z*1.5),6.));
+float fr=.35+.65*pow(1.-max(dot(n,v),0.),3.);
+gloss=oil*(lamp*fr*.55+.05*exp(-lx*lx*3.));}
 if(m==2){if(abs(L.y-.70)<.018||abs(L.y-.76)<.018)b=vec3(.75,.03,.07);s=.6;}
 if(m==4){b=mix(b*.65,b*1.3+.22,smoothstep(.2,.95,sin(L.x*7.+sin(L.y*6.)*3.+L.z*5.)));if(abs(dot(L,vec3(.62,.5,.6)))<.07)b=vec3(1.,.8,.25);s=1.;q=70.;}
 float d=.5+.55*max(dot(n,l),0.);vec3 o=m==3?b:b*d+s*pow(max(dot(n,normalize(l+v)),0.),q);
-gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(22.,38.,length(E-W))),1.);}`));
+o+=gloss*vec3(1.,.93,.78);gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(22.,38.,length(E-W))),al);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
 const U=k=>gl.getUniformLocation(pr,k),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
 gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
@@ -73,6 +82,47 @@ function machine(o,k,keep,pins){
   });
 }
 const shuffled=()=>[0,1,2,3,4,5].map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]),myRack=shuffled();
+// lane surface: painted once, then reused every frame
+const LEN=4-END,uAl=U('al');gl.uniform1f(uAl,1);
+function laneTexture(){
+  const W=512,H=2048,c=document.createElement('canvas');c.width=W;c.height=H;const q=c.getContext('2d');
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const X=x=>(x/4.1+.5)*W,Z=z=>(z-END)/LEN*H,bw=W/39;
+  for(let i=0;i<39;i++){const x=i*bw,maple=i>8&&i<30;
+    q.fillStyle=`hsl(${31+rnd()*6},${56+rnd()*12}%,${(maple?58:52)+rnd()*9}%)`;q.fillRect(x,0,bw+1,H);
+    for(let k=0;k<70;k++){q.fillStyle=rnd()<.6?`rgba(110,58,18,${.05+rnd()*.14})`:`rgba(255,226,170,${.05+rnd()*.13})`;q.fillRect(x+rnd()*(bw-1),rnd()*H-100,.5+rnd()*1.3,60+rnd()*420)}
+    for(let y=rnd()*500;y<H;y+=380+rnd()*520){q.fillStyle='#4a26083a';q.fillRect(x,y,bw,1.2)}
+    q.fillStyle='#4a26086a';q.fillRect(x,0,1,H);q.fillStyle='#fff0c830';q.fillRect(x+1,0,.8,H)}
+  for(let k=0;k<16;k++){const x=rnd()*W,y=rnd()*H,g=q.createRadialGradient(0,0,0,0,0,5);g.addColorStop(0,'#532a0c99');g.addColorStop(1,'#532a0c00');
+    q.save();q.translate(x,y);q.scale(.8,3+rnd()*4);q.fillStyle=g;q.beginPath();q.arc(0,0,5,0,7);q.fill();q.restore()}
+  // scuffs on the pin deck
+  for(let k=0;k<220;k++){const x=X((rnd()-.5)*3.6),y=Z(wz(28)+.5-rnd()*3);q.strokeStyle=`rgba(45,28,20,${.05+rnd()*.16})`;q.lineWidth=.5+rnd()*1.6;q.beginPath();q.moveTo(x,y);q.lineTo(x+(rnd()-.5)*14,y-rnd()*26);q.stroke()}
+  const inlay=(draw)=>{q.save();q.translate(0,1.5);q.fillStyle='#ffe8b866';draw();q.restore();q.fillStyle='#3b1b0ce0';draw()};
+  for(let j=-3;j<4;j++){const x=X(j*.5),z=-4.6+Math.abs(j)*.25;inlay(()=>{q.beginPath();q.moveTo(x,Z(z-.34));q.lineTo(x+7,Z(z+.14));q.lineTo(x-7,Z(z+.14));q.fill()})}
+  const dot=(x,z,r)=>inlay(()=>{q.beginPath();q.ellipse(X(x),Z(z),r,r*1.5,0,0,7);q.fill()});
+  for(let j=-2;j<3;j++){dot(j*.6,.45,5);dot(j*.6,-2,3.5)}
+  inlay(()=>q.fillRect(0,Z(-.55),W,7));
+  // wear through the lacquer
+  for(let k=0;k<2600;k++){q.fillStyle=rnd()<.5?'#ffffff14':'#3a1c0612';q.fillRect(rnd()*W,rnd()*H,1,1+rnd()*7)}
+  return c;
+}
+{const t=gl.createTexture();gl.bindTexture(3553,t);gl.texImage2D(3553,0,6408,6408,5121,laneTexture());gl.generateMipmap(3553);
+  gl.texParameteri(3553,10241,9987);gl.texParameteri(3553,10242,33071);gl.texParameteri(3553,10243,33071);
+  const x=gl.getExtension('EXT_texture_filter_anisotropic');if(x)gl.texParameterf(3553,x.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
+const floors=()=>{for(let i=-2;i<3;i++)box(i*5.2,-.25,(4+END)/2,4.1,.5,LEN,[.82,.58,.31],1)};
+// faint mirror image of pins and balls, clipped to the wood
+function reflections(mineBall){
+  gl.enable(2960);gl.stencilFunc(519,1,255);gl.stencilOp(7680,7680,7681);floors();
+  gl.clear(256);gl.stencilFunc(514,1,255);gl.stencilOp(7680,7680,7680);
+  gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.uniform1f(uAl,.24);
+  const flip=(o,b)=>{if(b.gone||b.h<-.1)return;const l=Math.hypot(b.dx,b.dy)||1,cy=.4*Math.abs(Math.cos(b.t))+.17*Math.abs(Math.sin(b.t));
+    put(PINM,mul(S(1,-1,1),mul(T(o+wx(b.x),cy+b.h,wz(b.y)),mul(R(b.dy/l,-b.dx/l,b.t),T(0,-.4,0)))),[.96,.94,.9],2)};
+  if(!hold)mine.forEach(b=>flip(0,b));
+  for(const l of NBS){if(l.k===null)l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92)put(BALL,mul(T(l.o+wx(l.b.x),-.31,wz(l.b.y)),S(.31,.31,.31)),hex(COLORS[l.col]||[45,95,200]),4)}
+  if(mineBall)put(BALL,mul(T(wx(mineBall[0]),-.31,wz(mineBall[1])),S(.31,.31,.31)),hex(mineBall[2]||[45,95,200]),4);
+  gl.disable(3042);gl.disable(2960);gl.uniform1f(uAl,1);
+  gl.clear(256);gl.colorMask(false,false,false,false);floors();gl.colorMask(true,true,true,true);
+}
 // ball return machine: lit track, spinning lift wheel, hood
 const hue=h=>[0,4.2,2.1].map(d=>.55+.45*Math.cos(h+d));
 function returner(o,t,col,rack=myRack){const x=o-2.5,chrome=[.78,.8,.86],shell=[.16,.17,.22],
@@ -153,12 +203,12 @@ draw=function(){
   camZ+=((rolling?-(5+EXTRA)*Math.min(1,Math.max(0,(350-by)/340)):hold?-(3.5+EXTRA):0)-camZ)*.05;
   const E=[0,3.3,3+camZ],t=-.33,c=Math.cos(t),s=Math.sin(t),f=1.48,
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.004,-1,0,0,-.2,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
-  V=mul(proj,view);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);gl.clearColor(.04,.02,.1,1);gl.clear(16640);
+  V=mul(proj,view);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);gl.clearColor(.04,.02,.1,1);gl.clear(17664);
+  {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(!held()||pending)&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
+  floors();
   const len=4-END,mid=(4+END)/2;
   for(let i=-2;i<3;i++){const o=i*5.2;
-    box(o,-.25,mid,4.1,.5,len,[.82,.58,.31],1);
     for(const e of[-1,1]){box(o+e*2.27,-.33,mid-.8,.44,.3,len+1.6,[.09,.1,.14]);box(o+e*2.55,-.08,mid,.14,.3,len,[.35,.2,.12]);box(o+e*2.06,.005,mid,.03,.02,len,[.2,.75,1],3);box(o+e*2.55,.6,END-1,.14,1.8,2,[.12,.1,.2])}
-    for(let j=-3;j<4;j++)box(o+j*.5,.004,-4.6+Math.abs(j)*.25,.09,.008,.34,[.25,.12,.04],3);
     box(o,-2.2,END-1,4.8,.1,2,[.02,.02,.03],3);box(o,-.4,END-2,5,3.6,.1,[.14,.03,.07]);
     box(o,2.7,END+.2,5.1,1.5,.2,[.1,.07,.2]);box(o,1.96,END+.32,5.1,.07,.02,i%2?[1,.35,.65]:[.2,.75,1],3);
     if(Math.abs(i)>1)SPOTS.forEach((_,k)=>drawPin(o,body(k)));
