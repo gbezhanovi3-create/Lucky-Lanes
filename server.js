@@ -43,12 +43,20 @@ function next(r){
   r.turn=r.players.length?(r.turn+1)%r.players.length:0;
   arm(r);
 }
-function arm(r){clearTimeout(r.timer);r.timer=setTimeout(()=>{next(r);send(r)},30000)}
+function arm(r){
+  clearTimeout(r.timer);
+  const p=r.players[r.turn];
+  if(p?.bot)r.timer=setTimeout(()=>{
+    try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,stake:Math.random()<.5?10:25,target:Math.random()<.7?0:1},p)}
+    catch{next(r);send(r)}
+  },8000);
+  else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},30000);
+}
 function leave(u){
   const r=rooms.get(u.room);if(!r)return;
   const i=r.players.indexOf(u);if(i<0)return;
   r.players.splice(i,1);u.room=null;
-  if(!r.players.length){clearTimeout(r.timer);rooms.delete(r.code);return}
+  if(!r.players.some(p=>!p.bot)){clearTimeout(r.timer);rooms.delete(r.code);return}
   if(i<r.turn)r.turn--;
   r.turn%=r.players.length;arm(r);send(r);
 }
@@ -71,7 +79,10 @@ const api={
     users.set(token,{id,name:String(name||'Player').slice(0,12),chips:500,net:0,room:null});
     return{token,id};
   },
-  join({code,open},u){const r=join(u,String(code||'').trim().toUpperCase(),!!open);setTimeout(()=>send(r),50);return{code:r.code}},
+  leave(d,u){leave(u);return{}},
+  join({code,open,bot},u){
+    const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open);
+    if(bot){r.solo=true;r.players.push({id:'bot',name:'Computer',chips:500,net:0,room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,stake,target},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
