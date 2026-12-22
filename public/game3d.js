@@ -239,7 +239,15 @@ let V,pk=0,cheered=false,chase=0;
 // synthesised sound and music (no audio files needed)
 const live=()=>sound&&ac&&ac.state==='running';
 function tone(f,d,v=.1,type='sine',at=0,to=f){if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.setValueAtTime(f,t);q.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);q.connect(a).connect(ac.destination);q.start(t);q.stop(t+d)}
-const oldCrash=crash;crash=(pan,n,pw=1,own=false)=>{oldCrash(pan,n,pw,own);if(!own)return;for(let i=0;i<4+n;i++){const at=i<3?i*.012:Math.random()*.5,f=700+Math.random()*1700;tone(f,.05,.12,'square',at,f*.45);tone(f*.4,.14,.1,'triangle',at)}};
+const oldCrash=crash;crash=(pan,n,pw=1,own=false)=>{if(!own){oldCrash(pan,n,pw,own);return}
+  noiseSound(1.5,7500,Math.min(.9,.55+pw*.2),pan,(d,len)=>{const sr=ac.sampleRate;
+    const clack=(t,f,v,k)=>{const at=t*sr|0;for(let i=0;i<sr*k*6&&at+i<len;i++){const s=i/sr,e=Math.exp(-s/k);
+      d[at+i]+=v*e*(Math.sin(6.283*f*s)*.6+Math.sin(6.283*f*2.76*s)*.3*Math.exp(-s/(k*.4))+(Math.random()*2-1)*.7*Math.exp(-s/.004))}};
+    clack(0,95,.9,.09);clack(0,620,.7,.035); // ball meets the head pin
+    const hits=6+n*4;for(let i=0;i<hits;i++){const t=.015+Math.random()**1.7*(.35+n*.07);clack(t,480+Math.random()*900,.5*(1-t*.7),.02+Math.random()*.025)}
+    for(let i=0;i<n;i++)clack(.45+Math.random()*.7,330+Math.random()*300,.14,.03); // pins settling in the pit
+    let max=1;for(let i=0;i<len;i++)max=Math.max(max,Math.abs(d[i]));for(let i=0;i<len;i++)d[i]/=max});
+};
 const oldThud=thud;thud=k=>{oldThud(k);if(k==='gutter'){tone(300,.3,.15,'sawtooth',.1,200);tone(200,.6,.15,'sawtooth',.4,90)}};
 function cues(a,k){const at=n=>a<n&&k>=n;
   if(at(2)||at(176))tone(90,.45,.2,'square',0,150);
@@ -260,7 +268,6 @@ function party_(w){
   else if(/SPARE/.test(w)){notes([659,880,1109],.11,.3,.16,'triangle');notes([1319,1760],.09,.18,.08,'sine',.35);cheer(1.2,.3)}
   else if(/GUTTER/.test(w)){tone(311,.3,.14,'triangle',.2,294);tone(262,.8,.14,'triangle',.5,165)}}
 let threw=false,turnWas=null;
-let rl;function rumble(on){if(!live()){return}if(!rl){const q=ac.createOscillator(),lp=ac.createBiquadFilter(),a=ac.createGain();q.type='sawtooth';q.frequency.value=48;lp.frequency.value=180;a.gain.value=0;q.connect(lp).connect(a).connect(ac.destination);q.start();rl=a}rl.gain.setTargetAtTime(on?.35:0,ac.currentTime,.08)}
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 // music: plays the MP3 files in public/music; without any, the built-in beat plays. Mute is per player.
 let music=true,beat=0,songs=[],song=0;try{music=localStorage.getItem('music')!=='off'}catch{}
@@ -291,7 +298,6 @@ draw=function(){
   Object.assign(cv.style,{left:C.offsetLeft+'px',top:C.offsetTop+'px',width:C.clientWidth+'px',height:C.clientHeight+'px'});
   if(cv.width!==C.width||cv.height!==C.height){cv.width=C.width;cv.height=C.height;gl.viewport(0,0,cv.width,cv.height)}
   const rolling=(frames||pending)&&!wind,by=shown[0][1];
-  if(!sound||$('game').hidden)rumble(false);
   camZ+=((rolling?Math.max(-EXTRA,Math.min(0,wz(by)+3.4)):hold?-EXTRA:0)-camZ)*(rolling?.1:.05);
   // chase camera: while the ball rolls, drop low behind it and lean toward its side
   chase+=((rolling&&shown[0][0]>-500?1:0)-chase)*.06;
@@ -351,7 +357,7 @@ draw=function(){
   if(!wind&&!hold&&(!held()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);
     if(rolling&&y>-80&&bx>=18&&bx<=182){const c=COLORS[ballColor(who())]?hex(COLORS[ballColor(who())]):[.3,.6,1]; // motion trail
       for(let i=1;i<10;i++){const yy=y+i*6;if(yy>270)break;const s=.3*(1-i*.09);glow(BALL,mul(T(wx(bx),.31,wz(yy)),S(s,s,s)),c,3,.34-i*.033)}}}
-  returner(0,ret?ret.t:0,ret?ret.col:0);rumble(rolling&&y>-92);
+  returner(0,ret?ret.t:0,ret?ret.col:0);
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
   if(state&&!frames&&!hold&&state.turn!==turnWas){turnWas=state.turn;if(turnWas===me&&!state.over)notes([880,1175],.12,.2,.1,'sine')} // your turn
