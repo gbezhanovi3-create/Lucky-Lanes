@@ -222,10 +222,10 @@ neighbourTick=function(){
   }
 };
 let mine=SPOTS.map((_,i)=>body(i)),last=0,fallT=0,roll=0,camZ=0,keep=null,leanX=0,shake=0,landed=false;
-function drawBall(o,x,y,col,fall,spin){
+function drawBall(o,x,y,col,fall,spin,rest){
   const r=.31,over=y<-92;let h=r,z=wz(y);
   // the ball leaves the hand in the air, drops onto the lane and takes one small bounce
-  const q=(350-y)/70;if(q<1)h+=1.3*(1-q*q);else if(q<1.6)h+=.22*Math.sin((q-1)/.6*Math.PI);
+  const q=(350-y)/70;if(rest){}else if(q<1)h+=1.3*(1-q*q);else if(q<1.6)h+=.22*Math.sin((q-1)/.6*Math.PI);
   spin=(wz(350)-z)/r;
   if(!over&&x>=18&&x<=182)decal(o+wx(x),z,0,.38,.38,.6); // shadow
   if(over){z=Math.max(wz(-128),END-Math.min(fall,30)*.045);h=r-.0045*fall*fall}
@@ -247,11 +247,33 @@ function cues(a,k){const at=n=>a<n&&k>=n;
   if(at(44)||at(142)){tone(900,.07,.15,'square',0,200);tone(120,.2,.3,'triangle')}
   if(at(72)||at(102))tone(70,.9,.18,'sawtooth',0,120)}
 function fanfare(big){(big?[523,659,784,1047,784,1047]:[392,523]).forEach((f,i)=>tone(f,.25,.14,'square',i*.11))}
+// fun effects, all made in code; the Sound button mutes them
+const notes=(list,gap,d=.22,v=.14,type='square',at=0)=>list.forEach((f,i)=>tone(f,d,v,type,at+i*gap));
+const cheer=(len,v)=>noiseSound(len,2600,v,0,(d,n)=>{let p=0;for(let i=0;i<n;i++){const w=Math.random()*2-1,env=Math.min(1,i/(n*.15))*(1-i/n);d[i]=((w-p)*.5+(Math.random()<.002?w*3:0))*env;p=w}}); // crowd and claps
+const whoosh=()=>{noiseSound(.45,1400,.5,0,(d,n)=>{for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n)**2});tone(420,.35,.08,'sine',0,110);tone(110,.18,.25,'sine',.32,50)};
+function party_(w){
+  if(/WINS|FINAL|DRAW/.test(w)){const lost=/WINS/.test(w)&&state?.over&&state.over.scores[0].id!==me;
+    if(lost){notes([392,370,349],.28,.3,.14,'sawtooth');tone(330,.9,.14,'sawtooth',.84,247)}
+    else{notes([523,523,523,659,784,659,784,1047],.13,.24);notes([262,330,392,523],.26,.4,.1,'triangle');cheer(3,.55)}}
+  else if(/TURKEY/.test(w)){notes([523,659,784,1047,1319,1568],.08);[0,.16,.32].forEach(t=>tone(600,.12,.16,'sawtooth',.6+t,300));cheer(2.5,.5)}
+  else if(/STRIKE/.test(w)){tone(200,.4,.2,'sawtooth',0,1600);notes([784,988,1175,1568],.1,.25,.14,'square',.35);cheer(2,.45)}
+  else if(/SPARE/.test(w)){notes([659,880,1109],.11,.3,.16,'triangle');notes([1319,1760],.09,.18,.08,'sine',.35);cheer(1.2,.3)}
+  else if(/GUTTER/.test(w)){tone(311,.3,.14,'triangle',.2,294);tone(262,.8,.14,'triangle',.5,165)}}
+let threw=false,turnWas=null;
 let rl;function rumble(on){if(!live()){return}if(!rl){const q=ac.createOscillator(),lp=ac.createBiquadFilter(),a=ac.createGain();q.type='sawtooth';q.frequency.value=48;lp.frequency.value=180;a.gain.value=0;q.connect(lp).connect(a).connect(ac.destination);q.start();rl=a}rl.gain.setTargetAtTime(on?.35:0,ac.currentTime,.08)}
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
-let music=true,beat=0;const mb=document.createElement('button');mb.textContent='Music: On';$('snd').after(mb);
-mb.onclick=()=>{music=!music;mb.textContent='Music: '+(music?'On':'Off')};
-setInterval(()=>{if(!music||$('game').hidden||!live())return;const b=beat++%32,root=[110,87,131,98][b>>3];
+// music: plays the MP3 files in public/music; without any, the built-in beat plays. Mute is per player.
+let music=true,beat=0,songs=[],song=0;try{music=localStorage.getItem('music')!=='off'}catch{}
+const track=new Audio();track.volume=.45;
+const mb=document.createElement('button'),nb=document.createElement('button');nb.textContent='Next song';nb.hidden=true;$('snd').after(mb,nb);
+const label=()=>mb.textContent='Music: '+(music?'On':'Off');label();
+const sync=()=>{if(!songs.length)return;if(music&&!$('game').hidden&&!document.hidden){if(track.paused)track.play().catch(()=>{})}else track.pause()};
+const play=i=>{song=(i+songs.length)%songs.length;track.src='/music/'+encodeURIComponent(songs[song]);sync()};
+track.onended=()=>play(song+1);nb.onclick=()=>play(song+1);
+mb.onclick=()=>{music=!music;label();try{localStorage.setItem('music',music?'on':'off')}catch{}sync()};
+fetch('/music/list').then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)&&l.length){songs=l;nb.hidden=l.length<2;play(Math.random()*l.length|0)}}).catch(()=>{});
+setInterval(sync,500);document.addEventListener('visibilitychange',sync);
+setInterval(()=>{if(songs.length||!music||$('game').hidden||!live())return;const b=beat++%32,root=[110,87,131,98][b>>3];
   if(b%2===0)tone(root,.22,.09,'triangle');else tone(6000,.03,.012,'square');
   if(b%4===0)tone(130,.14,.16,'sine',0,45);
   tone(root*[4,5,6,8,6,5,4,6][b%8],.18,.025,'square')},250);
@@ -318,11 +340,13 @@ draw=function(){
   }
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
-  if(!wind&&!hold&&(!held()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll);
+  if(!wind&&!hold&&(!held()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);
     if(rolling&&y>-80&&bx>=18&&bx<=182){const c=COLORS[ballColor(who())]?hex(COLORS[ballColor(who())]):[.3,.6,1]; // motion trail
       for(let i=1;i<10;i++){const yy=y+i*6;if(yy>270)break;const s=.3*(1-i*.09);glow(BALL,mul(T(wx(bx),.31,wz(yy)),S(s,s,s)),c,3,.34-i*.033)}}}
   returner(0,ret?ret.t:0,ret?ret.col:0);rumble(rolling&&y>-92);
-  if(party&&!cheered)fanfare(/STRIKE|TURKEY|SPARE|WINS|FINAL/.test(word));cheered=party>0;
+  if(party&&!cheered)party_(word);cheered=party>0;
+  if(rolling&&!threw)whoosh();threw=!!rolling;
+  if(state&&!frames&&!hold&&state.turn!==turnWas){turnWas=state.turn;if(turnWas===me&&!state.over)notes([880,1175],.12,.2,.1,'sine')} // your turn
   // overlay: aim arrows, hand, scoreboard, celebration
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,C.width,C.height);g.setTransform(K,0,0,K,0,0);
   if(phase==='ang')aimArrows();
