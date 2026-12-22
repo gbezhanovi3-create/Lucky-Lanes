@@ -60,6 +60,19 @@ body{font-family:Outfit,system-ui,sans-serif}
 #chatform button{margin:0;background:#e8347c;color:#fff}
 #chat[hidden]{display:none}
 #toast{position:absolute;left:12px;right:12px;top:52px;z-index:2;background:#10142ae6;border:1px solid #35c8ff;border-radius:12px;padding:8px 12px;pointer-events:none;overflow-wrap:anywhere}
+/* full-screen lane: canvas uses the whole screen, controls float on top of it */
+#game{padding:0;gap:0;width:min(100vw,60vh);width:min(100vw,60dvh);background:#0b0e1f}
+#game>.row:first-child{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:2;padding:3px 4px}
+#game>.row:first-child button{padding:5px 9px}
+#game #wrap{position:absolute;inset:0;justify-content:flex-end}
+#game #wrap canvas{width:min(100%,calc(100vh * 10 / 19));width:min(100%,calc(100dvh * 10 / 19));height:auto;aspect-ratio:10/19;max-height:100%;border-radius:0!important;box-shadow:none}
+#game #balls{position:absolute;left:0;right:0;bottom:calc(42px + env(safe-area-inset-bottom,0px));margin:0;gap:10px;z-index:2}
+#game #balls button{width:32px;height:32px}
+#game>.chips{position:absolute;left:6px;right:6px;bottom:calc(4px + env(safe-area-inset-bottom,0px));z-index:2;margin:0;padding:3px;background:#161b36cc}
+#game>.chips button{padding:5px 2px}
+#game #hint{position:absolute;left:8px;top:25%;max-width:58%;z-index:2;margin:0;padding:4px 12px;font-size:13px;min-height:0;pointer-events:none;background:#161b36dd}
+#online .chips button{background:none;color:#aab3d4;border:0}
+#online .chips button[aria-pressed=true]{background:#35c8ff;color:#06111f}
 </style>
 <div id="lobby">
 <h2>Lucky Lanes</h2>
@@ -71,7 +84,7 @@ body{font-family:Outfit,system-ui,sans-serif}
   <button class="big" id="solo">Play with computer</button>
   <button class="big" id="friends">Play with friends</button>
   <div id="online" hidden>
-    <button id="create">Create private room</button><button id="quick">Play with anyone</button><br>
+    <select id="rounds"><option value="10" selected>10 rounds</option><option value="5">5 rounds</option></select><button id="create">Create private room</button><button id="quick">Play with anyone</button><br>
     <input id="code" maxlength="6" placeholder="Room code"><button id="join">Join</button>
   </div>
 </div>
@@ -134,7 +147,7 @@ async function recover(){
 async function enter(opts){
   $('msg').textContent='Connecting…';
   if(!token){const u=await api('login',{name:$('name').value});token=u.token;me=u.id}
-  await api('join',{...opts,name:$('name').value,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value});
+  await api('join',{...opts,name:$('name').value,rounds:+$('rounds').value,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value});
   $('msg').textContent='';
   $('lobby').hidden=true;$('game').hidden=false;$('panel').hidden=true;$('msg').textContent='';launch=null;pending=false;
   lastOpts=opts;$('invite').hidden=!!opts.bot;resetChat();
@@ -622,13 +635,13 @@ function swing(){
   g.save();if(released())g.globalAlpha=1-launch.n/14;g.translate(snap(X),snap(Y));if(u.lefty)g.scale(-1,1);
   g.drawImage(handCache[key+ballColor(u)],-333*k,-338*k,1150*k,1500*k);g.restore();
 }
-function totals(r){const out=[];let i=0,sum=0;for(let f=0;f<10;f++){
+function totals(r,N=10){const out=[];let i=0,sum=0;for(let f=0;f<N;f++){
   const t=r.slice(i,i+3),strike=t[0]===10,spare=!strike&&t[0]+t[1]===10,need=strike||spare?3:2;
   const m=(v,prev)=>v===undefined?'':prev!==undefined&&prev<10&&prev+v===10?'/':v===10?'X':v||'-';
   let marks;
-  if(f<9){marks=strike?'X':m(t[0])+''+m(t[1],t[0])}
+  if(f<N-1){marks=strike?'X':m(t[0])+''+m(t[1],t[0])}
   else marks=m(t[0])+''+m(t[1],t[0]===10?undefined:t[0])+m(t[2],t[0]===10&&t[1]<10?t[1]:undefined);
-  let total='';if(t.length>=need||(f===9&&t.length===2&&!strike&&!spare)){sum+=t.slice(0,need).reduce((a,b)=>a+b,0);total=sum}
+  let total='';if(t.length>=need||(f===N-1&&t.length===2&&!strike&&!spare)){sum+=t.slice(0,need).reduce((a,b)=>a+b,0);total=sum}
   out.push([marks,total]);i+=strike?1:2}return out}
 function board(){
   g.fillStyle=lin(0,0,0,9,['#05060a','#171a27']);g.fillRect(0,0,200,9);
@@ -646,20 +659,20 @@ function board(){
   g.textAlign='left';g.font='bold 3.8px system-ui';g.fillStyle=clock%60<40?'#ff4d5e':'#7a2430';g.fillText('\u25cf LIVE',8,30.5);
   g.fillStyle='#8fe4ff';g.fillText(frames||pending?'ROLLING\u2026':'LANE 7',24,30.5);g.textAlign='center';
   g.fillStyle=lin(0,25,0,48,['#ffffff17','#ffffff00']);g.fillRect(4.5,25.5,191,22);
-  g.textAlign='center';g.fillStyle='#b9c6e0';g.font='5px system-ui';for(let f=0;f<10;f++)g.fillText(f+1,55+f*12.6,31);
+  g.textAlign='center';g.fillStyle='#b9c6e0';g.font='5px system-ui';const N=state?.rounds||10,W=126/N;for(let f=0;f<N;f++)g.fillText(f+1,48.7+(f+.5)*W,31);
   if(!state)return;
   const all=state.players,cur=who()||all[0],two=all.length>2?[cur,all[(all.indexOf(cur)+1)%all.length]]:[...all].sort((a,b)=>a.g<b.g?1:-1);
   two.forEach((u,n)=>{
-    const y=34+n*26,on=u===cur,c=u.g==='f'?'#ff6bb5':'#4aa8ff',T=totals(u.rolls||[]),hide=frames&&on;
+    const y=34+n*26,on=u===cur,c=u.g==='f'?'#ff6bb5':'#4aa8ff',T=totals(u.rolls||[],N),hide=frames&&on;
     oval(13,y+8,7.5,7.5,c+'30');g.fillStyle=c;g.font='bold 12px system-ui';g.fillText(u.g==='f'?'♀':'♂',13,y+12);
     g.font='4.5px system-ui';g.fillText(u.name.slice(0,8),13,y+20);
     const row=g.createLinearGradient(0,y,0,y+22);row.addColorStop(0,on?'#24618a':'#14304c');row.addColorStop(1,on?'#123450':'#0a1a2e');
     g.fillStyle=row;g.fillRect(23,y,173,22);
     g.fillStyle='#fff';g.textAlign='left';g.font='bold 5px system-ui';g.fillText(u.name.slice(0,9),25,y+13,22);g.textAlign='center';
     g.strokeStyle='#6fb9e088';g.lineWidth=.4;g.strokeRect(23,y,173,22);
-    const cf=T.findIndex(t=>!Number(t[1]));T.forEach(([mk,tot],f)=>{const X=48.7+f*12.6;if(on&&f===cf){g.fillStyle='#ffd35c77';g.fillRect(X,y,12.6,22)}g.strokeRect(X,y,12.6,22);g.strokeRect(X,y+11,12.6,11);
-      if(hide)return;g.fillStyle='#fff';g.font='bold 6px system-ui';g.fillText([...String(mk)].join(' '),X+6.3,y+8,11.6);
-      g.fillStyle='#cfe8ff';g.font='5.5px system-ui';g.fillText(tot,X+6.3,y+19)});
+    const cf=T.findIndex(t=>!Number(t[1]));T.forEach(([mk,tot],f)=>{const X=48.7+f*W;if(on&&f===cf){g.fillStyle='#ffd35c77';g.fillRect(X,y,W,22)}g.strokeRect(X,y,W,22);g.strokeRect(X,y+11,W,11);
+      if(hide)return;g.fillStyle='#fff';g.font='bold 6px system-ui';g.fillText([...String(mk)].join(' '),X+W/2,y+8,W-1);
+      g.fillStyle='#cfe8ff';g.font='5.5px system-ui';g.fillText(tot,X+W/2,y+19)});
     g.fillStyle='#ffd35c';g.font='bold 8px system-ui';g.fillText((!hide&&T.map(t=>t[1]).filter(Number).pop())||0,185.5,y+14);
     if(on){g.strokeStyle='#ffc44d40';g.lineWidth=3;g.strokeRect(23,y,173,22);g.strokeStyle='#ffc44d';g.lineWidth=1;g.strokeRect(23,y,173,22)}
   });
