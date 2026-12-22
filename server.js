@@ -90,7 +90,7 @@ function arm(r){
   if(p?.bot)r.timer=setTimeout(()=>{
     try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,},p)}
     catch{next(r);send(r)}
-  },15000);
+  },19000); // leaves time to watch the computer get ready
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
 }
 function leave(u){
@@ -117,6 +117,13 @@ function join(u,code,open,solo,rounds){
   return r;
 }
 const api={
+  // live aim: pass the shooter's position to everyone else in the room
+  aim({x,a,pull,ph},u){
+    const r=rooms.get(u.room);
+    if(!r||r.players[r.turn]!==u||![x,a,pull].every(Number.isFinite))return{};
+    const msg=`event: aim\ndata: ${JSON.stringify({by:u.id,x:Math.max(35,Math.min(165,x)),a:Math.max(-.3,Math.min(.3,a)),pull:Math.max(0,Math.min(1,pull)),ph:ph==='ang'?'ang':'pos'})}\n\n`;
+    r.players.forEach(p=>{if(p!==u)p.res?.write(msg)});return{};
+  },
   again(d,u){
     const r=rooms.get(u.room);
     if(!r)throw'This room has closed.';
@@ -196,7 +203,16 @@ http.createServer((req,res)=>{
     });
     return;
   }
-  const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
+  if(url.pathname.startsWith('/music/')){
+    const dir=path.join(__dirname,'public','music');
+    let list=[];try{list=fs.readdirSync(dir).filter(f=>/\.mp3$/i.test(f)).sort()}catch{}
+    if(url.pathname==='/music/list'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-cache'});return res.end(JSON.stringify(list))}
+    let name='';try{name=decodeURIComponent(url.pathname.slice(7))}catch{}
+    if(!list.includes(name)){res.writeHead(404);return res.end()}
+    res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':fs.statSync(path.join(dir,name)).size});
+    return fs.createReadStream(path.join(dir,name)).pipe(res);
+  }
+  const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
