@@ -8,10 +8,31 @@ canvas{width:min(100%,36vh);border-radius:14px;box-shadow:0 0 24px #6a55e088}
 button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;border:0}
 .big,#go{width:100%;background:#ff6b9b;font-weight:bold}
 [hidden]{display:none}
+.profile{background:#171d36;border:1px solid #454d78;border-radius:12px;padding:10px;margin:10px 0;text-align:left}
+.profile label{display:block;font-size:13px;color:#b9c2e8;margin:7px 2px 2px}
+.profile select,.profile input{width:100%;box-sizing:border-box;background:#f5f5ff;color:#15182b}
+#scoreboard{background:linear-gradient(180deg,#10182d,#26385c);border:2px solid #55d9ff;border-radius:12px;padding:9px;margin:8px 0 10px;box-shadow:0 0 16px #35d6ff66}
+#scoreboardTitle{font-size:11px;letter-spacing:2px;color:#70e8ff;font-weight:900}
+#scoreboardTurn{font-size:19px;font-weight:900;color:#ffe45c;margin:4px}
+#scoreboardPlayers{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+.scorePlayer{background:#080d1c;border:1px solid #64749b;border-radius:8px;padding:5px 8px;font-size:12px;min-width:85px}
+.scorePlayer.active{border:2px solid #ffe45c;box-shadow:0 0 10px #ffe45c88}
+.scorePlayer .genderIcon{font-size:17px;margin-right:4px}
+.profileHint{font-size:11px;color:#aeb8df;margin-top:5px}
 </style>
 <h2>Lucky Lanes</h2>
 <div id="lobby">
   <input id="name" maxlength="12" placeholder="Your name">
+  <div class="profile">
+    <b>CHARACTER & HAND SETTINGS</b>
+    <label for="gender">Character</label>
+    <select id="gender"><option value="male">♂ Male character</option><option value="female">♀ Female character</option></select>
+    <label for="skinTone">Skin tone</label>
+    <select id="skinTone"><option value="light">Light</option><option value="medium" selected>Medium</option><option value="tan">Tan</option><option value="deep">Deep</option></select>
+    <label for="hand">Bowling hand</label>
+    <select id="hand"><option value="right" selected>Right hand</option><option value="left">Left hand</option></select>
+    <div class="profileHint">Your selection appears on the live scoreboard when it is your turn.</div>
+  </div>
   <button class="big" id="solo">Play with computer</button>
   <button class="big" id="friends">Play with friends</button>
   <div id="online" hidden>
@@ -21,6 +42,11 @@ button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;borde
 </div>
 <div id="game" hidden>
   <button id="back">‹ Main menu</button> Room: <b id="room"></b><br>
+  <div id="scoreboard" aria-live="polite">
+    <div id="scoreboardTitle">LUCKY LANES • LIVE MATCH BOARD</div>
+    <div id="scoreboardTurn">Waiting for players…</div>
+    <div id="scoreboardPlayers"></div>
+  </div>
   <canvas id="c" width="600" height="1140"></canvas>
   <button id="go">Waiting</button>
   <select id="stake"><option>10</option><option>25</option><option>100</option><option value="all">All in (harder)</option></select>
@@ -32,6 +58,7 @@ button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;borde
 const $=id=>document.getElementById(id),g=$('c').getContext('2d');
 g.scale(3,3);
 let token,me,state,es,phase='idle',t=0,x=100,a=0,frames=null,f=0,hold=0,drop=1,clock=0,party=0,word='',bits=[],fall=[];
+let profile={gender:'male',hand:'right',skinTone:'medium'};
 const rack=()=>{const p=[[100,350,0]];for(let r=0;r<4;r++)for(let i=0;i<=r;i++)p.push([100+(i-r/2)*32,118-r*28,0]);return p};
 let shown=rack();
 let wind=0,follow=0,zoom=1,trail=[],sparks=[],coins=[],bank=500;
@@ -44,7 +71,9 @@ async function api(path,data){
 }
 async function enter(opts){
   $('msg').textContent='Connecting…';
-  if(!token){const u=await api('login',{name:$('name').value});token=u.token;me=u.id}
+  profile={gender:$('gender').value,hand:$('hand').value,skinTone:$('skinTone').value};
+  if(!token){const u=await api('login',{name:$('name').value,...profile});token=u.token;me=u.id}
+  else await api('updateProfile',profile);
   await api('join',opts);
   $('msg').textContent='Play chips only. No real money.';
   $('lobby').hidden=true;$('game').hidden=false;
@@ -64,7 +93,19 @@ function render(){
   const mine=state.turn===me;
   if(!mine)phase='idle';
   $('room').textContent=state.code;
-  list('players',state.players.map(p=>(p.id===state.turn?'▶ ':'')+p.name+(p.id===me?' (you)':'')+': '+p.chips+' chips, profit '+p.net));
+  list('players',state.players.map(p=>(p.id===state.turn?'▶ ':'')+(p.gender==='female'?'♀ ':'♂ ')+p.name+(p.id===me?' (you)':'')+': '+p.chips+' chips, profit '+p.net));
+  const active=state.players.find(p=>p.id===state.turn);
+  $('scoreboardTurn').textContent=active
+    ? (active.gender==='female'?'♀':'♂')+'  '+active.name+' — '+(active.id===me?'YOUR TURN':'NOW PLAYING')
+    : 'Waiting for players…';
+  $('scoreboardPlayers').replaceChildren(...state.players.map(p=>{
+    const el=document.createElement('div');
+    el.className='scorePlayer'+(p.id===state.turn?' active':'');
+    const icon=document.createElement('span');icon.className='genderIcon';icon.textContent=p.gender==='female'?'♀':'♂';
+    const name=document.createElement('b');name.textContent=p.name;
+    const chips=document.createElement('div');chips.textContent=p.chips+' chips';
+    el.append(icon,name,chips);return el;
+  }));
   list('log',state.log.map(h=>h.name+': '+h.n+' pins, bet '+h.bet+', won '+h.win));
   list('top',state.top.map(p=>p.name+': '+p.net));
   $('go').disabled=!mine||!!frames;
@@ -142,14 +183,24 @@ function ball(ox,oy){
 }
 function hand(X,Y,r,alpha){
   g.save();g.globalAlpha=alpha;
-  const w=g.createLinearGradient(X-20,0,X+30,0);w.addColorStop(0,'#a8643f');w.addColorStop(.45,'#f2b98d');w.addColorStop(1,'#8d4f30');
+  if(profile.hand==='left'){g.translate(X*2,0);g.scale(-1,1)}
+  const tones={light:['#c98d69','#f4c9a7','#a96e4f'],medium:['#a8643f','#f2b98d','#8d4f30'],tan:['#87502f','#d69a68','#65391f'],deep:['#542d20','#a96c49','#3a1d16']};
+  const tone=tones[profile.skinTone]||tones.medium;
+  const w=g.createLinearGradient(X-20,0,X+30,0);w.addColorStop(0,tone[0]);w.addColorStop(.45,tone[1]);w.addColorStop(1,tone[2]);
+  const handWidth=profile.gender==='female'?.88:1.12;
   g.strokeStyle=w;g.lineCap='round';
   const line=(a,b,c,d,s)=>{g.lineWidth=s;g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()};
-  line(X+r*2.2,Y+110,X+r*.7,Y+r*.9,r*1.15);
-  g.strokeStyle='#222a55';line(X+r*2.6,Y+135,X+r*1.9,Y+82,r*1.5);g.strokeStyle=w;
-  oval(X+r*.45,Y+r*.55,r*.8,r*.7,w);
-  line(X-r*.1,Y+r*.6,X-r*.95,Y-r*.05,r*.38);
-  for(const[dx,dy]of[[0,-.45],[.4,-.4],[.75,-.2]])line(X+r*(dx+.25),Y+r*.5,X+r*dx,Y+r*dy,r*.32);
+  line(X+r*2.2,Y+110,X+r*.7,Y+r*.9,r*1.15*handWidth);
+  g.strokeStyle=profile.gender==='female'?'#c77aa8':'#222a55';
+  line(X+r*2.6,Y+135,X+r*1.9,Y+82,r*1.5*handWidth);
+  g.strokeStyle=w;
+  oval(X+r*.45,Y+r*.55,r*.8*handWidth,r*.7*handWidth,w);
+  line(X-r*.1,Y+r*.6,X-r*.95,Y-r*.05,r*.38*handWidth);
+  for(const[dx,dy]of[[0,-.45],[.4,-.4],[.75,-.2]])line(X+r*(dx+.25),Y+r*.5,X+r*dx,Y+r*dy,r*.32*handWidth);
+  if(profile.gender==='female'){
+    g.fillStyle='#e88cae';
+    for(const[dx,dy]of[[0,-.45],[.4,-.4],[.75,-.2]])oval(X+r*dx,Y+r*dy,Math.max(1,r*.09),Math.max(1,r*.07),'#f4a9c4');
+  }
   g.restore();
 }
 function swing(){
