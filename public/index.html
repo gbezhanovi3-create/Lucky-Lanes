@@ -70,8 +70,18 @@ function reset(){const st=state?.players.find(p=>p.id===state.turn)?.standing;sh
 function burst(x,y,n,c){for(let i=0;i<n;i++)sparks.push({x,y,vx:Math.random()*4-2,vy:Math.random()*4-2.5,life:25+Math.random()*20,c:c||`hsl(${Math.random()*360},95%,65%)`})}
 async function api(path,data){
   const res=await fetch('/api/'+path,{method:'POST',body:JSON.stringify({token,...data})}),j=await res.json();
-  if(!res.ok){if(/sign in/.test(j.error))token=null;$('msg').textContent=j.error;throw j.error}
+  if(!res.ok){if(/sign in/.test(j.error)){token=null;recover()}$('msg').textContent=j.error;throw j.error}
   return j;
+}
+let lastOpts=null,recovering=false;
+async function recover(){
+  if(!lastOpts||recovering)return;recovering=true;
+  try{
+    try{await enter(lastOpts)}catch{if(!lastOpts)return;await enter({})}
+    $('msg').textContent='Connection was lost. New game started.';
+    setTimeout(()=>{if(lastOpts)$('msg').textContent=''},4000);
+  }catch{setTimeout(recover,3000)}
+  finally{recovering=false}
 }
 async function enter(opts){
   $('msg').textContent='Connecting…';
@@ -79,8 +89,10 @@ async function enter(opts){
   await api('join',{...opts,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value});
   $('msg').textContent='Play chips only. No real money.';
   $('lobby').hidden=true;$('game').hidden=false;$('panel').hidden=true;$('msg').textContent='';launch=null;pending=false;
+  lastOpts=opts;
   frames=null;phase='idle';hold=party=0;lastTurn=null;reset();es?.close();
   es=new EventSource('/events?token='+token);
+  es.onerror=e=>{if(e.target===es&&es.readyState===2)recover()};
   es.onmessage=e=>{state=JSON.parse(e.data);if(state.frames){reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
     if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*launch.n,205)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
     else{wind=48;offX=offY=0}
@@ -92,7 +104,7 @@ $('friends').onclick=()=>$('online').hidden=!$('online').hidden;
 $('create').onclick=()=>enter({});
 $('quick').onclick=()=>enter({open:true});
 $('join').onclick=()=>$('code').value.trim()?enter({code:$('code').value}):$('msg').textContent='Enter a room code.';
-$('back').onclick=()=>{wind=follow=party=0;pending=false;coins=[];sparks=[];es?.close();es=null;state=null;frames=null;phase='idle';$('game').hidden=true;$('lobby').hidden=false;launch=null;$('msg').textContent='Play chips only. No real money.';api('leave').catch(()=>{})};
+$('back').onclick=()=>{lastOpts=null;wind=follow=party=0;pending=false;coins=[];sparks=[];es?.close();es=null;state=null;frames=null;phase='idle';$('game').hidden=true;$('lobby').hidden=false;launch=null;$('msg').textContent='Play chips only. No real money.';api('leave').catch(()=>{})};
 function list(id,rows){$(id).replaceChildren(...rows.map(s=>Object.assign(document.createElement('div'),{textContent:s})))}
 function render(){
   if(!state)return;
@@ -105,7 +117,7 @@ function render(){
   const busy=frames||pending;
   if(!mine||busy)drag=null;
   $('c').style.touchAction=mine&&!busy?'none':'auto';
-  $('hint').textContent=busy?'Rolling…':!mine?'Waiting for turn':{idle:'Pick a colour, then tap the lane',pos:'Tap to lock the ball',ang:'Pull down to aim, let go to throw'}[phase];
+  $('hint').textContent=busy?'Rolling…':!mine?'Waiting for turn':{idle:'Pick a colour, then tap the lane',pos:'Tap to lock the ball',ang:'Slide to aim, pull down, push up to throw'}[phase];
   $('balls').hidden=!mine||!!busy||phase!=='idle';
 }
 const COLORS=[null,[215,35,45],[25,160,80],[245,125,20],[75,75,85],[235,60,160]];
@@ -113,36 +125,34 @@ COLORS.forEach((c,n)=>{const b=Object.assign(document.createElement('button'),{a
 // tap to start, tap to lock, then pull down like a slingshot and let go
 let drag=null;
 const canAct=()=>state&&state.turn===me&&!frames&&!pending;
-// farther pull = more power; moving the finger around turns the arrow
+// slide left/right = turn the arrow, pull down = power, push forward = throw
 function aim(e){
-  const w=e.target.clientWidth,dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-  drag.p=Math.max(0,Math.min(1,(dy/w-.06)/.44));drag.ok=dy/w>.06;
-  a=drag.ok?Math.max(-.24,Math.min(.24,Math.atan2(-dx,dy)*.6)):0;
+  const w=e.target.clientWidth,dx=e.clientX-drag.x,dy=(e.clientY-drag.y)/w;
+  if(dy>=drag.deep-.02){ // aim is frozen while pushing forward, so the push cannot bend it
+    a=Math.max(-.3,Math.min(.3,drag.a0+dx/w*.9));
+    if(dy>drag.deep){drag.deep=dy;drag.ok=dy>.07;drag.p=Math.max(0,Math.min(1,(dy-.07)/.4))}
+  }else if(drag.ok&&drag.deep-dy>.12)fire();
 }
-$('c').onpointerdown=e=>{
-  if(!e.isPrimary||!canAct())return;
-  e.target.setPointerCapture(e.pointerId);
-  drag={x:e.clientX,y:e.clientY,p:0,ok:false,aiming:phase==='ang'};
-};
-$('c').onpointermove=e=>{if(drag&&drag.aiming&&e.isPrimary)aim(e)};
-$('c').onpointercancel=()=>{drag=null;a=0};
-$('c').onpointerup=e=>{
-  const d=drag;
-  if(!d||!e.isPrimary||!canAct()){drag=null;return}
-  const tap=Math.hypot(e.clientX-d.x,e.clientY-d.y)<12;
-  if(!d.aiming){
-    drag=null;if(!tap)return;
-    if(phase==='idle'){phase='pos';t=0;a=0;hold=party=0;reset();drop=0}
-    else if(phase==='pos')phase='ang';
-    a=0;render();return;
-  }
-  aim(e);drag=null;
-  if(!d.ok){a=0;return} // not pulled far enough: cancel
-  const power=.6+.9*d.p,s=$('stake').value;
+function fire(){
+  const power=.6+.9*drag.p,s=$('stake').value;drag=null;
   launch={x,a,v:6*power,n:0,bx:x,by:350};
   phase='idle';pending=true;wind=0;drop=0;
   api('throw',{x,a,p:power,stake:s==='all'?s:+s,target:+$('target').value,col}).catch(()=>{pending=false;launch=null;reset();render()});
   render();
+}
+$('c').onpointerdown=e=>{
+  if(!e.isPrimary||!canAct())return;
+  e.target.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,y:e.clientY,a0:a,p:0,deep:0,ok:false,aiming:phase==='ang'};
+};
+$('c').onpointermove=e=>{if(drag&&drag.aiming&&e.isPrimary&&canAct())aim(e)};
+$('c').onpointercancel=()=>drag=null;
+$('c').onpointerup=e=>{
+  const d=drag;drag=null;
+  if(!d||d.aiming||!e.isPrimary||!canAct()||Math.hypot(e.clientX-d.x,e.clientY-d.y)>=12)return;
+  if(phase==='idle'){phase='pos';t=0;hold=party=0;reset();drop=0}
+  else if(phase==='pos')phase='ang';
+  a=0;render();
 };
 function celebrate(){
   const h=state?.log[0];if(!h)return;
