@@ -200,21 +200,21 @@ function returner(o,t,col,rack=myRack){const x=o-2.5,chrome=[.78,.8,.86],shell=[
       ball(.69,-5.62+.51*e-bump,c,e*5)}}}
 // neighbouring lanes: same collision physics as the server
 function newLane(o){const l={o,rack:shuffled(),pins:SPOTS.map((_,i)=>body(i)),wait:Math.random()*240};newBall(l);return l}
-function newBall(l){l.col=((l.col??(Math.random()*6|0))+1+(Math.random()*5|0))%6;l.rt=l.col;const v=3.6+Math.random()*3.4,a=(Math.random()-.5)*.09;l.b={x:100+Math.random()*50-25,y:350,vx:Math.sin(a)*v,vy:-Math.cos(a)*v,r:13,m:4};l.t=0;l.out=0;l.k=null;l.loud=false}
+function newBall(l){l.col=((l.col??(Math.random()*6|0))+1+(Math.random()*5|0))%6;l.rt=l.col;const v=3.6+Math.random()*3.4,a=(Math.random()-.5)*.09;l.b={x:100+Math.random()*50-25,y:350,vx:Math.sin(a)*v,vy:-Math.cos(a)*v,r:13,m:4};l.pace=.45+Math.random()*.55;l.t=0;l.out=0;l.k=null;l.loud=false} // every throw has its own speed
 function collide(p,q){let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=(p.m?p.r:7)+(q.m?q.r:7)-d;if(o<=0||!d)return false;dx/=d;dy/=d;
   p.x-=dx*o/2;p.y-=dy*o/2;q.x+=dx*o/2;q.y+=dy*o/2;const v=(p.vx-q.vx)*dx+(p.vy-q.vy)*dy;if(v<=0)return false;
   const a=p.m||1,b=q.m||1,j=1.85*v/(1/a+1/b);p.vx-=j*dx/a;p.vy-=j*dy/a;q.vx+=j*dx/b;q.vy+=j*dy/b;
   for(const n of[p,q])if(!n.m&&!n.hit)hitPin(n,n.vx,n.vy);return true}
-const NBS=[newLane(-5.2),newLane(5.2)],NB_PACE=.4; // neighbours' ball and pins move at about your lane's speed
+const NBS=[newLane(-5.2),newLane(5.2)];
 neighbourTick=function(){
   if($('game').hidden)return;
   for(const l of NBS){
     if(l.wait>0){l.wait--;continue}
     const b=l.b,live=l.pins.filter(p=>!p.gone);l.t++;
-    for(let s=0;s<3;s++){for(const o of[b,...live]){o.x+=o.vx*NB_PACE/3;o.y+=o.vy*NB_PACE/3}
+    for(let s=0;s<3;s++){for(const o of[b,...live]){o.x+=o.vx*l.pace/3;o.y+=o.vy*l.pace/3}
       if(b.y>-95)live.forEach(p=>{if(collide(b,p)&&!l.loud){l.loud=true;crash(Math.sign(l.o)*.8,6,Math.hypot(b.vx,b.vy)/6)}});
       live.forEach((p,i)=>live.slice(i+1).forEach(q=>collide(p,q)))}
-    live.forEach(p=>{const d=Math.pow(.96,NB_PACE);p.vx*=d;p.vy*=d;if(p.x<8||p.x>192){p.x=p.x<8?8:192;p.vx*=-.5}p.y=Math.max(-120,p.y);step(p,1)});
+    live.forEach(p=>{const d=Math.pow(.96,l.pace);p.vx*=d;p.vy*=d;if(p.x<8||p.x>192){p.x=p.x<8?8:192;p.vx*=-.5}p.y=Math.max(-120,p.y);step(p,1)});
     if(l.k===null&&b.y<-95&&++l.out>100)l.k=0; // let the pins finish falling before the sweep
     else if(l.k!==null&&++l.k>=200){const left=l.keep;l.second=!l.second&&left.length>0;l.pins=SPOTS.map((_,i)=>body(i,!l.second||left.includes(i)));newBall(l);l.wait=240+Math.random()*360}
     else if(l.k===100)l.pins.forEach(p=>{if(p.hit)p.gone=true});

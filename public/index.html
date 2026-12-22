@@ -73,6 +73,10 @@ body{font-family:Outfit,system-ui,sans-serif}
 #game #hint{position:absolute;left:8px;top:25%;max-width:58%;z-index:2;margin:0;padding:4px 12px;font-size:13px;min-height:0;pointer-events:none;background:#161b36dd}
 #online .chips button{background:none;color:#aab3d4;border:0}
 #online .chips button[aria-pressed=true]{background:#35c8ff;color:#06111f}
+#meter{position:absolute;left:8px;bottom:22%;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:4px;pointer-events:none;font:700 13px Outfit,system-ui,sans-serif;text-shadow:0 1px 3px #000}
+#meter[hidden]{display:none}
+#meterbar{width:16px;height:150px;display:flex;flex-direction:column;justify-content:flex-end;background:#161b36cc;border:1px solid #fff8;border-radius:9px;overflow:hidden}
+#meterfill{background:linear-gradient(#ff3b30,#ffd24a 45%,#45e0b0);background-size:16px 150px;background-position:bottom}
 </style>
 <div id="lobby">
 <h2>Lucky Lanes</h2>
@@ -95,6 +99,7 @@ body{font-family:Outfit,system-ui,sans-serif}
   <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
   <div id="chat" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform"><input id="chattext" maxlength="120" placeholder="Message your friend" autocomplete="off" enterkeyhint="send"><button>Send</button></form></div>
   <div id="toast" role="status" hidden></div>
+  <div id="meter" hidden><div id="meterbar"><div id="meterfill"></div></div><span id="metertext"></span></div>
 </div>
 <p id="msg"></p>
 <script>
@@ -222,21 +227,30 @@ COLORS.forEach((c,n)=>{const b=Object.assign(document.createElement('button'),{a
 // tap to start, tap to lock, then pull down like a slingshot and let go
 let drag=null;
 const canAct=()=>state&&state.turn===me&&!frames&&!pending;
-// slide left/right = turn the arrow, pull down = power, push forward = throw
+// Swing like a real throw: slide left/right to aim, pull back, push forward.
+// Speed = how far you pulled (70%) + how fast you pushed (30%). The bar shows it.
+const clamp01=v=>Math.max(0,Math.min(1,v));
+let meterT=0;
+function meter(v,label){
+  clearTimeout(meterT);$('meter').hidden=false;
+  $('meterfill').style.height=Math.round(v*100)+'%';$('metertext').textContent=label+Math.round(v*100)+'%';
+}
 function aim(e){
   const w=e.target.clientWidth,dx=e.clientX-drag.x,dy=(e.clientY-drag.y)/w;
   if(dy>=drag.deep-.02){ // aim is frozen while pushing forward, so the push cannot bend it
     drag.t0=0;
     a=Math.max(-.3,Math.min(.3,drag.a0+dx/w*.9));
-    if(dy>drag.deep){drag.deep=dy;drag.ok=dy>.07;drag.p=Math.max(0,Math.min(1,(dy-.07)/.4));$('hint').textContent='Pull '+Math.round(drag.p*100)+'% \u00b7 now push'}
+    if(dy>drag.deep){drag.deep=dy;drag.ok=dy>.07;drag.p=clamp01((dy-.07)/.48);meter(.7*drag.p,'Pull ')}
   }else if(drag.ok){
     drag.t0||=e.timeStamp;
-    if(drag.deep-dy>.12)fire((drag.deep-dy)/(e.timeStamp-drag.t0+16)); // push speed, in screen widths per ms
+    drag.up=drag.deep-dy;
+    drag.v=drag.up/(e.timeStamp-drag.t0+16); // screen widths per ms
+    if(drag.up>Math.max(.12,drag.deep*.5))fire();
   }
 }
-// ball speed: half from how far you pulled back, half from how fast you pushed forward
-function fire(flick){
-  const push=Math.max(0,Math.min(1,(flick-.0003)/.0019)),power=.5+.9*(drag.p+push)/2;drag=null;
+function fire(){
+  const push=clamp01(Math.log(drag.v/.0005)/Math.log(8)),total=.7*drag.p+.3*push,power=.6+.85*total;drag=null;
+  meter(total,'Speed ');meterT=setTimeout(()=>$('meter').hidden=true,2500);
   nextCol=true;launch={x,a,v:6*power,n:0,bx:x,by:350};
   phase='idle';pending=true;wind=0;drop=0;
   api('throw',{x,a,p:power,col}).catch(()=>{pending=false;launch=null;reset();render()});
@@ -248,10 +262,12 @@ $('c').onpointerdown=e=>{
   drag={x:e.clientX,y:e.clientY,a0:a,p:0,deep:0,ok:false,aiming:phase==='ang'};
 };
 $('c').onpointermove=e=>{if(drag&&drag.aiming&&e.isPrimary&&canAct())aim(e)};
-$('c').onpointercancel=()=>drag=null;
+$('c').onpointercancel=()=>{drag=null;$('meter').hidden=true};
 $('c').onpointerup=e=>{
-  const d=drag;drag=null;
-  if(!d||d.aiming||!e.isPrimary||!canAct()||Math.hypot(e.clientX-d.x,e.clientY-d.y)>=12)return;
+  const d=drag;
+  if(d?.aiming&&d.ok&&d.up>.04&&e.isPrimary&&canAct()){fire();return} // let go during the push: that throws too
+  drag=null;if(d?.aiming)$('meter').hidden=true;
+  if(!d||d.aiming||!e.isPrimary||!canAct()||Math.hypot(e.clientX-d.x,e.clientY-d.y)>=20)return;
   if(hold)return; // locked while the pins are being set
   if(phase==='idle'){phase='pos';t=0;hold=party=0;reset();drop=0}
   else if(phase==='pos')phase='ang';
@@ -287,7 +303,7 @@ function tick(){
     if(!o[2])return;
     if(!i){if(!fall[0]){const[X,Y]=P(o[0],o[1]);burst(X,Y-12,6,'#fff4cf');fall[0]=1}return}
     if(!fall[i]){fall[i]=knock(i);
-      if(!crashed){crashed=true;const n=frames?frames[frames.length-1].filter((q,j)=>j&&q[2]).length:4,pw=launch?.v/6||.7;
+      if(!crashed){crashed=true;const n=frames?frames[frames.length-1].filter((q,j)=>j&&q[2]).length:4,pw=launch?.v/6||1;
         crash(0,n,.5+pw,true);navigator.vibrate?.(Math.round(20+pw*40))}}
     stepPin(fall[i],dt);
     if(o[1]<-100)fall[i].pit+=dt;
