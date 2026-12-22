@@ -145,7 +145,7 @@ const api={
   join({code,open,bot,g,skin,lefty,name,rounds},u){
     if(name!==undefined)u.name=String(name).trim().slice(0,12)||'Player'; // the name can change between games
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0,again:false});
-    const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot,!bot&&rounds===5?5:10); // whoever creates the room picks the length
+    const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot,[1,5].includes(rounds)?rounds:10); // whoever creates the room picks the length
     if(bot){r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,col,p},u){
     const r=rooms.get(u.room);
