@@ -77,6 +77,12 @@ body{font-family:Outfit,system-ui,sans-serif}
 #meter[hidden]{display:none}
 #meterbar{width:16px;height:150px;display:flex;flex-direction:column;justify-content:flex-end;background:#161b36cc;border:1px solid #fff8;border-radius:9px;overflow:hidden}
 #meterfill{background:linear-gradient(#ff3b30,#ffd24a 45%,#45e0b0);background-size:16px 150px;background-position:bottom}
+#over{position:absolute;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;background:#10142af2;border:2px solid #ffd24a;border-radius:18px;padding:12px 14px}
+#over[hidden]{display:none}
+#overtitle{margin:0 0 6px;font:22px Bungee,Outfit,sans-serif;color:#ffd24a;overflow-wrap:anywhere}
+#overscores{font-weight:700;line-height:1.5}#overnote{color:#35c8ff;min-height:20px}
+#over button{display:block;width:100%;margin:6px 0 0;padding:13px;border-radius:14px;font:16px Bungee,Outfit,sans-serif;color:#fff;background:#242b47;border:1px solid #4a5478}
+#over #again{background:#e8347c;border-color:#e8347c}#over #again:disabled{opacity:.6}
 </style>
 <div id="lobby">
 <h2>Lucky Lanes</h2>
@@ -99,6 +105,7 @@ body{font-family:Outfit,system-ui,sans-serif}
   <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
   <div id="chat" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform"><input id="chattext" maxlength="120" placeholder="Message your friend" autocomplete="off" enterkeyhint="send"><button>Send</button></form></div>
   <div id="toast" role="status" hidden></div>
+  <div id="over" role="dialog" aria-labelledby="overtitle" hidden><h3 id="overtitle"></h3><div id="overscores"></div><div id="overnote"></div><button id="again">Play again</button><button id="exit">Exit to main menu</button></div>
   <div id="meter" hidden><div id="meterbar"><div id="meterfill"></div></div><span id="metertext"></span></div>
 </div>
 <p id="msg"></p>
@@ -154,12 +161,13 @@ async function enter(opts){
   await api('join',{...opts,name:$('name').value,rounds:+$('rounds').value,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value});
   $('msg').textContent='';
   $('lobby').hidden=true;$('game').hidden=false;$('panel').hidden=true;$('msg').textContent='';launch=null;pending=false;
-  lastOpts=opts;$('invite').hidden=!!opts.bot;resetChat();
+  lastOpts=opts;$('invite').hidden=!!opts.bot;resetChat();resetOver();state=null;
   frames=null;phase='idle';hold=party=0;lastTurn=null;reset();es?.close();
   es=new EventSource('/events?token='+token);
   es.addEventListener('chat',onChat);
   es.onerror=e=>{if(e.target===es&&es.readyState===2)recover()};
-  es.onmessage=e=>{state=JSON.parse(e.data);if(state.frames){reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
+  es.onmessage=e=>{const old=state;state=JSON.parse(e.data);if(!state.frames&&frames){state.by=old.by;state.ev=old.ev} // a room update must not disturb a replay
+    if(state.frames){reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
     if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
     else{wind=48;offX=offY=0}
     pending=false;launch=null;party=0;phase='idle'}render()};
@@ -171,6 +179,8 @@ $('invite').onclick=async()=>{
 };
 const invited=new URLSearchParams(location.search).get('room');
 if(invited){$('online').hidden=false;$('code').value=invited;$('msg').textContent='Type your name, then tap Join'}
+$('exit').onclick=()=>$('back').click();
+$('again').onclick=()=>{$('again').disabled=true;api('again').catch(()=>{$('again').disabled=false})};
 $('statsbtn').onclick=()=>{$('chat').hidden=true;$('panel').hidden=!$('panel').hidden};
 let unread=0,toastT=0;
 function badge(){$('chatbtn').textContent=unread?`Chat (${unread})`:'Chat'}
@@ -205,11 +215,30 @@ $('friends').onclick=()=>$('online').hidden=!$('online').hidden;
 $('create').onclick=()=>enter({});
 $('quick').onclick=()=>enter({open:true});
 $('join').onclick=()=>$('code').value.trim()?enter({code:$('code').value}):$('msg').textContent='Enter a room code.';
-$('back').onclick=()=>{lastOpts=null;ret=null;wind=follow=party=0;pending=false;coins=[];sparks=[];es?.close();es=null;state=null;frames=null;phase='idle';$('game').hidden=true;$('lobby').hidden=false;launch=null;$('msg').textContent='';api('leave').catch(()=>{})};
+$('back').onclick=()=>{resetOver();lastOpts=null;ret=null;wind=follow=party=0;pending=false;coins=[];sparks=[];es?.close();es=null;state=null;frames=null;phase='idle';$('game').hidden=true;$('lobby').hidden=false;launch=null;$('msg').textContent='';api('leave').catch(()=>{})};
 function list(id,rows){$(id).replaceChildren(...rows.map(s=>Object.assign(document.createElement('div'),{textContent:s})))}
+// game over: both players see the winner, with Play again / main menu underneath
+let overShown=false,overT=0;
+function resetOver(){clearTimeout(overT);overShown=false;$('over').hidden=true}
+function checkOver(){
+  const o=state.over;
+  if(!o){if(overShown){resetOver();party=0;reset();drop=0}return}
+  if(frames||pending)return; // let the last ball finish first
+  const best=o.scores[0].score,winners=o.scores.filter(s=>s.score===best),iWon=winners.some(s=>s.id===me),humans=state.players.filter(p=>p.id!=='bot');
+  $('overtitle').textContent=o.scores.length<2?'Game over':winners.length>1?'It\u2019s a draw! \ud83e\udd1d':iWon?'You win! \ud83c\udfc6':winners[0].name+' wins! \ud83c\udfc6';
+  list('overscores',o.scores.map(s=>s.name+(s.id===me?' (you)':'')+': '+s.score));
+  const voted=state.players.find(p=>p.id===me)?.again,other=humans.find(p=>p.id!==me&&p.again);
+  $('again').disabled=!!voted;$('again').textContent=voted?'Waiting for friend\u2026':'Play again';
+  $('overnote').textContent=other?other.name+' wants to play again':humans.length<2&&o.scores.filter(s=>s.id!=='bot').length>1?'Your friend left the room':'';
+  if(overShown)return;
+  overShown=true;$('panel').hidden=true;
+  if(!party||word!==o.text){word=o.text;startParty(word)}
+  overT=setTimeout(()=>$('over').hidden=false,1500);
+}
 function render(){
   if(!state)return;
-  const mine=state.turn===me;
+  checkOver();
+  const mine=state.turn===me&&!state.over;
   if(!mine)phase='idle';
   $('room').textContent=state.code;
   $('chatbtn').hidden=!state.canChat;
@@ -219,14 +248,14 @@ function render(){
   const busy=frames||pending;
   if(!mine||busy)drag=null;
   $('c').style.touchAction=mine&&!busy?'none':'auto';
-  $('hint').textContent=busy?'Rolling…':!mine?'Waiting for turn':{idle:'Pick a colour, then tap the lane',pos:'Tap to lock the ball',ang:'Pull back far and push fast for speed'}[phase];
+  $('hint').textContent=busy?'Rolling…':state.over?'Game over':!mine?'Waiting for turn':{idle:'Pick a colour, then tap the lane',pos:'Tap to lock the ball',ang:'Pull back far and push fast for speed'}[phase];
   $('balls').hidden=!mine||!!busy||phase!=='idle';
 }
 const COLORS=[null,[215,35,45],[25,160,80],[245,125,20],[75,75,85],[235,60,160]];
 COLORS.forEach((c,n)=>{const b=Object.assign(document.createElement('button'),{ariaLabel:'Ball colour '+(n+1)});b.style.background=`radial-gradient(circle at 34% 28%,#fff 0,#fff9 7%,transparent 24%),radial-gradient(circle at 40% 36%,${c?`rgb(${c})`:'#3b5fd0'} 30%,#000c 108%),${c?`rgb(${c})`:'#3b5fd0'}`;b.setAttribute('aria-pressed',n===col);b.onclick=()=>{col=n;handCache={};[...$('balls').children].forEach((x,i)=>x.setAttribute('aria-pressed',i===n));render()};$('balls').append(b)});
 // tap to start, tap to lock, then pull down like a slingshot and let go
 let drag=null;
-const canAct=()=>state&&state.turn===me&&!frames&&!pending;
+const canAct=()=>state&&!state.over&&state.turn===me&&!frames&&!pending;
 // Swing like a real throw: slide left/right to aim, pull back, push forward.
 // Speed = how far you pulled (70%) + how fast you pushed (30%). The bar shows it.
 const clamp01=v=>Math.max(0,Math.min(1,v));
@@ -332,7 +361,7 @@ function celebrate(){
   const h=state?.log[0];if(!h)return;
   const mine=state.players.find(p=>p.id===me);
   
-  const ev=state.result||state.ev;if(!ev)return;
+  const ev=state.over?.text||state.ev;if(!ev)return;
   word=ev;startParty(word);
   navigator.vibrate?.(/WINS|FINAL|STRIKE|TURKEY/.test(ev)?[100,60,100,60,300]:ev==='GUTTER'?120:[60,40,60]);
 }
