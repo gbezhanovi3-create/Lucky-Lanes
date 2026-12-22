@@ -36,7 +36,12 @@ function simulate(x,a,hard,keep,power=1){
       if(!ball.gut)pins.forEach(p=>hit(ball,p));
       pins.forEach((p,i)=>pins.slice(i+1).forEach(q=>hit(p,q)));
     }
-    pins.forEach(p=>{p.vx*=.96;p.vy*=.96});
+    pins.forEach(p=>{
+      p.vx*=.96;p.vy*=.96;
+      if(p.x<-500)return; // pin removed before this ball
+      if(p.x<4||p.x>196){p.x=p.x<4?4:196;p.vx*=-.45} // side kickback walls
+      if(p.y<-104){p.y=-104;p.vx=p.vy=0;p.down=true} // dropped into the pit
+    });
     if(t%3===0)frames.push([ball,...pins].map(o=>[Math.round(o.x*10)/10,Math.round(o.y*10)/10,o.down?1:0]));
   }
   return{frames,n:pins.filter(p=>p.down).length,gut:ball.gut,
@@ -126,7 +131,7 @@ http.createServer((req,res)=>{
     if(!r){res.writeHead(404);return res.end()}
     res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});
     u.res=res;send(r);
-    req.on('close',()=>{if(u.res===res){u.res=null;setTimeout(()=>{if(!u.res)leave(u)},15000)}});
+    req.on('close',()=>{if(u.res===res){u.res=null;setTimeout(()=>{if(!u.res)leave(u)},300000)}});
     return;
   }
   const fn=url.pathname.slice(5);
