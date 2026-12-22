@@ -53,6 +53,13 @@ body{font-family:Outfit,system-ui,sans-serif}
 #game #wrap canvas{height:calc(100% - 52px)}
 #game #balls{position:static;margin:6px 0 2px;flex:none}
 #game #balls[hidden]{display:flex;visibility:hidden}
+#chat{position:absolute;left:8px;right:8px;top:52px;height:45%;display:flex;flex-direction:column;gap:6px;background:#10142af2;border:1px solid #4a5478;border-radius:12px;padding:8px;z-index:3}
+#chatlog{flex:1;min-height:0;overflow:auto;text-align:left;overflow-wrap:anywhere}
+#chatlog div{margin:0 0 5px}#chatlog b{color:#35c8ff}#chatlog .me b{color:#ffd24a}
+#chatform{display:flex;gap:6px}#chattext{flex:1;min-width:0;margin:0;background:#161b36;color:#fff;border:1px solid #4a5478}
+#chatform button{margin:0;background:#e8347c;color:#fff}
+#chat[hidden]{display:none}
+#toast{position:absolute;left:12px;right:12px;top:52px;z-index:2;background:#10142ae6;border:1px solid #35c8ff;border-radius:12px;padding:8px 12px;pointer-events:none;overflow-wrap:anywhere}
 </style>
 <div id="lobby">
 <h2>Lucky Lanes</h2>
@@ -69,11 +76,13 @@ body{font-family:Outfit,system-ui,sans-serif}
   </div>
 </div>
 <div id="game" hidden>
-  <div class="row"><button id="back">‹ Menu</button><span>Room: <b id="room"></b></span><button id="invite">Invite</button><button id="statsbtn">Stats</button></div>
+  <div class="row"><button id="back">‹ Menu</button><span>Room: <b id="room"></b></span><button id="invite">Invite</button><button id="chatbtn" hidden>Chat</button><button id="statsbtn">Stats</button></div>
   <div id="wrap"><canvas id="c" width="800" height="1520"></canvas><div id="balls"></div></div>
   <div id="hint">Waiting</div>
   <div class="row" id="speedrow"><select id="speed" aria-label="Throw speed"><option value="0.5">Slow</option><option value="0.7" selected>Medium</option><option value="0.95">Fast</option><option value="1.25">Very fast</option></select></div>
   <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
+  <div id="chat" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform"><input id="chattext" maxlength="120" placeholder="Message your friend" autocomplete="off" enterkeyhint="send"><button>Send</button></form></div>
+  <div id="toast" role="status" hidden></div>
 </div>
 <p id="msg"></p>
 <script>
@@ -125,9 +134,10 @@ async function enter(opts){
   await api('join',{...opts,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value});
   $('msg').textContent='';
   $('lobby').hidden=true;$('game').hidden=false;$('panel').hidden=true;$('msg').textContent='';launch=null;pending=false;
-  lastOpts=opts;$('invite').hidden=!!opts.bot;
+  lastOpts=opts;$('invite').hidden=!!opts.bot;resetChat();
   frames=null;phase='idle';hold=party=0;lastTurn=null;reset();es?.close();
   es=new EventSource('/events?token='+token);
+  es.addEventListener('chat',onChat);
   es.onerror=e=>{if(e.target===es&&es.readyState===2)recover()};
   es.onmessage=e=>{state=JSON.parse(e.data);if(state.frames){reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
     if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
@@ -141,7 +151,35 @@ $('invite').onclick=async()=>{
 };
 const invited=new URLSearchParams(location.search).get('room');
 if(invited){$('online').hidden=false;$('code').value=invited;$('msg').textContent='Type your name, then tap Join'}
-$('statsbtn').onclick=()=>$('panel').hidden=!$('panel').hidden;
+$('statsbtn').onclick=()=>{$('chat').hidden=true;$('panel').hidden=!$('panel').hidden};
+let unread=0,toastT=0;
+function badge(){$('chatbtn').textContent=unread?`Chat (${unread})`:'Chat'}
+function resetChat(){unread=0;badge();clearTimeout(toastT);$('chat').hidden=$('toast').hidden=$('chatbtn').hidden=true;$('chatlog').replaceChildren();$('chattext').value=''}
+function addChat(m){
+  const row=document.createElement('div');if(m.by===me)row.className='me';
+  row.append(Object.assign(document.createElement('b'),{textContent:(m.by===me?'You':m.name)+': '}),m.text);
+  $('chatlog').append(row);while($('chatlog').children.length>30)$('chatlog').firstChild.remove();
+  $('chatlog').scrollTop=1e6;
+}
+function onChat(e){
+  const d=JSON.parse(e.data);
+  if(d.all){$('chatlog').replaceChildren();d.all.forEach(addChat);return}
+  addChat(d.msg);
+  if(d.msg.by===me||!$('chat').hidden)return;
+  unread++;badge();$('toast').textContent=d.msg.name+': '+d.msg.text;$('toast').hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,4000);
+}
+$('chatbtn').onclick=()=>{
+  $('chat').hidden=!$('chat').hidden;
+  if($('chat').hidden)return;
+  $('panel').hidden=$('toast').hidden=true;unread=0;badge();$('chatlog').scrollTop=1e6;
+};
+$('chatform').onsubmit=e=>{
+  e.preventDefault();
+  const text=$('chattext').value.trim();if(!text)return;
+  $('chattext').value='';
+  api('chat',{text}).then(()=>$('msg').textContent='').catch(()=>{$('chattext').value=text});
+};
 $('solo').onclick=()=>enter({bot:true});
 $('friends').onclick=()=>$('online').hidden=!$('online').hidden;
 $('create').onclick=()=>enter({});
@@ -154,6 +192,7 @@ function render(){
   const mine=state.turn===me;
   if(!mine)phase='idle';
   $('room').textContent=state.code;
+  $('chatbtn').hidden=!state.canChat;
   list('players',state.players.map(p=>(p.id===state.turn?'▶ ':'')+p.name+(p.id===me?' (you)':'')+(p.rolls?.length?' ✓':'')));
   list('log',state.log.map(h=>h.name+': '+h.n+' pins'));
   list('top',state.top.map(p=>p.name+': '+p.best));
