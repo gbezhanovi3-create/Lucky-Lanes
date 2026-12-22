@@ -184,7 +184,7 @@ function tick(){
     if(f>=frames.length){ret={t:-50,col:ballColor(who())};sink=Math.max(sink,1);frames=null;hold=200;celebrate();render()}
   }else if(hold){
     if(--hold===100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
-    if(!hold){reset();if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}
+    if(!hold){reset();drop=0;if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}
   }
   const dt=frames&&!wind&&/STRIKE|TURKEY/.test(state.ev)&&fall.length?1/3:1; // pins slow down with the replay
   shown.forEach((o,i)=>{
@@ -251,11 +251,27 @@ function alleyWall(){
     oval(x+17,45,4.5,9,'#f4f1ea');oval(x+17,34,2.6,4,'#f4f1ea');g.fillStyle='#c8202c';g.fillRect(x+14.5,37,5,1.6)}
   g.fillStyle=lin(0,72,0,80,['#8a5a32','#3c2414']);g.fillRect(0,72,200,8);
 }
+function star(x,y,r,c){g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const q=i*Math.PI/5-Math.PI/2,d=i%2?r*.45:r;g.lineTo(x+Math.cos(q)*d,y+Math.sin(q)*d)}g.fill()}
+function scenery(){
+  g.fillStyle=lin(0,80,0,103,['#1b0f38','#2c1650','#0d0a1e']);g.fillRect(0,80,200,23);
+  // velvet curtain behind our pins
+  for(let x=55;x<145;x+=6){g.fillStyle=lin(x,0,x+6,0,['#2a0612','#8c1c38','#4a0b1e','#2a0612']);g.fillRect(x,82,Math.min(6,145-x),20)}
+  g.fillStyle=lin(0,82,0,102,['#000a','#0000','#0000','#0009']);g.fillRect(55,82,90,20);
+  g.fillStyle='#e0ad3c';g.fillRect(55,83.5,90,.7);for(let x=56;x<145;x+=2.4)oval(x,85,.6,1.1,'#e0ad3c');
+  // neighbouring lanes seen through neon-framed windows
+  for(const[x,c]of[[3,'#ff5fa2'],[161,'#35c8ff']]){
+    rrect(x,83,36,19,2.5,lin(0,83,0,102,['#05060d','#1c2242','#6a4a2c']));
+    glowAt('#ffe9b8',x+18,86,13);
+    for(const[n,y,h]of[[4,97,9],[3,98.3,9.5],[2,99.6,10],[1,101,10.5]])for(let i=0;i<n;i++)g.drawImage(PIN,x+18+(i-(n-1)/2)*5.4-h*.2,y-h,h*PW/PH,h);
+    rrect(x,83,36,19,2.5,null,c+'55',2.6);rrect(x,83,36,19,2.5,null,c,.8);
+  }
+  star(43.5,87,3,'#ffd24a');star(43.5,96,2,'#8fe4ff');star(156.5,87,3,'#ffd24a');star(156.5,96,2,'#ff8fc4');
+  // trim rail for the running lights
+  g.fillStyle=lin(0,80,0,83,['#c9cfdd','#2a2f42']);g.fillRect(0,80,200,2.6);
+}
 function backEnd(){
   alleyWall();
-  // pit opening, curtain and kickback walls behind the pin deck
-  g.fillStyle=lin(0,80,0,102,['#0b0d18','#020206']);g.fillRect(52,80,96,22);
-  g.strokeStyle='#ffffff0a';g.lineWidth=1;for(let x=55;x<148;x+=5){g.beginPath();g.moveTo(x,82);g.lineTo(x,102);g.stroke()}
+  scenery();
   for(const[x,w]of[[48,7],[145,7]]){rrect(x,80,w,24,1,lin(x,0,x+w,0,['#10131f','#454e6c','#0c0e18']));g.fillStyle='#35c8ff88';g.fillRect(x+w/2-.3,83,.6,19)}
   // sweep bar with hanger arms
   for(const x of[64,136]){g.fillStyle=lin(x-1,0,x+1,0,['#59607a','#e8ecf6','#4a5068']);g.fillRect(x-1,81,2,13)}
@@ -327,6 +343,8 @@ function paintBackground(){
 }
 function scene(){
   g.drawImage(bg||(bg=paintBackground()),0,0,200,380);
+  for(let x=4,i=0;x<200;x+=8,i++){const on=(i-Math.floor(clock/(party?3:9)))%4===0,c=i%2?'#ffd24a':'#ff6bb5';if(on&&!low)glowAt(c,x,81.3,4);oval(x,81.3,1,1,on?c:'#4a4466')}
+  if(!low)for(const[i,x,y]of[[0,43.5,87],[1,156.5,87],[2,43.5,96],[3,156.5,96]]){g.globalAlpha=Math.max(0,Math.sin(clock/14+i*1.7));glowAt('#ffffff',x,y,5);g.globalAlpha=1}
   for(let i=0;i<14;i++){const on=(i+Math.floor(clock/(party?4:20)))%3===0,hue=Math.round((i*26+(party?clock*8:0))/15)*15%360,c=`hsl(${hue},95%,${on?66:46}%)`,x=8+i*14.2;
     if(!low)glowAt(c,x,16,on?13:8);
     oval(x,16,4.1,4.1,'#10121c');oval(x,16,3.2,3.2,c);oval(x-1,15,1,.8,'#ffffffcc')}
