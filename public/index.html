@@ -6,12 +6,14 @@ body{font:16px system-ui;background:radial-gradient(circle at top,#3a1d6e,#0b0e1
 h2{color:#ff6b9b;text-shadow:0 0 12px #ff2d7a;margin:6px}
 canvas{width:min(100%,46vh);border-radius:14px;box-shadow:0 0 24px #6a55e088}
 button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;border:0}
-.big,#go{width:100%;background:#ff6b9b;font-weight:bold}
+.big{width:100%;background:#ff6b9b;font-weight:bold}
 [hidden]{display:none}
 #wrap{position:relative;width:min(100%,46vh);margin:auto}#wrap canvas{width:100%;display:block}
 #balls{display:flex;justify-content:center;gap:10px;margin:8px 0 4px}
 #balls button[aria-pressed=true]{border:4px solid #ffe45c}
 #msg{margin:4px}
+#hint{font-weight:bold;color:#ffe45c;min-height:24px;margin:6px}
+#c{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #balls button{width:40px;height:40px;border-radius:50%;margin:0;padding:0;border:2px solid #fff}
 </style>
 <h2>Lucky Lanes</h2>
@@ -32,7 +34,7 @@ button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;borde
   <button id="back">‹ Main menu</button> Room: <b id="room"></b><br>
   <div id="wrap"><canvas id="c" width="800" height="1520"></canvas></div>
   <div id="balls"></div>
-  <button id="go">Waiting</button>
+  <div id="hint">Waiting</div>
   <p id="msg">Play chips only. No real money.</p>
   <select id="stake"><option>10</option><option>25</option><option>100</option><option value="all">All in (harder)</option></select>
   <select id="target"><option value="0">7+ pins ×1.3</option><option value="1">9+ pins ×2</option><option value="2">Strike ×4</option></select>
@@ -87,16 +89,43 @@ function render(){
   list('players',state.players.map(p=>(p.id===state.turn?'▶ ':'')+p.name+(p.id===me?' (you)':'')+': '+p.chips+' chips, profit '+p.net));
   list('log',state.log.map(h=>h.name+': '+h.n+' pins, bet '+h.bet+', won '+h.win));
   list('top',state.top.map(p=>p.name+': '+p.net));
-  $('go').disabled=!mine||!!frames||pending;
-  $('go').textContent=frames||pending?'Rolling…':!mine?'Waiting for turn':{idle:'Start throw',pos:'Lock position',ang:'Throw!'}[phase];
+  const busy=frames||pending;
+  if(!mine||busy)drag=null;
+  $('c').style.touchAction=mine&&!busy?'none':'auto';
+  $('hint').textContent=busy?'Rolling…':!mine?'Waiting for turn':{idle:'Tap the lane to start',pos:'Tap to lock the ball',ang:'Pull back, then flick forward'}[phase];
 }
 const COLORS=[null,[215,35,45],[25,160,80],[245,125,20],[75,75,85],[235,60,160]];
 COLORS.forEach((c,n)=>{const b=Object.assign(document.createElement('button'),{ariaLabel:'Ball colour '+(n+1)});b.style.background=`radial-gradient(circle at 35% 30%,#fff,${c?`rgb(${c})`:'#3b5fd0'} 40%,#111)`;b.setAttribute('aria-pressed',n===col);b.onclick=()=>{col=n;handCache={};[...$('balls').children].forEach((x,i)=>x.setAttribute('aria-pressed',i===n));render()};$('balls').append(b)});
-$('go').onclick=()=>{
-  if(pending)return;
-  if(phase==='idle'){phase='pos';t=0;a=0;hold=party=0;reset();drop=0}
-  else if(phase==='pos'){phase='ang';t=0}
-  else{phase='idle';const s=$('stake').value;pending=true;wind=48;api('throw',{x,a,stake:s==='all'?s:+s,target:+$('target').value,col}).catch(()=>{pending=false;wind=0;render()})}
+// tap to start, tap to lock, then pull back and flick forward
+let drag=null;
+const canAct=()=>state&&state.turn===me&&!frames&&!pending;
+$('c').onpointerdown=e=>{
+  if(!e.isPrimary||!canAct())return;
+  e.target.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,y:e.clientY,pull:0,path:[[e.clientX,e.clientY,e.timeStamp]]};
+};
+$('c').onpointermove=e=>{
+  if(!drag||!e.isPrimary)return;
+  drag.path.push([e.clientX,e.clientY,e.timeStamp]);
+  if(drag.path.length>60)drag.path.shift();
+  drag.pull=Math.max(0,e.clientY-drag.y)*200/e.target.clientWidth;
+};
+$('c').onpointercancel=()=>drag=null;
+$('c').onpointerup=e=>{
+  const d=drag;drag=null;
+  if(!d||!e.isPrimary||!canAct())return;
+  const X=e.clientX,Y=e.clientY,T=e.timeStamp,tap=Math.hypot(X-d.x,Y-d.y)<12&&d.path.every(p=>Math.hypot(p[0]-d.x,p[1]-d.y)<20);
+  if(phase==='idle'){if(tap){phase='pos';t=0;a=0;hold=party=0;reset();drop=0;render()}return}
+  if(phase==='pos'){if(tap){phase='ang';a=0;render()}return}
+  // measure the forward stroke from the furthest pulled-back point
+  d.path.push([X,Y,T]);
+  const from=d.path.reduce((m,p)=>p[1]>=m[1]?p:m),w=e.target.clientWidth,
+    dx=X-from[0],dy=Y-from[1],v=Math.hypot(dx,dy)/w/Math.max(30,T-from[2])*1000;
+  if(dy>-w*.08||v<.25)return; // not a forward flick
+  a=Math.max(-.24,Math.min(.24,Math.atan2(dx,-dy)*.45));
+  const power=Math.max(.7,Math.min(1.35,.7+(v-.5)*.2)),s=$('stake').value;
+  phase='idle';pending=true;wind=24;
+  api('throw',{x,a,p:power,stake:s==='all'?s:+s,target:+$('target').value,col}).catch(()=>{pending=false;wind=0;render()});
   render();
 };
 function celebrate(){
@@ -113,7 +142,6 @@ function tick(){
   if(pending&&wind>24)wind--;
   const speed=$('stake').value==='all'?1.8:1;
   if(phase==='pos'){t+=speed;x=100+Math.sin(t/28)*65;shown[0]=[x,350,0]}
-  if(phase==='ang'){t+=speed;a=Math.sin(t/24)*.24}
   if(frames){
     const i=Math.floor(f),k=f-i,p=frames[i],q=frames[i+1]||p;
     shown=p.map((o,n)=>[o[0]+(q[n][0]-o[0])*k,o[1]+(q[n][1]-o[1])*k,o[2]]);
@@ -213,6 +241,7 @@ function swing(){
   let X,Y,r;
   if(phase==='idle'&&!wind){X=u.lefty?52:148;r=30;Y=322}
   else{const p=P(shown[0][0],shown[0][1]);r=22;X=p[0];Y=p[1]-r;
+    if(drag&&phase==='ang')Y+=Math.min(30,drag.pull*.5);
     if(wind){const q=Math.sin((1-wind/48)*Math.PI);X+=q*14;Y+=q*40;r*=1+q*.2}}
   const mine=u.id===me,key=(mine?$('gender').value:u.g||'m')+(mine?$('skin').value:u.skin??1);
   const k=r/295,img=IMG[key];
