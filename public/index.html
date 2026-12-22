@@ -97,6 +97,9 @@ for(const s of document.querySelectorAll('#lobby select,#speed')){
 let g=$('c').getContext('2d');
 let K=4,low=false,bg=null,handCache={},pending=false,col=0,pick=false,lastTurn=null,drawn=0,frameCount=0,fpsAt=0,fps=0;
 try{low=localStorage.getItem('gfx')==='low'}catch{}
+// remember the player's name on this phone
+try{$('name').value=localStorage.getItem('name')||''}catch{}
+$('name').oninput=()=>{try{localStorage.setItem('name',$('name').value)}catch{}};
 const snap=v=>Math.round(v*K)/K;
 function layer(w,h){const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);return[c,c.getContext('2d')]}
 function fit(){
@@ -131,7 +134,7 @@ async function recover(){
 async function enter(opts){
   $('msg').textContent='Connecting…';
   if(!token){const u=await api('login',{name:$('name').value});token=u.token;me=u.id}
-  await api('join',{...opts,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value});
+  await api('join',{...opts,name:$('name').value,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value});
   $('msg').textContent='';
   $('lobby').hidden=true;$('game').hidden=false;$('panel').hidden=true;$('msg').textContent='';launch=null;pending=false;
   lastOpts=opts;$('invite').hidden=!!opts.bot;resetChat();
