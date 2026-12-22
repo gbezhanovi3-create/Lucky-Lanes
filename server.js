@@ -55,21 +55,37 @@ function simulate(x,a,hard,keep,power=1){
     left:pins.map((p,i)=>i).filter(i=>!pins[i].down&&(!keep||keep.includes(i)))};
 }
 
-const view=r=>({code:r.code,canChat:!r.open&&!r.solo,rounds:r.rounds,turn:r.players[r.turn]?.id,
-  players:r.players.map(u=>({id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,rolls:u.rolls,standing:u.standing})),
+const view=r=>({code:r.code,canChat:!r.open&&!r.solo,rounds:r.rounds,over:r.over||null,turn:r.players[r.turn]?.id,
+  players:r.players.map(u=>({id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,rolls:u.rolls,standing:u.standing,again:!!u.again})),
   log:r.log,
   top:[...users.values()].filter(u=>u.best!=null).sort((a,b)=>b.best-a.best).slice(0,10).map(u=>({name:u.name,best:u.best}))});
 function send(r,extra){
   const msg=`data: ${JSON.stringify({...view(r),...extra})}\n\n`;
   r.players.forEach(u=>u.res?.write(msg));
 }
+const done=(r,p)=>frameAt(p.rolls||[],r.rounds)[0]>=r.rounds;
+// the winner is kept in the room, so every player gets it (also after a reconnect)
+function finish(r){
+  if(r.over||!r.players.length||!r.players.every(p=>done(r,p)))return;
+  const scores=r.players.map(p=>({id:p.id,name:p.name,score:score(p.rolls,r.rounds)})).sort((a,b)=>b.score-a.score);
+  r.over={text:result(r.players,r.rounds),scores};
+  r.players.forEach(p=>p.again=false);
+}
+// a new game starts once every person still in the room has tapped "Play again"
+function rematch(r){
+  if(!r.over||!r.players.filter(p=>!p.bot).every(p=>p.again))return;
+  r.players.forEach(p=>Object.assign(p,p.bot?botLook():{},{rolls:[],standing:null,streak:0,again:false}));
+  r.over=null;r.turn=0;r.log=[];r.busy=0;arm(r);
+}
 function next(r){
   clearTimeout(r.timer);
   r.turn=r.players.length?(r.turn+1)%r.players.length:0;
+  for(let i=0;i<r.players.length&&done(r,r.players[r.turn]);i++)r.turn=(r.turn+1)%r.players.length;
   arm(r);
 }
 function arm(r){
   clearTimeout(r.timer);
+  if(r.over)return;
   const p=r.players[r.turn];
   if(p?.bot)r.timer=setTimeout(()=>{
     try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,},p)}
@@ -83,7 +99,9 @@ function leave(u){
   r.players.splice(i,1);u.room=null;
   if(!r.players.some(p=>!p.bot)){clearTimeout(r.timer);rooms.delete(r.code);return}
   if(i<r.turn)r.turn--;
-  r.turn%=r.players.length;arm(r);send(r);
+  r.turn%=r.players.length;
+  if(r.over)rematch(r);else finish(r);
+  arm(r);send(r);
 }
 function join(u,code,open,solo,rounds){
   leave(u);
@@ -99,6 +117,12 @@ function join(u,code,open,solo,rounds){
   return r;
 }
 const api={
+  again(d,u){
+    const r=rooms.get(u.room);
+    if(!r)throw'This room has closed.';
+    if(r.over){u.again=true;rematch(r);send(r)}
+    return{};
+  },
   // live chat: private rooms only, so strangers from "Play with anyone" can't message you
   chat({text},u){
     const r=rooms.get(u.room);
@@ -120,7 +144,7 @@ const api={
   leave(d,u){leave(u);return{}},
   join({code,open,bot,g,skin,lefty,name,rounds},u){
     if(name!==undefined)u.name=String(name).trim().slice(0,12)||'Player'; // the name can change between games
-    Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0});
+    Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0,again:false});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot,!bot&&rounds===5?5:10); // whoever creates the room picks the length
     if(bot){r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,col,p},u){
@@ -128,10 +152,10 @@ const api={
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
     if(Date.now()<r.busy)throw'Wait for the ball to stop.';
     if(!Number.isFinite(x)||!Number.isFinite(a))throw'Bad throw.';
+    if(r.over||done(r,u))throw'The game is over.';
     u.rolls=u.rolls||[];
     u.col=[0,1,2,3,4,5].includes(col)?col:0;
     const n=r.rounds;
-    if(frameAt(u.rolls,n)[0]>=n){if(r.solo&&!u.bot){const b=r.players.find(p=>p.bot);if(b)Object.assign(b,botLook(),{rolls:[],standing:null})}u.rolls=[];u.standing=null;u.streak=0}
     const[f,ball]=frameAt(u.rolls,n),fresh=!u.standing;
     const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1);
     u.rolls.push(s.n);
@@ -142,7 +166,7 @@ const api={
     u.standing=cleared||over?null:s.left;
     r.log=[{name:u.name,n:s.n},...r.log].slice(0,10);
     if(over&&n===10&&now>=n)u.best=Math.max(u.best||0,score(u.rolls));
-    r.busy=Date.now()+5000;if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id,result:over&&now>=n?result(r.players,n):''});
+    r.busy=Date.now()+5000;if(over&&now>=n)finish(r);if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id});
     return{};
   }
 };
