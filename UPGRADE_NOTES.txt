@@ -24,3 +24,11 @@ Not included yet:
 - Official 10-frame bowling scoring / 300-point game.
 - Pass & Play on one device.
 - Daily rewards, shop inventory, ad integrations, purchases, or online leaderboard backend.
+
+Hand texture refinement:
+- Replaced the simple mitten-like hand strokes with a palm and four separately drawn fingers.
+- Added finger joints, knuckle pads, creases, fingertip shading, nail beds, highlights, and subtle skin pore detail.
+- Male/female hand proportions are more visibly different.
+- Skin tone gradients now apply to the full hand and individual fingers.
+- Female nail polish selector: rose, red, purple, natural, and blue.
+- Left-hand mirroring applies to the complete hand drawing.

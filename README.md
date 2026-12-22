@@ -17,3 +17,5 @@ Online bowling game with play chips.
 
 ## Notes
 This is an incremental compatibility-focused upgrade. The bowling scene is still the original Canvas renderer; a full Three.js 3D conversion, 10-frame scoring, additional alleys, cosmetics inventory, ads, and online leaderboard service are not implemented in this build.
+
+Hand rendering includes separate fingers, knuckles, skin shading, creases, and optional female nail polish colors.
