@@ -35,7 +35,7 @@ function simulate(x,a,hard,keep){
 }
 
 const view=r=>({code:r.code,turn:r.players[r.turn]?.id,
-  players:r.players.map(u=>({id:u.id,name:u.name,chips:u.chips,net:u.net,g:u.g,skin:u.skin,lefty:u.lefty,rolls:u.rolls,standing:u.standing})),
+  players:r.players.map(u=>({id:u.id,name:u.name,chips:u.chips,net:u.net,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,rolls:u.rolls,standing:u.standing})),
   log:r.log,
   top:[...users.values()].sort((a,b)=>b.net-a.net).slice(0,10).map(u=>({name:u.name,net:u.net}))});
 function send(r,extra){
@@ -88,12 +88,13 @@ const api={
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,bet:null,streak:0});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open);
     if(bot){r.solo=true;r.players.push({id:'bot',name:'Computer',g:u.g==='m'?'f':'m',skin:2,rolls:[],chips:500,net:0,room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
-  throw({x,a,stake,target},u){
+  throw({x,a,stake,target,col},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
     if(Date.now()<r.busy)throw'Wait for the ball to stop.';
     if(!Number.isFinite(x)||!Number.isFinite(a))throw'Bad throw.';
     u.rolls=u.rolls||[];
+    u.col=[0,1,2,3,4,5].includes(col)?col:0;
     if(frameAt(u.rolls)[0]>9){u.rolls=[];u.standing=null;u.streak=0}
     const[f,ball]=frameAt(u.rolls),fresh=!u.standing,hard=stake==='all';
     if(fresh&&ball===0){
