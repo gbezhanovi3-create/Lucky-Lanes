@@ -13,12 +13,12 @@ function result(players){
   const all=players.map(p=>[p.name,score(p.rolls)]),best=Math.max(...all.map(p=>p[1])),top=all.filter(p=>p[1]===best);
   return all.length<2?'FINAL '+best:top.length>1?'DRAW '+best:top[0][0]+' WINS '+best;
 }
-function simulate(x,a,hard,keep){
+function simulate(x,a,hard,keep,power=1){
   const pins=[];
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:118-r*28,vx:0,vy:0,r:7,m:1,down:false});
   pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
   a+=(Math.random()-.5)*(hard?.14:.03);
-  const ball={x,y:350,vx:Math.sin(a)*6,vy:-Math.cos(a)*6,r:13,m:4,gut:false},frames=[];
+  const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:4,gut:false},frames=[];
   const hit=(p,q)=>{
     let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=p.r+q.r-d;
     if(o<=0||!d)return;
@@ -96,7 +96,7 @@ const api={
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,bet:null,streak:0});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot);
     if(bot){r.players.push({id:'bot',name:'Computer',g:u.g==='m'?'f':'m',skin:2,rolls:[],chips:500,net:0,room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
-  throw({x,a,stake,target,col},u){
+  throw({x,a,stake,target,col,p},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
     if(Date.now()<r.busy)throw'Wait for the ball to stop.';
@@ -111,7 +111,7 @@ const api={
       const bet=hard?u.chips:Math.min(u.chips,[10,25,100].includes(stake)?stake:10);
       u.chips-=bet;u.net-=bet;u.bet={bet,target,hard,pins:0};
     }
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.24,Math.min(.24,a)),u.bet?.hard,u.standing);
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.24,Math.min(.24,a)),u.bet?.hard,u.standing,Number.isFinite(p)?Math.max(.7,Math.min(1.35,p)):1);
     u.rolls.push(s.n);
     const cleared=!s.left.length;
     u.streak=cleared&&fresh?(u.streak||0)+1:0;
