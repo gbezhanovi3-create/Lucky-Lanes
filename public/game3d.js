@@ -311,10 +311,10 @@ function ballFx(on,col){
   const c=FX[col][0],R=Math.random,line=(pts,color,w)=>{g.strokeStyle=color;g.lineWidth=w;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke()};
   if(live){age++;trail3.unshift([x,y]);if(trail3.length>18)trail3.pop();if(age%9===1)waves.push({x,y,t:0})}else trail3.pop();
   g.save();g.lineCap=g.lineJoin='round';
-  waves.forEach(w=>{const[X,Y,s]=P(w.x,w.y),r=(12+w.t*1.4)*s;g.globalAlpha=1-w.t/28;g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();g.ellipse(X,Y,r*1.5,r*.45,0,0,7);g.stroke();w.t++});
+  waves.forEach(w=>{const[X,Y,s]=P(w.x,w.y),r=(12+w.t*1.4)*s;w.t++;if(!(s>0&&s<4))return;g.globalAlpha=1-w.t/28;g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();g.ellipse(X,Y,r*1.5,r*.45,0,0,7);g.stroke()});
   waves=waves.filter(w=>w.t<28);
   g.shadowColor=c;g.shadowBlur=low?0:8;
-  const pts=trail3.map(([tx,ty],i)=>{const[X,Y,s]=P(tx,ty);return[X,Y-12*s,s,i]});
+  const pts=trail3.map(([tx,ty],i)=>{const[X,Y,s]=P(tx,ty);return[X,Y-12*s,s,i]}).filter(p=>p[2]>0&&p[2]<4);
   if(col!==4)for(let i=1;i<pts.length;i++){g.globalAlpha=1-i/pts.length;line([pts[i-1],pts[i]].map(p=>[p[0],p[1]]),c,pts[i][2]*16*(1-i/pts.length));if(col===0)line([pts[i-1],pts[i]].map(p=>[p[0],p[1]]),'#fff',pts[i][2]*5)}
   if(col===2)for(const q of[0,3.14])for(let i=1;i<pts.length;i++){g.globalAlpha=1-i/pts.length;line([i-1,i].map(k=>[pts[k][0]+Math.sin(k*.8-age*.4+q)*16*pts[k][2],pts[k][1]+Math.cos(k*.8-age*.4+q)*5*pts[k][2]]),'#b6ff6a',1.3)}
   if(live){const[X,Y0,s]=P(x,y),r=25*s,Y=Y0-r;
@@ -402,7 +402,7 @@ draw=function(){
   // overlay: aim arrows, hand, scoreboard, celebration
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,C.width,C.height);g.setTransform(K,0,0,K,0,0);
   if(phase==='ang')aimArrows();
-  ballFx(!!rolling,ballColor(who())||0);
+  try{ballFx(!!rolling,ballColor(who())||0)}catch(e){console.error(e);g.restore()}
   swing();
   g.save();g.translate(0,20);g.scale(1,.9);g.translate(0,-20);board();g.restore();
   rackHud();
