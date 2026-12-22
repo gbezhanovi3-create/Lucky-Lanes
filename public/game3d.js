@@ -17,17 +17,31 @@ vec3 r=reflect(-v,n);vec3 h=W+r*(3.2/max(r.y,.08));
 float lamp=exp(-pow(mod(h.x+2.6,5.2)-2.6,2.)*5.)*(.25+.75*pow(.5+.5*cos(h.z*1.5),6.));
 float fr=.35+.65*pow(1.-max(dot(n,v),0.),3.);
 gloss=oil*(lamp*fr*.55+.05*exp(-lx*lx*3.));}
-if(m==2){if(abs(L.y-.70)<.018||abs(L.y-.76)<.018)b=vec3(.75,.03,.07);s=.6;}
 if(m==4){b=mix(b*.65,b*1.3+.22,smoothstep(.2,.95,sin(L.x*7.+sin(L.y*6.)*3.+L.z*5.)));if(abs(dot(L,vec3(.62,.5,.6)))<.07)b=vec3(1.,.8,.25);s=1.;q=70.;}
 float d=.5+.55*max(dot(n,l),0.);vec3 o=m==3?b:b*d+s*pow(max(dot(n,normalize(l+v)),0.),q);
-o+=gloss*vec3(1.,.93,.78);gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(22.,38.,length(E-W))),al);}`));
+o+=gloss*vec3(1.,.93,.78);float a=al;
+if(m==2||m==5){float band=max(1.-smoothstep(.012,.016,abs(L.y-.645)),1.-smoothstep(.012,.016,abs(L.y-.697)));
+b=mix(vec3(.97,.95,.91),vec3(.8,.02,.07),band);
+if(m==5){float k=sin(L.x*90.+L.y*23.)*sin(L.z*70.-L.y*41.)*sin(L.y*17.+L.x*31.);b*=1.-.35*smoothstep(.45,.75,k);}
+float side=max(dot(n,v),0.);
+o=b*(.34+.5*max(dot(n,l),0.)+.24*side)*mix(.72,1.,smoothstep(0.,.22,L.y));
+o+=vec3(1.,.95,.85)*(.55*pow(max(dot(n,normalize(vec3(-.25,1.,.45)+v)),0.),90.)+.4*pow(max(dot(n,normalize(vec3(.6,.55,.55)+v)),0.),40.));
+o+=vec3(.25,.3,.5)*pow(1.-side,3.)*.35;}
+if(m==6){o=vec3(.09,.04,.01);a=al*(1.-smoothstep(.3,1.,length(L.xz)));}
+gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(22.,38.,length(E-W))),a);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
 const U=k=>gl.getUniformLocation(pr,k),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
 gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
 function mesh(a){const b=gl.createBuffer();gl.bindBuffer(34962,b);gl.bufferData(34962,new Float32Array(a),35044);return{b,n:a.length/6}}
 function lathe(pts,seg=20){const a=[],v=(i,j)=>{const[r,y]=pts[i],A=pts[Math.max(0,i-1)],B=pts[Math.min(pts.length-1,i+1)],dr=B[0]-A[0],dy=B[1]-A[1],h=Math.hypot(dr,dy)||1,t=j/seg*6.2832,c=Math.cos(t),s=Math.sin(t);a.push(r*c,y,r*s,c*dy/h,-dr/h,s*dy/h)};
   for(let i=0;i<pts.length-1;i++)for(let j=0;j<seg;j++){v(i,j);v(i+1,j);v(i+1,j+1);v(i,j);v(i+1,j+1);v(i,j+1)}return mesh(a)}
-const PINM=lathe([[0,0],[.1,0],[.15,.08],[.19,.22],[.19,.34],[.15,.46],[.09,.6],[.066,.72],[.07,.8],[.1,.88],[.1,.94],[.07,.99],[0,1]]),
+// tournament contour: [height, radius] in inches of a 15" pin, smoothed (Catmull-Rom)
+const PIN_IN=[[0,1.02],[.75,1.41],[2.25,1.96],[3.375,2.26],[4.5,2.38],[5.875,2.26],[7.25,1.83],[8.625,1.28],[10,.9],[10.875,.93],[11.75,1.08],[12.625,1.23],[13.5,1.27],[14.25,1.08],[14.75,.66],[15,0]];
+const PINP=[[0,0]];
+PIN_IN.slice(0,-1).forEach((b,i)=>{const a=PIN_IN[Math.max(0,i-1)],c=PIN_IN[i+1],d=PIN_IN[Math.min(PIN_IN.length-1,i+2)];
+  for(const t of[0,.33,.67]){const f=k=>.5*(2*b[k]+(c[k]-a[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(3*b[k]-a[k]-3*c[k]+d[k])*t*t*t);PINP.push([f(1)*1.07/15,f(0)/15])}});
+PINP.push([0,1]);
+const PINM=lathe(PINP,28),DISC=lathe([[0,0],[1,0]],24),
  BALL=lathe(Array.from({length:13},(_,i)=>{const t=i/12*Math.PI;return[Math.sin(t),-Math.cos(t)]})),
  CYL=lathe([[0,-.5],[1,-.5],[1,.5],[0,.5]],14),
  BOX=mesh([0,1,2].flatMap(k=>[-1,1].flatMap(s=>[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]].flatMap(([u,w])=>{const p=[0,0,0],n=[0,0,0];p[k]=s/2;p[(k+1)%3]=u/2;p[(k+2)%3]=w/2;n[k]=s;return[...p,...n]}))));
@@ -38,19 +52,37 @@ function put(me,M,c,m=0){gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
 const K3=1/40,wx=x=>(x-100)*K3,EXTRA=4,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/270)),END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
-const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,hit:false,gone:!up});
-function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3;b.hit=true;b.dx=vx/v+(Math.random()-.5)*.5;b.dy=vy/v+(Math.random()-.5)*.5;b.w=.02+v*.03;b.vh=v>1.5?(v-1.5)*.011*(.5+Math.random()):0}
+const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,yr:0,mark:null,hit:false,gone:!up});
+function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3;b.hit=true;b.dx=vx/v+(Math.random()-.5)*.5;b.dy=vy/v+(Math.random()-.5)*.5;b.w=.02+v*.03;b.rv=(Math.random()-.5)*(.12+v*.05);b.yr=(Math.random()-.5)*.09;b.vh=v>1.5?(v-1.5)*.011*(.5+Math.random()):0}
 function step(b,n){
   if(!b.hit)return;
   b.w+=(.011*Math.sin(b.t)+.001)*n;b.t+=b.w*n;
   if(b.h>0||b.vh>0){b.h+=b.vh*n;b.vh-=.006*n;if(b.h<=0){b.h=0;b.vh=0}}
   else if(b.t>1.571){b.t=1.571;b.w=b.w>.07?-b.w*.3:0}
+  // roll about its own axis and pivot on the deck, both dying out
+  const d=Math.pow(.96,n),c=Math.cos(b.yr*n),q=Math.sin(b.yr*n),dx=b.dx;
+  b.r+=b.rv*n;b.rv*=d;b.dx=dx*c-b.dy*q;b.dy=dx*q+b.dy*c;b.yr*=d;
+  if(!b.mark&&b.t>1.5&&b.h<=0&&b.y>-92)b.mark={x:b.x,y:b.y,a:Math.atan2(b.dy,b.dx)+.5};
   if(b.y<-95){b.p+=.004*n;b.h-=b.p*n}
+}
+const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]};
+function pinM(o,b,lift){
+  const l=Math.hypot(b.dx,b.dy)||1,cy=.4*Math.abs(Math.cos(b.t))+.17*Math.abs(Math.sin(b.t));
+  return mul(T(o+wx(b.x),cy+b.h+lift,wz(b.y)),mul(R(b.dy/l,-b.dx/l,b.t),mul(RY(b.r),T(0,-.4,0))));
+}
+function decal(x,z,a,w,d,al){
+  gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.depthMask(false);gl.uniform1f(uAl,al);
+  put(DISC,mul(T(x,.004,z),mul(RY(-a),S(w,1,d))),[0,0,0],6);
+  gl.uniform1f(uAl,1);gl.depthMask(true);gl.disable(3042);
 }
 function drawPin(o,b,lift=0){
   if(b.gone||b.h<-1.6)return;
-  const l=Math.hypot(b.dx,b.dy)||1,half=.4,cy=half*Math.abs(Math.cos(b.t))+.17*Math.abs(Math.sin(b.t));
-  put(PINM,mul(T(o+wx(b.x),cy+b.h+lift,wz(b.y)),mul(R(b.dy/l,-b.dx/l,b.t),T(0,-half,0))),[.96,.94,.9],2);
+  if(b.mark)decal(o+wx(b.mark.x),wz(b.mark.y),b.mark.a,.3,.028,.45);
+  const up=Math.max(0,b.h+lift),fade=Math.max(0,1-up*1.6);
+  if(fade&&b.y>-92){const flat=Math.abs(Math.sin(b.t)),a=Math.atan2(b.dy,b.dx),x=o+wx(b.x),z=wz(b.y);
+    decal(x,z,a,.27+flat*.26,.27-flat*.04,.5*fade); // soft halo
+    if(flat<.3)decal(x,z,0,.13,.13,.6*fade);} // tight contact under the base
+  put(PINM,pinM(o,b,lift),[1,1,1],b.hit?5:2);
 }
 // Pinsetter cycle: guard down, lift standing pins, sweep deadwood, set pins back, lift.
 const seq=(k,a,b)=>ramp(k,a,b);
@@ -115,8 +147,7 @@ function reflections(mineBall){
   gl.enable(2960);gl.stencilFunc(519,1,255);gl.stencilOp(7680,7680,7681);floors();
   gl.clear(256);gl.stencilFunc(514,1,255);gl.stencilOp(7680,7680,7680);
   gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.uniform1f(uAl,.24);
-  const flip=(o,b)=>{if(b.gone||b.h<-.1)return;const l=Math.hypot(b.dx,b.dy)||1,cy=.4*Math.abs(Math.cos(b.t))+.17*Math.abs(Math.sin(b.t));
-    put(PINM,mul(S(1,-1,1),mul(T(o+wx(b.x),cy+b.h,wz(b.y)),mul(R(b.dy/l,-b.dx/l,b.t),T(0,-.4,0)))),[.96,.94,.9],2)};
+  const flip=(o,b)=>{if(b.gone||b.h<-.1)return;put(PINM,mul(S(1,-1,1),pinM(o,b,0)),[1,1,1],b.hit?5:2)};
   if(!hold)mine.forEach(b=>flip(0,b));
   for(const l of NBS){if(l.k===null)l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92)put(BALL,mul(T(l.o+wx(l.b.x),-.31,wz(l.b.y)),S(.31,.31,.31)),hex(COLORS[l.col]||[45,95,200]),4)}
   if(mineBall)put(BALL,mul(T(wx(mineBall[0]),-.31,wz(mineBall[1])),S(.31,.31,.31)),hex(mineBall[2]||[45,95,200]),4);
