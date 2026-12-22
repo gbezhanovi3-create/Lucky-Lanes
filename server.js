@@ -5,6 +5,14 @@ const T=[[7,1.3],[9,2],[10,4]];
 
 function frameAt(r){let i=0;for(let f=0;f<9;f++){if(i>=r.length)return[f,0];if(r[i]===10){i++;continue}if(i+1>=r.length)return[f,1];i+=2}
   const t=r.slice(i);return t.length<2?[9,t.length]:t.length===2&&t[0]+t[1]>=10?[9,2]:[10,0]}
+function score(r){let s=0,i=0;for(let f=0;f<10;f++){
+  const strike=r[i]===10,two=(r[i]||0)+(r[i+1]||0),bonus=strike||two===10;
+  s+=bonus?(r[i]||0)+(r[i+1]||0)+(r[i+2]||0):two;i+=strike?1:2}return s}
+function result(players){
+  if(!players.every(p=>frameAt(p.rolls||[])[0]>9))return'';
+  const all=players.map(p=>[p.name,score(p.rolls)]),best=Math.max(...all.map(p=>p[1])),top=all.filter(p=>p[1]===best);
+  return all.length<2?'FINAL '+best:top.length>1?'DRAW '+best:top[0][0]+' WINS '+best;
+}
 function simulate(x,a,hard,keep){
   const pins=[];
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:118-r*28,vx:0,vy:0,r:7,m:1,down:false});
@@ -54,7 +62,7 @@ function arm(r){
     try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,stake:Math.random()<.5?10:25,target:Math.random()<.7?0:1},p)}
     catch{next(r);send(r)}
   },8000);
-  else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},30000);
+  else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
 }
 function leave(u){
   const r=rooms.get(u.room);if(!r)return;
@@ -64,14 +72,14 @@ function leave(u){
   if(i<r.turn)r.turn--;
   r.turn%=r.players.length;arm(r);send(r);
 }
-function join(u,code,open){
+function join(u,code,open,solo){
   leave(u);
   let r=code?rooms.get(code):open?[...rooms.values()].find(r=>r.open&&r.players.length<6):null;
   if(code&&!r)throw'No room with that code.';
   if(r&&r.players.length>=6)throw'That room is full.';
   if(!r){
     let c;do c=crypto.randomBytes(3).toString('hex').toUpperCase();while(rooms.has(c));
-    r={code:c,open,players:[],turn:0,log:[],busy:0};rooms.set(c,r);
+    r={code:c,open,solo,players:[],turn:0,log:[],busy:0};rooms.set(c,r);
   }
   r.players.push(u);u.room=r.code;
   if(r.players.length===1)arm(r);
@@ -86,8 +94,8 @@ const api={
   leave(d,u){leave(u);return{}},
   join({code,open,bot,g,skin,lefty},u){
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,bet:null,streak:0});
-    const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open);
-    if(bot){r.solo=true;r.players.push({id:'bot',name:'Computer',g:u.g==='m'?'f':'m',skin:2,rolls:[],chips:500,net:0,room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
+    const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot);
+    if(bot){r.players.push({id:'bot',name:'Computer',g:u.g==='m'?'f':'m',skin:2,rolls:[],chips:500,net:0,room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,stake,target,col},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
@@ -119,7 +127,7 @@ const api={
     const now=frameAt(u.rolls)[0],over=now!==f;
     u.standing=cleared||over?null:s.left;
     r.log=[{name:u.name,n:s.n,bet,win},...r.log].slice(0,10);
-    r.busy=Date.now()+3000;if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id});
+    r.busy=Date.now()+3000;if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id,result:over&&now>9?result(r.players):''});
     return{};
   }
 };
