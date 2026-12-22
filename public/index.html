@@ -49,6 +49,10 @@ body{font-family:Outfit,system-ui,sans-serif}
 #online #code{width:60%}
 #game>.chips{margin:0}
 #game #hint{align-self:center;margin:2px 0;padding:5px 16px;background:#161b36;border:1px solid #ffd24a88;border-radius:20px;font-size:14px}
+#game #wrap{flex-direction:column;align-items:center}
+#game #wrap canvas{height:calc(100% - 52px)}
+#game #balls{position:static;margin:6px 0 2px;flex:none}
+#game #balls[hidden]{display:flex;visibility:hidden}
 </style>
 <div id="lobby">
 <h2>Lucky Lanes</h2>
@@ -189,6 +193,7 @@ $('c').onpointercancel=()=>drag=null;
 $('c').onpointerup=e=>{
   const d=drag;drag=null;
   if(!d||d.aiming||!e.isPrimary||!canAct()||Math.hypot(e.clientX-d.x,e.clientY-d.y)>=12)return;
+  if(hold)return; // locked while the pins are being set
   if(phase==='idle'){phase='pos';t=0;hold=party=0;reset();drop=0}
   else if(phase==='pos')phase='ang';
   a=0;render();

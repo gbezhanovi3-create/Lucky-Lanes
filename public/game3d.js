@@ -27,6 +27,8 @@ float side=max(dot(n,v),0.);
 o=b*(.34+.5*max(dot(n,l),0.)+.24*side)*mix(.72,1.,smoothstep(0.,.22,L.y));
 o+=vec3(1.,.95,.85)*(.55*pow(max(dot(n,normalize(vec3(-.25,1.,.45)+v)),0.),90.)+.4*pow(max(dot(n,normalize(vec3(.6,.55,.55)+v)),0.),40.));
 o+=vec3(.25,.3,.5)*pow(1.-side,3.)*.35;}
+if(m==7){float d=length(L.xz);o=c;a=al*smoothstep(.7,.8,d)*(1.-smoothstep(.9,1.,d));}
+if(m==8){o=c;a=al*(.25+.75*L.y);}
 if(m==6){o=vec3(.09,.04,.01);a=al*(1.-smoothstep(.3,1.,length(L.xz)));}
 gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(22.,38.,length(E-W))),a);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
@@ -75,6 +77,31 @@ function decal(x,z,a,w,d,al){
   put(DISC,mul(T(x,.004,z),mul(RY(-a),S(w,1,d))),[0,0,0],6);
   gl.uniform1f(uAl,1);gl.depthMask(true);gl.disable(3042);
 }
+// ---- your lane's rack: state, 10-bit standing mask (bit 0 = headpin) and hooks ----
+const CONE=lathe([[1,0],[.16,1]],20);
+const rackApi=window.LaneRack={state:'IDLE_READY',mask:1023,onRackStart:null,onPinMaskChange:null,onRackReady:null};
+function rackSet(state,mask){
+  const was=rackApi.state,old=rackApi.mask;rackApi.state=state;rackApi.mask=mask;
+  if(mask!==old)rackApi.onPinMaskChange?.(mask,old);
+  if(state===was)return;
+  if(state==='RACKING')rackApi.onRackStart?.(mask);
+  if(state==='IDLE_READY')rackApi.onRackReady?.(mask);
+}
+function glow(me,M,c,m,al){
+  gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.depthMask(false);gl.uniform1f(uAl,al);put(me,M,c,m);
+  gl.uniform1f(uAl,1);gl.depthMask(true);gl.disable(3042);
+}
+const ring=(i,r,c,al)=>glow(DISC,mul(T(wx(SPOTS[i][0]),.006,wz(SPOTS[i][1])),S(r,1,r)),c,7,al);
+function rackHud(){
+  const {state,mask}=rackApi,on=i=>mask>>i&1;let n=0;for(let i=0;i<10;i++)n+=on(i);
+  g.save();g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle='#0c0a1ecc';g.fillRect(158,88,40,36);g.fillStyle='#8ff';g.font='bold 5px sans-serif';
+  g.fillText(n===10||!n?`PINS: ${n}/10 READY`:`SPARE: ${n} LEFT`,178,93,38);
+  let i=0;for(let r=0;r<4;r++)for(let c=0;c<=r;c++,i++){g.fillStyle=on(i)?'#fff':'#ffffff26';g.beginPath();g.arc(178+(c-r/2)*7,118-r*5.5,2,0,7);g.fill()}
+  if(state==='RACKING'){g.fillStyle='#100c28ee';g.fillRect(48,88,104,13);g.fillStyle='#2cf';g.fillRect(48,88,104,1);g.fillStyle='#f5a';g.fillRect(48,100,104,1);
+    g.fillStyle='#fff';g.font='bold 6px sans-serif';g.fillText('SETTING PINS / RACKING',100,94.8,100)}
+  g.restore();
+}
 function drawPin(o,b,lift=0){
   if(b.gone||b.h<-1.6)return;
   if(b.mark)decal(o+wx(b.mark.x),wz(b.mark.y),b.mark.a,.3,.028,.45);
@@ -110,7 +137,7 @@ function machine(o,k,keep,pins){
       if(stays){const e=seq(k,28,44),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=44)Object.assign(b,h);drawPin(o,b,k>=48?up:0);return}
       if(k>=72&&wz(b.y)>sz-.2&&rake>0){b.y=Math.min(b.y,(sz+EXTRA)/K3+350-8);b.hit=true}
       drawPin(o,b)
-    }else{Object.assign(b,body(i,full||keep.includes(i)));drawPin(o,b,k<142?up+1.5*(1-seq(k,100,118)):0)}
+    }else{const row=i<1?0:i<3?1:i<6?2:3;Object.assign(b,body(i,full||keep.includes(i)));drawPin(o,b,k<142?up+1.5*(1-seq(k,100+row*6,118+row*6)):0)} // front row lands first
   });
 }
 const shuffled=()=>[0,1,2,3,4,5].map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]),myRack=shuffled();
@@ -258,7 +285,13 @@ draw=function(){
   // your lane
   if(hold){
     if(keep===null)keep=state?.players.find(p=>p.id===state.turn)?.standing||[];
-    const k=200-hold;cues(pk,k);pk=k;machine(0,k,keep,mine);
+    const k=200-hold;cues(pk,k);pk=k;
+    let m=0;for(let i=0;i<10;i++)if(!keep.length||keep.includes(i))m|=1<<i;
+    rackSet(k<100?'SWEEP':k<172?'RACKING':'IDLE_READY',m);
+    for(let i=0;i<10;i++)if(m>>i&1)ring(i,i?.2:.26,[.3,.95,1],k<100?.35:.8);
+    machine(0,k,keep,mine);
+    const beam=ramp(k,100,118)*(1-ramp(k,160,175));
+    if(beam)for(let i=0;i<10;i++)if(m>>i&1)glow(CONE,mul(T(wx(SPOTS[i][0]),.01,wz(SPOTS[i][1])),S(.2,1.9,.2)),[1,.93,.7],8,.2*beam);
   }else{
     keep=null;pk=0;machine(0,0,[],[]);
     mine.forEach((b,i)=>{const o=shown[i+1];
@@ -268,6 +301,9 @@ draw=function(){
       if(o[2]&&!b.hit)hitPin(b,vx*2,vy*2);
       step(b,n);drawPin(0,b)});
     if(!frames)mine.forEach(b=>drawPin(0,b));
+    let m=0;mine.forEach((b,i)=>{const live=!b.gone&&!b.hit;if(live)m|=1<<i;
+      ring(i,.2,live?[1,.95,.8]:[.3,.9,1],live?.25:.55)});ring(0,.3,[1,.4,.65],.45);
+    rackSet(frames?'ROLLING':'IDLE_READY',m);
   }
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
@@ -279,6 +315,7 @@ draw=function(){
   if(phase==='ang')aimArrows();
   swing();
   g.save();g.translate(0,20);g.scale(1,.9);g.translate(0,-20);board();g.restore();
+  rackHud();
   g.lineWidth=1.5;g.strokeStyle=g.shadowColor=`hsl(${clock*3%360},100%,65%)`;g.shadowBlur=12;g.strokeRect(2,21,196,61);g.shadowBlur=0;
   if(party)bits.forEach(b=>{g.fillStyle=b.c;g.fillRect(b.x,b.y,3,5)});
 };
