@@ -35,7 +35,7 @@ button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;borde
 <p id="msg">Play chips only. No real money.</p>
 <script>
 const $=id=>document.getElementById(id);let g=$('c').getContext('2d');
-let K=4,low=false,bg=null,handCache={},drawn=0,frameCount=0,fpsAt=0,fps=0;
+let K=4,low=false,bg=null,handCache={},pending=false,drawn=0,frameCount=0,fpsAt=0,fps=0;
 try{low=localStorage.getItem('gfx')==='low'}catch{}
 const snap=v=>Math.round(v*K)/K;
 function layer(w,h){const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);return[c,c.getContext('2d')]}
@@ -64,14 +64,14 @@ async function enter(opts){
   $('lobby').hidden=true;$('game').hidden=false;
   frames=null;phase='idle';hold=party=0;reset();es?.close();
   es=new EventSource('/events?token='+token);
-  es.onmessage=e=>{state=JSON.parse(e.data);if(state.frames){reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;wind=48;party=0;phase='idle'}render()};
+  es.onmessage=e=>{state=JSON.parse(e.data);if(state.frames){reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;if(!pending)wind=48;pending=false;party=0;phase='idle'}render()};
 }
 $('solo').onclick=()=>enter({bot:true});
 $('friends').onclick=()=>$('online').hidden=!$('online').hidden;
 $('create').onclick=()=>enter({});
 $('quick').onclick=()=>enter({open:true});
 $('join').onclick=()=>$('code').value.trim()?enter({code:$('code').value}):$('msg').textContent='Enter a room code.';
-$('back').onclick=()=>{wind=follow=party=0;coins=[];sparks=[];es?.close();es=null;state=null;frames=null;phase='idle';$('game').hidden=true;$('lobby').hidden=false;api('leave').catch(()=>{})};
+$('back').onclick=()=>{wind=follow=party=0;pending=false;coins=[];sparks=[];es?.close();es=null;state=null;frames=null;phase='idle';$('game').hidden=true;$('lobby').hidden=false;api('leave').catch(()=>{})};
 function list(id,rows){$(id).replaceChildren(...rows.map(s=>Object.assign(document.createElement('div'),{textContent:s})))}
 function render(){
   if(!state)return;
@@ -81,13 +81,14 @@ function render(){
   list('players',state.players.map(p=>(p.id===state.turn?'▶ ':'')+p.name+(p.id===me?' (you)':'')+': '+p.chips+' chips, profit '+p.net));
   list('log',state.log.map(h=>h.name+': '+h.n+' pins, bet '+h.bet+', won '+h.win));
   list('top',state.top.map(p=>p.name+': '+p.net));
-  $('go').disabled=!mine||!!frames;
-  $('go').textContent=frames?'Rolling…':!mine?'Waiting for turn':{idle:'Start throw',pos:'Lock position',ang:'Throw!'}[phase];
+  $('go').disabled=!mine||!!frames||pending;
+  $('go').textContent=frames||pending?'Rolling…':!mine?'Waiting for turn':{idle:'Start throw',pos:'Lock position',ang:'Throw!'}[phase];
 }
 $('go').onclick=()=>{
+  if(pending)return;
   if(phase==='idle'){phase='pos';t=0;a=0;hold=party=0;reset();drop=0}
   else if(phase==='pos'){phase='ang';t=0}
-  else{phase='idle';const s=$('stake').value;api('throw',{x,a,stake:s==='all'?s:+s,target:+$('target').value}).catch(()=>{})}
+  else{phase='idle';const s=$('stake').value;pending=true;wind=48;api('throw',{x,a,stake:s==='all'?s:+s,target:+$('target').value}).catch(()=>{pending=false;wind=0;render()})}
   render();
 };
 function celebrate(){
@@ -101,6 +102,7 @@ function celebrate(){
 }
 function tick(){
   clock++;
+  if(pending&&wind>24)wind--;
   const speed=$('stake').value==='all'?1.8:1;
   if(phase==='pos'){t+=speed;x=100+Math.sin(t/28)*65;shown[0]=[x,350,0]}
   if(phase==='ang'){t+=speed;a=Math.sin(t/24)*.24}
@@ -233,13 +235,27 @@ function board(){
   });
   if(party&&clock%20<14){g.fillStyle='#000d';g.fillRect(20,40,160,32);g.fillStyle='#ffe45c';g.font='900 22px system-ui';g.textAlign='center';g.fillText(word,100,64)}
 }
+function arrowShape(d,dy,color){
+  const sx=Math.sin(a),sy=-Math.cos(a);
+  g.fillStyle=color;g.beginPath();
+  for(const[along,side]of[[11,0],[-7,11],[-12,7],[0,0],[-12,-7],[-7,-11]]){const[X,Y]=P(x+sx*(d+along)-sy*side,350+sy*(d+along)+sx*side);g.lineTo(X,Y+dy)}
+  g.closePath();g.fill();
+}
+function aimArrows(){
+  for(let n=0;n<6;n++){
+    const d=30+(n*36+clock*.8)%216;
+    g.globalAlpha=Math.min(1,(d-30)/30,(246-d)/60);
+    arrowShape(d,2,'#3a1c0666');arrowShape(d,.8,'#a3121c');arrowShape(d,0,'#ff3b30');
+  }
+  g.globalAlpha=1;
+}
 function draw(){
   const rolling=frames&&!wind,aim=rolling?1+.55*Math.min(1,Math.max(0,(350-shown[0][1])/230)):party?1.3:1;
   zoom+=(aim-zoom)*.06;
   g.setTransform(K,0,0,K,0,0);
   g.save();g.translate(100,135);g.scale(zoom,zoom);g.translate(-100,-135);
   scene();
-  if(phase==='ang'){const p=P(x,350),q=P(x+Math.sin(a)*240,350-Math.cos(a)*240);g.strokeStyle='#fff';g.lineWidth=1.5;g.setLineDash([5,5]);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();g.setLineDash([])}
+  if(phase==='ang')aimArrows();
   shown.forEach(([ox,oy],i)=>i&&mirror(ox,oy,i));
   shown.map((o,i)=>[...o,i]).sort((p,q)=>p[1]-q[1]).forEach(([ox,oy,,i])=>{
     if(i){if(!(hold&&hold<55&&fall[i]&&oy<150-hold*2.6))pin(ox,oy,i);return}
@@ -266,7 +282,7 @@ function label(){$('gfx').textContent='Graphics: '+(low?'Low':'High')+(fps&&!$('
 $('gfx').onclick=()=>{low=!low;try{localStorage.setItem('gfx',low?'low':'high')}catch{}fit();label()};
 new ResizeObserver(fit).observe(g.canvas);fit();label();
 function loop(now){
-  acc+=Math.min(now-last,100);last=now;while(acc>=16){tick();acc-=16}
+  let d=Math.min(now-last,100);if(Math.abs(d-1000/60)<2)d=1000/60;acc+=d;last=now;while(acc>=16.6){tick();acc-=1000/60}
   if(!$('game').hidden&&now>=drawn-4){draw();drawn=Math.max(drawn+1000/60,now);frameCount++}
   if(now-fpsAt>=1000){fps=Math.round(frameCount*1000/(now-fpsAt));frameCount=0;fpsAt=now;label()}
   requestAnimationFrame(loop);
