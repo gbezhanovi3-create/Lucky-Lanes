@@ -3,6 +3,13 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const users=new Map(),rooms=new Map();
 const T=[[7,1.3],[9,2],[10,4]];
 
+const botPicks=[];
+function botLook(){
+  let g=crypto.randomInt(2)?'m':'f';
+  if(botPicks[0]===g&&botPicks[1]===g)g=g==='m'?'f':'m';
+  botPicks.unshift(g);botPicks.length=2;
+  return{g,skin:crypto.randomInt(4)};
+}
 function frameAt(r){let i=0;for(let f=0;f<9;f++){if(i>=r.length)return[f,0];if(r[i]===10){i++;continue}if(i+1>=r.length)return[f,1];i+=2}
   const t=r.slice(i);return t.length<2?[9,t.length]:t.length===2&&t[0]+t[1]>=10?[9,2]:[10,0]}
 function score(r){let s=0,i=0;for(let f=0;f<10;f++){
@@ -67,7 +74,7 @@ function arm(r){
   if(p?.bot)r.timer=setTimeout(()=>{
     try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,},p)}
     catch{next(r);send(r)}
-  },12000);
+  },15000);
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
 }
 function leave(u){
@@ -101,7 +108,7 @@ const api={
   join({code,open,bot,g,skin,lefty},u){
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot);
-    if(bot){r.players.push({id:'bot',name:'Computer',g:Math.random()<.5?'m':'f',skin:2,rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
+    if(bot){r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,col,p},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
@@ -109,7 +116,7 @@ const api={
     if(!Number.isFinite(x)||!Number.isFinite(a))throw'Bad throw.';
     u.rolls=u.rolls||[];
     u.col=[0,1,2,3,4,5].includes(col)?col:0;
-    if(frameAt(u.rolls)[0]>9){u.rolls=[];u.standing=null;u.streak=0}
+    if(frameAt(u.rolls)[0]>9){if(r.solo&&!u.bot){const b=r.players.find(p=>p.bot);if(b)Object.assign(b,botLook(),{rolls:[],standing:null})}u.rolls=[];u.standing=null;u.streak=0}
     const[f,ball]=frameAt(u.rolls),fresh=!u.standing;
     const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1);
     u.rolls.push(s.n);
