@@ -111,7 +111,7 @@ const api={
       const bet=hard?u.chips:Math.min(u.chips,[10,25,100].includes(stake)?stake:10);
       u.chips-=bet;u.net-=bet;u.bet={bet,target,hard,pins:0};
     }
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.24,Math.min(.24,a)),u.bet?.hard,u.standing,Number.isFinite(p)?Math.max(.6,Math.min(1.5,p)):1);
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),u.bet?.hard,u.standing,Number.isFinite(p)?Math.max(.6,Math.min(1.5,p)):1);
     u.rolls.push(s.n);
     const cleared=!s.left.length;
     u.streak=cleared&&fresh?(u.streak||0)+1:0;
