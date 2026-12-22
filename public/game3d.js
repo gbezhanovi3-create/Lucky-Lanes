@@ -47,37 +47,48 @@ function drawPin(o,b,lift=0){
 const seq=(k,a,b)=>ramp(k,a,b);
 function machine(o,k,keep,pins){
   const tab=k<100?seq(k,20,42)-seq(k,48,70):seq(k,118,142)-seq(k,150,172);
-  const up=1.9*(1-tab),guard=seq(k,0,18)-seq(k,176,198),rake=seq(k,72,98)-seq(k,102,118);
-  const sy=1.9-1.62*guard,sz=wz(62)+(wz(-110)-wz(62))*rake;
-  if(tab>0||k>40&&k<150){const y=1.14+up;box(o,y,wz(-14),3.5,.14,2.6,[.45,.48,.56]);box(o,y+.09,wz(-14),3.2,.06,2.3,[.2,.22,.28]);
+  const up=1.45*(1-tab),guard=seq(k,0,18)-seq(k,176,198),rake=seq(k,72,98)-seq(k,102,118);
+  const sy=2.3-2.02*guard,sz=wz(62)+(wz(-110)-wz(62))*rake;
+  {const y=1.14+up;box(o,y,wz(-14),3.5,.14,2.6,[.45,.48,.56]);box(o,y+.09,wz(-14),3.2,.06,2.3,[.2,.22,.28]);
     SPOTS.forEach(s=>put(CYL,mul(T(o+wx(s[0]),y-.14,wz(s[1])),S(.13,.16,.13)),[.1,.1,.13]));
     for(const d of[-1.2,1.2])put(CYL,mul(T(o+d,y+1.3,wz(-14)),S(.07,2.4,.07)),[.75,.77,.83])}
   const a=k*.25,lamp=Math.sin(k*.4)>0?[1,.7,.1]:[.3,.18,.02];
   for(const d of[-2,2]){box(o+d,2.9,wz(-14),.14,.16,3.4,[.55,.58,.66]);box(o+d,2.9,wz(62),.16,.16,.16,lamp,3);
     for(const z of[-1.1,1.1]){const M=T(o+d*.93,2.75,wz(-14)+z);for(const r of[0,1.05,2.1])put(BOX,mul(M,mul(R(1,0,a+r),S(.05,.5,.06))),[.95,.75,.15])}}
-  if(tab>0||k>40&&k<150){const y=1.14+up,grip=k>=44&&k<142?.1:.15;
+  {const y=1.14+up,grip=k>=44&&k<142?.1:.15;
     for(const z of[-1.25,1.25])box(o,y+.14,wz(-14)+z,3.6,.1,.1,[.95,.72,.1]);
     SPOTS.forEach((q,i)=>{for(const e of[-1,1])box(o+wx(q[0])+e*grip,y-.27,wz(q[1]),.035,.16,.06,[.8,.82,.88]);
       put(CYL,mul(T(o+wx(q[0]),y+.02,wz(q[1])),S(.05,.2,.05)),i%2?[.9,.2,.25]:[.2,.5,.95])})}
-  if(guard>0){for(let i=0;i<20;i++)box(o-1.9+i*.2,sy-.21,sz,.1,.09,.09,i%2?[.08,.08,.09]:[.95,.75,.1]);box(o,sy,sz,4,.36,.14,[.75,.08,.1]);box(o,sy+.19,sz,4,.04,.16,[.8,.8,.85]);
-    for(const d of[-1.95,1.95])box(o+d,sy+.5,sz-.35,.08,1,.08,[.5,.53,.6])}
+  {for(let i=0;i<20;i++)box(o-1.9+i*.2,sy-.21,sz,.1,.09,.09,i%2?[.08,.08,.09]:[.95,.75,.1]);box(o,sy,sz,4,.36,.14,[.75,.08,.1]);box(o,sy+.19,sz,4,.04,.16,[.8,.8,.85]);
+    for(const d of[-1.95,1.95])box(o+d,(sy+2.9)/2,sz,.09,2.9-sy,.09,[.6,.63,.7])}
+  const hz=wz(-14)+1.5;box(o,2.95,hz,4.15,.9,.1,[.13,.11,.24]);box(o,2.51,hz+.06,4.15,.05,.03,[.2,.75,1],3);box(o,3.38,hz+.06,4.15,.05,.03,[1,.35,.65],3);
+  for(let i=-2;i<3;i++)box(o+i*.22,2.72,hz+.07,.08,.08,.02,k>0&&(k>>3)%5===i+2?[.3,1,.4]:[.08,.2,.1],3);
   pins.forEach((b,i)=>{
     const full=!keep||!keep.length,stays=!full&&keep.includes(i);
     if(k<100){
       if(stays){const e=seq(k,28,44),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=44)Object.assign(b,h);drawPin(o,b,k>=48?up:0);return}
       if(k>=72&&wz(b.y)>sz-.2&&rake>0){b.y=Math.min(b.y,sz/K3+350-8);b.hit=true}
       drawPin(o,b)
-    }else{Object.assign(b,body(i,full||keep.includes(i)));drawPin(o,b,k<142?up:0)}
+    }else{Object.assign(b,body(i,full||keep.includes(i)));drawPin(o,b,k<142?up+1.5*(1-seq(k,100,118)):0)}
   });
 }
 // ball return machine: lit track, spinning lift wheel, hood
 const hue=h=>[0,4.2,2.1].map(d=>.55+.45*Math.cos(h+d));
-function returner(o,t,col){const x=o-2.5,c=COLORS[col]?hex(COLORS[col]):[.17,.37,.78];
-  for(const d of[-.15,.15])box(x+d,.16,(END-4.4)/2,.05,.06,-4.4-END,[.7,.72,.8]);
-  box(x,.55,-5.9,.55,1,.8,[.22,.16,.4]);box(x,1.08,-5.9,.6,.07,.85,hue(clock*.05+o),3);box(x,.55,-5.48,.3,.34,.03,[.02,.02,.03],3);
-  for(const r of[0,.8,1.6,2.4])put(BOX,mul(T(x+.3,.6,-5.9),mul(R(1,0,(t>0&&t<130?t*.2:0)+r),S(.04,.72,.07))),[.8,.82,.9]);
-  if(t>0&&t<130){const q=Math.min(1,t/100),z=END+(-5.3-END)*q,y=.4+(t>100?Math.sin((t-100)/30*3.14)*.3:0);
-    put(BALL,mul(T(x,y,z+(t>100?(t-100)*.02:0)),mul(R(1,0,t*.35),S(.22,.22,.22))),c,4)}}
+function returner(o,t,col){const x=o-2.5,chrome=[.78,.8,.86],shell=[.16,.17,.22],
+  col3=c=>COLORS[c]?hex(COLORS[c]):[.17,.37,.78],
+  rod=(px,y,z,r,l,c,ax=1,az=0)=>put(CYL,mul(T(px,y,z),mul(R(ax,az,1.5708),S(r,l,r))),c,4),
+  ball=(y,z,c,a)=>put(BALL,mul(T(x,y,z),mul(R(1,0,a),S(.21,.21,.21))),c,4);
+  for(const d of[-.13,.13]){rod(x+d,.5,-4.65,.035,2.1,chrome);rod(x+d,.12,(END-6.4)/2,.025,-6.4-END,chrome);
+    for(const z of[-5.3,-4.4,-3.65])box(x+d,.25,z,.05,.5,.05,[.35,.37,.45])}
+  box(x,.04,-4.65,.5,.08,2.2,shell);rod(x,.55,-3.55,.07,.5,[.08,.08,.1],0,1);
+  box(x,.35,-6.15,.62,.7,.9,shell);rod(x,.7,-6.15,.45,.62,shell,0,1);
+  for(const d of[-.32,.32]){rod(x+d,.7,-6.15,.3,.03,chrome,0,1);for(const r of[0,1.05,2.1])put(BOX,mul(T(x+d*1.08,.7,-6.15),mul(R(1,0,(t>90&&t<140?t*.22:0)+r),S(.02,.5,.05))),shell)}
+  rod(x,.68,-5.71,.25,.06,chrome);rod(x,.68,-5.69,.2,.06,[.01,.01,.02]);
+  for(let i=0;i<3;i++)ball(.69,-3.82-i*.43,col3(i+1),i);
+  if(t>0){const c=col3(col);
+    if(t<100)ball(.3,END+(-6.3-END)*t/100,c,t*.4);
+    else if(t>=120){const q=Math.min(1,(t-120)/60),e=q*q,bump=t>180&&t<200?Math.sin((t-180)/20*3.14)*.05:0;
+      ball(.69,-5.62+.51*e-bump,c,e*5)}}}
 // neighbouring lanes: same collision physics as the server
 function newLane(o){const l={o,pins:SPOTS.map((_,i)=>body(i)),wait:Math.random()*240,col:1+(Math.random()*5|0)};newBall(l);return l}
 function newBall(l){l.rt=l.col;const v=3.6+Math.random()*3.4,a=(Math.random()-.5)*.09;l.b={x:100+Math.random()*50-25,y:350,vx:Math.sin(a)*v,vy:-Math.cos(a)*v,r:13,m:4};l.t=0;l.k=null;l.loud=false}
@@ -124,6 +135,7 @@ function cues(a,k){const at=n=>a<n&&k>=n;
   if(at(72)||at(102))tone(70,.9,.18,'sawtooth',0,120)}
 function fanfare(big){(big?[523,659,784,1047,784,1047]:[392,523]).forEach((f,i)=>tone(f,.25,.14,'square',i*.11))}
 let rl;function rumble(on){if(!live()){return}if(!rl){const q=ac.createOscillator(),lp=ac.createBiquadFilter(),a=ac.createGain();q.type='sawtooth';q.frequency.value=48;lp.frequency.value=180;a.gain.value=0;q.connect(lp).connect(a).connect(ac.destination);q.start();rl=a}rl.gain.setTargetAtTime(on?.35:0,ac.currentTime,.08)}
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 let music=true,beat=0;const mb=document.createElement('button');mb.textContent='Music: On';$('snd').after(mb);
 mb.onclick=()=>{music=!music;mb.textContent='Music: '+(music?'On':'Off')};
 setInterval(()=>{if(!music||$('game').hidden||!live())return;const b=beat++%32,root=[110,87,131,98][b>>3];
@@ -157,7 +169,7 @@ draw=function(){
   }
   box(0,6,END-2.2,30,6,.1,[.09,.06,.18],3);
   for(const l of NBS){
-    if(l.k===null)l.pins.forEach(p=>drawPin(l.o,p));else machine(l.o,l.k,l.keep||[],l.pins);
+    machine(l.o,l.k||0,l.keep||[],l.pins);
     returner(l.o,l.k===null?0:l.k-20,l.rt);
     if(l.wait<=0){const y=l.b.y;if(y<-92)l.f=(l.f||0)+n;else l.f=0;drawBall(l.o,l.b.x,y,l.col,l.f,(350-y)*K3/.31)}
   }
@@ -166,7 +178,7 @@ draw=function(){
     if(keep===null)keep=state?.players.find(p=>p.id===state.turn)?.standing||[];
     const k=200-hold;cues(pk,k);pk=k;machine(0,k,keep,mine);
   }else{
-    keep=null;pk=0;
+    keep=null;pk=0;machine(0,0,[],[]);
     mine.forEach((b,i)=>{const o=shown[i+1];
       if(!frames){Object.assign(b,body(i,o[0]>-500));return}
       if(o[0]<=-500){b.gone=true;return}
@@ -181,9 +193,6 @@ draw=function(){
     if(rolling&&y>-92)for(let i=1;i<9;i++){const t=roll*1.5+i*1.9;box(wx(bx)+Math.cos(t)*.34,.31+Math.sin(t)*.34,wz(y)+i*.09,.05,.05,.05,hue(i*.5+clock*.1),3)}}
   returner(0,ret?ret.t:0,ret?ret.col:0);rumble(rolling&&y>-92);
   if(party&&!cheered)fanfare(/STRIKE|TURKEY|SPARE/.test(word));cheered=party>0;
-  // ball rack
-  box(-2.55,.2,-4.4,.8,.4,2.6,[.12,.12,.15]);box(-2.55,.55,-5.9,.95,1,.8,[.7,.71,.73]);
-  for(let i=0;i<6;i++)put(BALL,mul(T(-2.75+(i%2)*.42,.66,-5+(i>>1)*.55),S(.24,.24,.24)),COLORS[i]?hex(COLORS[i]):[.17,.37,.78],4);
   // overlay: aim arrows, hand, scoreboard, celebration
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,C.width,C.height);g.setTransform(K,0,0,K,0,0);
   if(phase==='ang')aimArrows();
