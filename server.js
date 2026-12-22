@@ -55,7 +55,7 @@ function simulate(x,a,hard,keep,power=1){
     left:pins.map((p,i)=>i).filter(i=>!pins[i].down&&(!keep||keep.includes(i)))};
 }
 
-const view=r=>({code:r.code,turn:r.players[r.turn]?.id,
+const view=r=>({code:r.code,canChat:!r.open&&!r.solo,turn:r.players[r.turn]?.id,
   players:r.players.map(u=>({id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,rolls:u.rolls,standing:u.standing})),
   log:r.log,
   top:[...users.values()].filter(u=>u.best!=null).sort((a,b)=>b.best-a.best).slice(0,10).map(u=>({name:u.name,best:u.best}))});
@@ -99,6 +99,19 @@ function join(u,code,open,solo){
   return r;
 }
 const api={
+  // live chat: private rooms only, so strangers from "Play with anyone" can't message you
+  chat({text},u){
+    const r=rooms.get(u.room);
+    if(!r||r.open||r.solo)throw'Chat is only for private rooms.';
+    const t=String(text||'').trim().slice(0,120);
+    if(!t)return{};
+    if(Date.now()-(u.said||0)<700)throw'Slow down a little.';
+    u.said=Date.now();
+    const m={by:u.id,name:u.name,text:t};
+    r.chat=[...(r.chat||[]),m].slice(-30);
+    r.players.forEach(p=>p.res?.write(`event: chat\ndata: ${JSON.stringify({msg:m})}\n\n`));
+    return{};
+  },
   login({name}){
     const token=crypto.randomUUID(),id=crypto.randomUUID().slice(0,8);
     users.set(token,{id,name:String(name||'Player').slice(0,12),room:null});
@@ -138,6 +151,7 @@ http.createServer((req,res)=>{
     if(!r){res.writeHead(404);return res.end()}
     res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});
     u.res=res;send(r);
+    res.write(`event: chat\ndata: ${JSON.stringify({all:r.chat||[]})}\n\n`);
     req.on('close',()=>{if(u.res===res){u.res=null;setTimeout(()=>{if(!u.res)leave(u)},300000)}});
     return;
   }
@@ -160,8 +174,8 @@ http.createServer((req,res)=>{
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
-    res.writeHead(200,{'Content-Type':files[url.pathname]});return fs.createReadStream(file).pipe(res);
+    res.writeHead(200,{'Content-Type':files[url.pathname],'Cache-Control':'no-cache'});return fs.createReadStream(file).pipe(res);
   }
-  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});
   fs.createReadStream(path.join(__dirname,'public','index.html')).pipe(res);
 }).listen(process.env.PORT||3000,()=>console.log('Lucky Lanes running'));
