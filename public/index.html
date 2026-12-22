@@ -186,7 +186,14 @@ function tick(){
     if(--hold===100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
     if(!hold){reset();if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}
   }
-  shown.forEach((o,i)=>{if(!o[2])return;if(fall[i]===undefined){const[X,Y]=P(o[0],o[1]);burst(X,Y-12,9,'#ffe9a0')}fall[i]=Math.min(1,(fall[i]||0)+.03)});
+  const dt=frames&&!wind&&/STRIKE|TURKEY/.test(state.ev)&&fall.length?1/3:1; // pins slow down with the replay
+  shown.forEach((o,i)=>{
+    if(!o[2])return;
+    if(!i){if(!fall[0]){const[X,Y]=P(o[0],o[1]);burst(X,Y-12,6,'#fff4cf');fall[0]=1}return}
+    if(!fall[i])fall[i]=knock(i);
+    stepPin(fall[i],dt);
+    if(o[1]<-100)fall[i].pit+=dt;
+  });
   if(follow)follow--;
   if((frames||pending)&&shown[0][1]<-95)sink++;else if(sink)sink++;
   if(ret&&++ret.t>230)ret=null;
@@ -341,11 +348,45 @@ function mirror(ox,oy,i){
   if(low||fall[i]||drop>.02||oy<-500)return;
   const[X,Y,s]=P(ox,oy);g.save();g.translate(X,Y);g.scale(s,-s*.85);g.globalAlpha=.24;g.drawImage(PIN,-PW/2,-PH,PW,PH);g.restore();
 }
+// Pin fall: each pin tips, flies and settles according to how hard and from which side it was hit.
+const HALF=Math.PI/2;
+function knock(i){
+  // read the pin's velocity from the replay (world units per tick)
+  let vx=0,vy=0;
+  if(frames){const k=Math.floor(f),A=frames[Math.max(0,k-1)][i],B=frames[Math.min(frames.length-1,k+2)][i],n=Math.min(frames.length-1,k+2)-Math.max(0,k-1)||1;vx=(B[0]-A[0])/n/3;vy=(B[1]-A[1])/n/3}
+  const v=Math.hypot(vx,vy),r=()=>Math.random()-.5,dir=v>.05?Math.atan2(vy,vx)+r()*.5:Math.random()*7;
+  return{dir,th:.04,w:.015+Math.min(.2,v*.045)+Math.random()*.015,h:0,
+    vh:v>1.6?Math.min(4.2,(v-1.6)*(.7+Math.random()*.6)):0,yaw:r()*Math.min(.16,v*.04),pit:0};
+}
+function stepPin(p,dt){
+  p.dir+=p.yaw*dt;p.yaw*=Math.pow(.95,dt); // spins on its side, then stops
+  if(p.h>0||p.vh>0){ // airborne: tumbles freely under gravity
+    p.th+=p.w*dt;p.h+=p.vh*dt;p.vh-=.22*dt;
+    if(p.h<=0){p.h=0;p.w*=.55;p.vh=p.vh<-1.4?-p.vh*.3:0}
+  }else if(p.th>HALF+.35){ // landed mid-tumble: roll down flat
+    const to=Math.round((p.th-HALF)/Math.PI)*Math.PI+HALF;p.th+=(to-p.th)*Math.min(1,.2*dt);p.w=0;
+  }else{ // toppling on its base: slow at first, then faster
+    p.w+=(.011*Math.sin(p.th)+.002)*dt;p.th+=p.w*dt;
+    if(p.th>=HALF){p.th=HALF;p.w=p.w>.06?-p.w*.28:0} // small bounce off the deck
+  }
+}
 function pin(ox,oy,i){
-  const[X,Y,s]=P(ox,oy),d=fall[i]||0,n=d?0:Math.max(0,drop-i*.012),lift=n*n*90+Math.sin(d*Math.PI)*34;
-  oval(X,Y,(7+d*8)*s,2.6*s,'#2a120066');
-  g.save();g.translate(snap(X),snap(Y-lift-d*4*s));g.rotate((ox<100?-1:1)*d*(Math.PI*2+1.5));g.scale(s,s);
-  g.drawImage(PIN,-PW/2,-PH,PW,PH);g.restore();
+  const[X,Y,s]=P(ox,oy),p=fall[i];
+  if(!p){
+    const n=Math.max(0,drop-i*.012);
+    oval(X,Y,7*s,2.6*s,'#2a120066');
+    g.save();g.translate(snap(X),snap(Y-n*n*90));g.scale(s,s);g.drawImage(PIN,-PW/2,-PH,PW,PH);g.restore();
+    return;
+  }
+  if(p.pit>24)return;
+  // pin axis in 3D, projected to the screen (depth is foreshortened)
+  const flat=Math.sin(p.th),ax=Math.cos(p.dir)*flat,ay=Math.cos(p.th)-Math.sin(p.dir)*flat*.55;
+  const len=Math.max(.42,Math.hypot(ax,ay)),ang=Math.atan2(ax,ay),half=PH*.42;
+  const cx=ax*half,cy=-ay*half-Math.abs(flat)*PW*.12-p.h*.7; // centre of the pin, above its base point
+  oval(X+cx*s,Y,(7+Math.abs(ax)*9)*s,(2.6+Math.abs(flat)*1.6)*s,p.h>4?'#2a120033':'#2a120066');
+  g.save();g.globalAlpha*=Math.max(0,1-p.pit/24);
+  g.translate(X+cx*s,Y+(cy+p.pit*.5)*s);g.rotate(ang);g.scale(s,s*len);
+  g.drawImage(PIN,-PW/2,-PH+half,PW,PH);g.restore();
 }
 const balls={};
 const ballColor=u=>u?.id===me?col:u?.col||0;
