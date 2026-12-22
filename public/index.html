@@ -56,7 +56,7 @@ function render(){
   $('go').disabled=!mine||!!frames;
   $('go').textContent=frames?'Rolling…':!mine?'Waiting for your turn':{idle:'Start throw',pos:'Lock position',ang:'Throw!'}[phase];
 }
-$('go').onclick=()=>{
+$('go').onpointerdown=()=>{
   if(phase==='idle'){phase='pos';t=0;a=0;shown=rack()}
   else if(phase==='pos'){phase='ang';t=0}
   else{phase='idle';const s=$('stake').value;api('throw',{x,a,stake:s==='all'?s:+s,target:+$('target').value}).catch(()=>{})}
@@ -66,8 +66,7 @@ function tick(){
   const speed=$('stake').value==='all'?1.8:1;
   if(phase==='pos'){t+=speed;x=100+Math.sin(t/28)*65;shown[0]=[x,350,0]}
   if(phase==='ang'){t+=speed;a=Math.sin(t/24)*.24}
-  if(frames){shown=frames[Math.floor(f)];f+=1/3;if(f>=frames.length){frames=null;render()}}
-  draw();
+  if(frames){const i=Math.floor(f),k=f-i,p=frames[i],q=frames[i+1]||p;shown=p.map((o,n)=>[o[0]+(q[n][0]-o[0])*k,o[1]+(q[n][1]-o[1])*k,o[2]]);f+=1/3;if(f>=frames.length){frames=null;render()}}
 }
 function P(x,y){const s=480/(640-y);return[100+(x-100)*s*.72,-92+255*s,s*.72]}
 function oval(x,y,rx,ry,c){g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill()}
@@ -82,5 +81,7 @@ function draw(){
   });
   if(phase==='ang'){const p=P(x,350),q=P(x+Math.sin(a)*220,350-Math.cos(a)*220);g.strokeStyle='#000';g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke()}
 }
-setInterval(tick,16);
+let last=0,acc=0;
+function loop(now){acc+=Math.min(now-last,100);last=now;while(acc>=16){tick();acc-=16}draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
 </script>
