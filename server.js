@@ -118,7 +118,8 @@ const api={
     return{token,id};
   },
   leave(d,u){leave(u);return{}},
-  join({code,open,bot,g,skin,lefty},u){
+  join({code,open,bot,g,skin,lefty,name},u){
+    if(name!==undefined)u.name=String(name).trim().slice(0,12)||'Player'; // the name can change between games
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot);
     if(bot){r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
