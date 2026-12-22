@@ -149,7 +149,7 @@ http.createServer((req,res)=>{
     });
     return;
   }
-  const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
+  const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
