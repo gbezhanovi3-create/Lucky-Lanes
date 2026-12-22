@@ -20,12 +20,14 @@ function result(players,n){
   const all=players.map(p=>[p.name,score(p.rolls,n)]),best=Math.max(...all.map(p=>p[1])),top=all.filter(p=>p[1]===best);
   return all.length<2?'FINAL '+best:top.length>1?'DRAW '+best:top[0][0]+' WINS '+best;
 }
-function simulate(x,a,hard,keep,power=1){
+function simulate(x,a,hard,keep,power=1,col=0){
+  if(col===0)power*=1.3; // blue: lightning boost
+  let blasted=false;
   const pins=[];
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:28-r*28,vx:0,vy:0,r:7,m:1,down:false});
   pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
   a+=(Math.random()-.5)*(hard?.14:.03);
-  const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:4,gut:false},frames=[];
+  const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:col===4?14:4,gut:false},frames=[]; // black is heavy: it ploughs through
   const hit=(p,q)=>{
     let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=p.r+q.r-d;
     if(o<=0||!d)return;
@@ -36,17 +38,25 @@ function simulate(x,a,hard,keep,power=1){
     p.vx-=j*dx/p.m;p.vy-=j*dy/p.m;q.vx+=j*dx/q.m;q.vy+=j*dy/q.m;p.down=q.down=true;
   };
   for(let t=0;t<230;t++){
+    if(!ball.gut){
+      if(col===4&&ball.y<260&&ball.y>-60)ball.vx-=a*.04; // black: phantom curve
+      if(col===2)pins.forEach(p=>{const dx=ball.x-p.x;if(!p.down&&p.x>-500&&Math.abs(p.y-ball.y)<70&&Math.abs(dx)<70)p.x+=Math.sign(dx)*Math.min(.6,Math.abs(dx))}); // green: magnet
+    }
     for(let s=0;s<3;s++){
       for(const o of [ball,...pins]){o.x+=o.vx/3;o.y+=o.vy/3}
       if(!ball.gut&&ball.y>50&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx=0}
       if(ball.gut)ball.x+=((ball.x<100?9:191)-ball.x)*.2;
       if(!ball.gut)pins.forEach(p=>hit(ball,p));
+      // blue and red: shockwave from the first pin the ball strikes
+      const first=!blasted&&col<2&&pins.find(p=>p.down&&p.x>-500);
+      if(first){blasted=true;const R=col===1?50:40,k=col===1?4.5:3;
+        pins.forEach(p=>{const dx=p.x-ball.x,dy=p.y-ball.y,d=Math.hypot(dx,dy);if(p.x>-500&&d&&d<R){p.vx+=dx/d*k;p.vy+=dy/d*k;p.down=true}})}
       pins.forEach((p,i)=>pins.slice(i+1).forEach(q=>hit(p,q)));
     }
     pins.forEach(p=>{
-      p.vx*=.96;p.vy*=.96;
+      p.vx*=col===5?.975:.96;p.vy*=col===5?.975:.96; // pink keeps pins lively
       if(p.x<-500)return; // pin removed before this ball
-      if(p.x<4||p.x>196){p.x=p.x<4?4:196;p.vx*=-.45} // side kickback walls
+      if(p.x<4||p.x>196){p.x=p.x<4?4:196;p.vx*=col===5?-1.15:-.45} // and they ricochet off the walls // side kickback walls
       if(p.y<-104){p.y=-104;p.vx=p.vy=0;p.down=true} // dropped into the pit
     });
     if(t%3===0)frames.push([ball,...pins].map(o=>[Math.round(o.x*10)/10,Math.round(o.y*10)/10,o.down?1:0]));
@@ -67,14 +77,14 @@ const done=(r,p)=>frameAt(p.rolls||[],r.rounds)[0]>=r.rounds;
 // the winner is kept in the room, so every player gets it (also after a reconnect)
 function finish(r){
   if(r.over||!r.players.length||!r.players.every(p=>done(r,p)))return;
-  const scores=r.players.map(p=>({id:p.id,name:p.name,score:score(p.rolls,r.rounds)})).sort((a,b)=>b.score-a.score);
+  const scores=r.players.map(p=>({id:p.id,name:p.name,score:score(p.rolls,r.rounds),coins:p.coins||0})).sort((a,b)=>b.score-a.score);
   r.over={text:result(r.players,r.rounds),scores};
   r.players.forEach(p=>p.again=false);
 }
 // a new game starts once every person still in the room has tapped "Play again"
 function rematch(r){
   if(!r.over||!r.players.filter(p=>!p.bot).every(p=>p.again))return;
-  r.players.forEach(p=>Object.assign(p,p.bot?botLook():{},{rolls:[],standing:null,streak:0,again:false}));
+  r.players.forEach(p=>Object.assign(p,p.bot?botLook():{},{rolls:[],standing:null,streak:0,coins:0,again:false}));
   r.over=null;r.turn=0;r.log=[];r.busy=0;arm(r);
 }
 function next(r){
@@ -88,7 +98,7 @@ function arm(r){
   if(r.over)return;
   const p=r.players[r.turn];
   if(p?.bot)r.timer=setTimeout(()=>{
-    try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,},p)}
+    try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,col:crypto.randomInt(6)},p)}
     catch{next(r);send(r)}
   },19000); // leaves time to watch the computer get ready
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
@@ -151,7 +161,7 @@ const api={
   leave(d,u){leave(u);return{}},
   join({code,open,bot,g,skin,lefty,name,rounds},u){
     if(name!==undefined)u.name=String(name).trim().slice(0,12)||'Player'; // the name can change between games
-    Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0,again:false});
+    Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0,coins:0,again:false});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot,[1,5].includes(rounds)?rounds:10); // whoever creates the room picks the length
     if(bot){r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,col,p},u){
@@ -164,10 +174,11 @@ const api={
     u.col=[0,1,2,3,4,5].includes(col)?col:0;
     const n=r.rounds;
     const[f,ball]=frameAt(u.rolls,n),fresh=!u.standing;
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1);
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,u.col);
     u.rolls.push(s.n);
     const cleared=!s.left.length;
     u.streak=cleared&&fresh?(u.streak||0)+1:0;
+    if(u.col===3&&cleared)u.coins=(u.coins||0)+(fresh?30:20); // orange: lucky jackpot coins
     const ev=cleared?(fresh?(u.streak>=3?'TURKEY!':'STRIKE!'):'SPARE!'):s.gut&&!s.n?'GUTTER':'';
     const now=frameAt(u.rolls,n)[0],over=now!==f;
     u.standing=cleared||over?null:s.left;
