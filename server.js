@@ -3,9 +3,12 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const users=new Map(),rooms=new Map();
 const T=[[7,1.3],[9,2],[10,4]];
 
-function simulate(x,a,hard){
+function frameAt(r){let i=0;for(let f=0;f<9;f++){if(i>=r.length)return[f,0];if(r[i]===10){i++;continue}if(i+1>=r.length)return[f,1];i+=2}
+  const t=r.slice(i);return t.length<2?[9,t.length]:t.length===2&&t[0]+t[1]>=10?[9,2]:[10,0]}
+function simulate(x,a,hard,keep){
   const pins=[];
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:118-r*28,vx:0,vy:0,r:7,m:1,down:false});
+  pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
   a+=(Math.random()-.5)*(hard?.14:.03);
   const ball={x,y:350,vx:Math.sin(a)*6,vy:-Math.cos(a)*6,r:13,m:4,gut:false},frames=[];
   const hit=(p,q)=>{
@@ -27,12 +30,12 @@ function simulate(x,a,hard){
     pins.forEach(p=>{p.vx*=.96;p.vy*=.96});
     if(t%3===0)frames.push([ball,...pins].map(o=>[Math.round(o.x),Math.round(o.y),o.down?1:0]));
   }
-  return{frames,n:pins.filter(p=>p.down).length};
+  return{frames,n:pins.filter(p=>p.down).length,gut:ball.gut,
+    left:pins.map((p,i)=>i).filter(i=>!pins[i].down&&(!keep||keep.includes(i)))};
 }
 
 const view=r=>({code:r.code,turn:r.players[r.turn]?.id,
-  players:r.players.map(u=>({id:u.id,name:u.name,chips:u.chips,net:u.net,
-    gender:u.gender||'male',hand:u.hand||'right',skinTone:u.skinTone||'medium',nailColor:u.nailColor||'rose'})),
+  players:r.players.map(u=>({id:u.id,name:u.name,chips:u.chips,net:u.net,g:u.g,skin:u.skin,lefty:u.lefty,rolls:u.rolls,standing:u.standing})),
   log:r.log,
   top:[...users.values()].sort((a,b)=>b.net-a.net).slice(0,10).map(u=>({name:u.name,net:u.net}))});
 function send(r,extra){
@@ -75,38 +78,47 @@ function join(u,code,open){
   return r;
 }
 const api={
-  login({name,gender,hand,skinTone,nailColor}){
+  login({name}){
     const token=crypto.randomUUID(),id=crypto.randomUUID().slice(0,8);
-    const allowedGender=['male','female'].includes(gender)?gender:'male';
-    const allowedHand=['left','right'].includes(hand)?hand:'right';
-    const allowedSkin=['light','medium','tan','deep'].includes(skinTone)?skinTone:'medium';
-    users.set(token,{id,name:String(name||'Player').slice(0,12),chips:500,net:0,room:null,
-      gender:allowedGender,hand:allowedHand,skinTone:allowedSkin,nailColor:['rose','red','purple','natural','blue'].includes(nailColor)?nailColor:'rose'});
+    users.set(token,{id,name:String(name||'Player').slice(0,12),chips:500,net:0,room:null});
     return{token,id};
   },
-  updateProfile({gender,hand,skinTone,nailColor},u){
-    if(['male','female'].includes(gender))u.gender=gender;
-    if(['left','right'].includes(hand))u.hand=hand;
-    if(['light','medium','tan','deep'].includes(skinTone))u.skinTone=skinTone;
-    if(['rose','red','purple','natural','blue'].includes(nailColor))u.nailColor=nailColor;
-    return{};
-  },
   leave(d,u){leave(u);return{}},
-  join({code,open,bot},u){
+  join({code,open,bot,g,skin,lefty},u){
+    Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,bet:null,streak:0});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open);
-    if(bot){r.solo=true;r.players.push({id:'bot',name:'Computer',chips:500,net:0,room:r.code,bot:true,gender:'male',hand:'right',skinTone:'medium',nailColor:'rose'})}setTimeout(()=>send(r),50);return{code:r.code}},
+    if(bot){r.solo=true;r.players.push({id:'bot',name:'Computer',g:u.g==='m'?'f':'m',skin:2,rolls:[],chips:500,net:0,room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,stake,target},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
     if(Date.now()<r.busy)throw'Wait for the ball to stop.';
-    if(u.chips<1)u.chips=500;
-    const hard=stake==='all',bet=hard?u.chips:Math.min(u.chips,[10,25,100].includes(stake)?stake:10);
-    if(!T[target]||!Number.isFinite(x)||!Number.isFinite(a))throw'Bad throw.';
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.24,Math.min(.24,a)),hard);
-    const win=s.n>=T[target][0]?Math.floor(bet*T[target][1]):0;
-    u.chips+=win-bet;u.net+=win-bet;
+    if(!Number.isFinite(x)||!Number.isFinite(a))throw'Bad throw.';
+    u.rolls=u.rolls||[];
+    if(frameAt(u.rolls)[0]>9){u.rolls=[];u.standing=null;u.streak=0}
+    const[f,ball]=frameAt(u.rolls),fresh=!u.standing,hard=stake==='all';
+    if(fresh&&ball===0){
+      if(u.chips<1)u.chips=500;
+      if(!T[target])throw'Bad throw.';
+      const bet=hard?u.chips:Math.min(u.chips,[10,25,100].includes(stake)?stake:10);
+      u.chips-=bet;u.net-=bet;u.bet={bet,target,hard,pins:0};
+    }
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.24,Math.min(.24,a)),u.bet?.hard,u.standing);
+    u.rolls.push(s.n);
+    const cleared=!s.left.length;
+    u.streak=cleared&&fresh?(u.streak||0)+1:0;
+    const ev=cleared?(fresh?(u.streak>=3?'TURKEY!':'STRIKE!'):'SPARE!'):s.gut&&!s.n?'GUTTER':'';
+    let bet=0,win=0;const k=u.bet;
+    if(k){
+      k.pins+=s.n;
+      if(cleared||!fresh){
+        const[need,mult]=T[k.target],hit=k.target===2?cleared&&fresh:k.pins>=need;
+        bet=k.bet;win=hit?Math.floor(bet*mult):0;u.chips+=win;u.net+=win;u.bet=null;
+      }
+    }
+    const now=frameAt(u.rolls)[0],over=now!==f;
+    u.standing=cleared||over?null:s.left;
     r.log=[{name:u.name,n:s.n,bet,win},...r.log].slice(0,10);
-    r.busy=Date.now()+3000;next(r);send(r,{frames:s.frames});
+    r.busy=Date.now()+3000;if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id});
     return{};
   }
 };
@@ -135,7 +147,7 @@ http.createServer((req,res)=>{
     });
     return;
   }
-  const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/.well-known/assetlinks.json':'application/json'};
+  const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
