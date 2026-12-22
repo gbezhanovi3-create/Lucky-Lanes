@@ -1,5 +1,6 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark"><style>html{background:#0b0e1f}#lobby select{display:none}</style>
 <title>Lucky Lanes</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#141a30">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@500;700&display=swap">
 <style>
@@ -101,6 +102,18 @@ body{font-family:Outfit,system-ui,sans-serif}
     <input id="code" maxlength="6" placeholder="Room code"><button id="join">Join</button>
   </div>
 </div>
+<script>
+{const $=id=>document.getElementById(id);
+// show each dropdown as a row of tap buttons; the hidden select still holds the value
+for(const s of document.querySelectorAll('#lobby select')){
+  const row=Object.assign(document.createElement('div'),{className:'chips'});row.setAttribute('role','group');
+  for(const o of s.options){const b=Object.assign(document.createElement('button'),{type:'button',textContent:o.text.replace(/^Hand: | skin$/g,'')});
+    b.setAttribute('aria-pressed',o.selected);b.onclick=()=>{s.value=o.value;[...row.children].forEach(c=>c.setAttribute('aria-pressed',c===b))};row.append(b)}
+  s.hidden=true;s.before(row);
+}
+try{$('name').value=localStorage.getItem('name')||''}catch{}
+}
+</script>
 <div id="game" hidden>
   <div class="row"><button id="back">‹ Menu</button><span>Room: <b id="room"></b></span><button id="invite">Invite</button><button id="chatbtn" hidden>Chat</button><button id="statsbtn">Stats</button></div>
   <div id="wrap"><canvas id="c" width="800" height="1520"></canvas><div id="balls"></div></div>
@@ -114,18 +127,10 @@ body{font-family:Outfit,system-ui,sans-serif}
 <p id="msg"></p>
 <script>
 const $=id=>document.getElementById(id);
-// show each dropdown as a row of tap buttons; the hidden select still holds the value
-for(const s of document.querySelectorAll('#lobby select')){
-  const row=Object.assign(document.createElement('div'),{className:'chips'});row.setAttribute('role','group');
-  for(const o of s.options){const b=Object.assign(document.createElement('button'),{type:'button',textContent:o.text.replace(/^Hand: | skin$/g,'')});
-    b.setAttribute('aria-pressed',o.selected);b.onclick=()=>{s.value=o.value;[...row.children].forEach(c=>c.setAttribute('aria-pressed',c===b))};row.append(b)}
-  s.hidden=true;s.before(row);
-}
 let g=$('c').getContext('2d');
 let K=4,low=false,bg=null,handCache={},pending=false,col=0,pick=false,lastTurn=null,drawn=0,frameCount=0,fpsAt=0,fps=0;
 try{low=localStorage.getItem('gfx')==='low'}catch{}
 // remember the player's name on this phone
-try{$('name').value=localStorage.getItem('name')||''}catch{}
 $('name').oninput=()=>{try{localStorage.setItem('name',$('name').value)}catch{}};
 const snap=v=>Math.round(v*K)/K;
 function layer(w,h){const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);return[c,c.getContext('2d')]}
