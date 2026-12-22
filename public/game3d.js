@@ -5,14 +5,14 @@ const C=$('c');C.parentNode.insertBefore(cv,C);cv.style.cssText='position:absolu
 C.style.position='relative';C.style.zIndex=1;$('balls').style.zIndex=2;
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
 gl.attachShader(pr,sh(35633,`attribute vec3 p,n;uniform mat4 V,M;varying vec3 N,L,W;void main(){L=p;vec4 w=M*vec4(p,1.);W=w.xyz;N=mat3(M)*n;gl_Position=V*w;}`));
-gl.attachShader(pr,sh(35632,`#define END_Z -19.05
-#define LEN_Z 23.05
+gl.attachShader(pr,sh(35632,`#define END_Z -31.05
+#define LEN_Z 35.05
 precision mediump float;uniform vec3 c,E;uniform int m;uniform float al;uniform sampler2D tx;varying vec3 N,L,W;
 void main(){vec3 n=normalize(N),b=c,v=normalize(E-W),l=normalize(vec3(.3,1.,.4));float s=.15,q=40.;
 float lx=mod(W.x+2.6,5.2)-2.6,gloss=0.;
 if(m==1){b=texture2D(tx,vec2(lx/4.1+.5,(W.z-END_Z)/LEN_Z)).rgb;s=.12;q=60.;
 float ex=abs(lx);b*=1.-.42*smoothstep(1.82,2.04,ex);b+=vec3(.12,.09,.05)*smoothstep(.02,0.,abs(ex-2.015));
-float oil=(1.-smoothstep(.7,1.85,ex))*smoothstep(-13.,-8.,W.z);
+float oil=(1.-smoothstep(.7,1.85,ex))*smoothstep(-24.,-15.,W.z);
 vec3 r=reflect(-v,n);vec3 h=W+r*(3.2/max(r.y,.08));
 float lamp=exp(-pow(mod(h.x+2.6,5.2)-2.6,2.)*5.)*(.25+.75*pow(.5+.5*cos(h.z*1.5),6.));
 float fr=.35+.65*pow(1.-max(dot(n,v),0.),3.);
@@ -30,7 +30,7 @@ o+=vec3(.25,.3,.5)*pow(1.-side,3.)*.35;}
 if(m==7){float d=length(L.xz);o=c;a=al*smoothstep(.7,.8,d)*(1.-smoothstep(.9,1.,d));}
 if(m==8){o=c;a=al*(.25+.75*L.y);}
 if(m==6){o=vec3(.09,.04,.01);a=al*(1.-smoothstep(.3,1.,length(L.xz)));}
-gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(27.,45.,length(E-W))),a);}`));
+gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(40.,62.,length(E-W))),a);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
 const U=k=>gl.getUniformLocation(pr,k),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
 gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
@@ -52,7 +52,7 @@ const mul=(a,b)=>{const o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[
 function R(x,z,t){const c=Math.cos(t),s=Math.sin(t),k=1-c;return[x*x*k+c,z*s,x*z*k,0,-z*s,c,x*s,0,x*z*k,-x*s,z*z*k+c,0,0,0,0,1]}
 function put(me,M,c,m=0){gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5126,false,24,0);gl.vertexAttribPointer(an,3,5126,false,24,12);gl.uniformMatrix4fv(uM,false,M);gl.uniform3fv(uc,c);gl.uniform1i(um,m);gl.drawArrays(4,0,me.n)}
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
-const K3=1/40,wx=x=>(x-100)*K3,EXTRA=8,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/270)),END=wz(-92);
+const K3=1/40,wx=x=>(x-100)*K3,EXTRA=20,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/270)),END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
 const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,yr:0,mark:null,hit:false,gone:!up});
 function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3;b.hit=true;b.dx=vx/v+(Math.random()-.5)*.5;b.dy=vy/v+(Math.random()-.5)*.5;b.w=.02+v*.03;b.rv=(Math.random()-.5)*(.12+v*.05);b.yr=(Math.random()-.5)*.09;b.vh=v>1.5?(v-1.5)*.011*(.5+Math.random()):0}
@@ -221,17 +221,17 @@ neighbourTick=function(){
     if(l.k===0)l.keep=l.second?[]:l.pins.map((p,i)=>i).filter(i=>!l.pins[i].gone&&!l.pins[i].hit);
   }
 };
-let mine=SPOTS.map((_,i)=>body(i)),last=0,fallT=0,roll=0,camZ=0,keep=null;
+let mine=SPOTS.map((_,i)=>body(i)),last=0,fallT=0,roll=0,camZ=0,keep=null,leanX=0,shake=0,landed=false;
 function drawBall(o,x,y,col,fall,spin){
   const r=.31,over=y<-92;let h=r,z=wz(y);
   // the ball leaves the hand in the air, drops onto the lane and takes one small bounce
-  const q=(350-y)/70;if(q<1)h+=.75*(1-q*q);else if(q<1.6)h+=.1*Math.sin((q-1)/.6*Math.PI);
+  const q=(350-y)/70;if(q<1)h+=1.3*(1-q*q);else if(q<1.6)h+=.22*Math.sin((q-1)/.6*Math.PI);
   spin=(wz(350)-z)/r;
   if(!over&&x>=18&&x<=182)decal(o+wx(x),z,0,.38,.38,.6); // shadow
   if(over){z=Math.max(wz(-128),END-Math.min(fall,30)*.045);h=r-.0045*fall*fall}
   if(x<18||x>182){x=x<100?9:191;h-=.14}
   if(h<-2)return;
-  const c=COLORS[col]?hex(COLORS[col]):[.17,.37,.78],M=mul(T(o+wx(x),h,z),R(1,0,-spin));
+  const c=COLORS[col]?hex(COLORS[col]):[.17,.37,.78],M=mul(T(o+wx(x),h,z),R(.94,.34,-spin)); // tilted axis = hook spin
   put(BALL,mul(M,S(r,r,r)),c,4);
   for(const[a,b]of[[-.2,.95],[.2,.95],[0,.7]])put(BALL,mul(M,mul(T(a*r,b*r*.93,(1-b)*r*1.5),S(.04,.04,.04))),[.02,.02,.03],3);
 }
@@ -262,11 +262,16 @@ draw=function(){
   if(cv.width!==C.width||cv.height!==C.height){cv.width=C.width;cv.height=C.height;gl.viewport(0,0,cv.width,cv.height)}
   const rolling=(frames||pending)&&!wind,by=shown[0][1];
   if(!sound||$('game').hidden)rumble(false);
-  camZ+=((rolling?Math.max(-(5+EXTRA),Math.min(0,wz(by)+3.4)):hold?-(3.5+EXTRA):0)-camZ)*(rolling?.1:.05);
+  camZ+=((rolling?Math.max(-EXTRA,Math.min(0,wz(by)+3.4)):hold?-EXTRA:0)-camZ)*(rolling?.1:.05);
   // chase camera: while the ball rolls, drop low behind it and lean toward its side
   chase+=((rolling&&shown[0][0]>-500?1:0)-chase)*.06;
-  const E=[(chase>.001&&shown[0][0]>-500?wx(shown[0][0])*.3*chase:0),3.3-1.15*chase,3+camZ],t=-.33+.05*chase,c=Math.cos(t),s=Math.sin(t),f=1.48,
-   proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.004,-1,0,0,-.2,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
+  // side lean only while the ball is on the lane; it holds still once the ball reaches the pins
+  if(!rolling&&!hold)leanX=0;else if(rolling&&by>80&&shown[0][0]>-500)leanX=wx(Math.max(20,Math.min(180,shown[0][0])));
+  // the ball landing gives the view a short bump
+  if(!rolling)landed=false;else if(!landed&&by<280){landed=true;shake=1;tone(80,.25,.25,'triangle',0,40)}
+  shake*=Math.pow(.88,n);
+  const E=[leanX*.35*chase,3.3-1.6*chase+Math.sin(clock*1.9)*.07*shake,3+camZ],t=-.33+.08*chase,c=Math.cos(t),s=Math.sin(t),f=1.48-.2*chase,
+   proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.012,-1,0,0,-.604,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   V=mul(proj,view);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);gl.clearColor(.04,.02,.1,1);gl.clear(17664);
   {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(!held()||pending)&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   floors();
@@ -315,7 +320,7 @@ draw=function(){
   fallT=y<-92?fallT+n:0;
   if(!wind&&!hold&&(!held()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll);
     if(rolling&&y>-80&&bx>=18&&bx<=182){const c=COLORS[ballColor(who())]?hex(COLORS[ballColor(who())]):[.3,.6,1]; // motion trail
-      for(let i=1;i<6;i++){const yy=y+i*7;if(yy>270)break;const s=.3*(1-i*.11);glow(BALL,mul(T(wx(bx),.31,wz(yy)),S(s,s,s)),c,3,.3-i*.05)}}}
+      for(let i=1;i<10;i++){const yy=y+i*6;if(yy>270)break;const s=.3*(1-i*.09);glow(BALL,mul(T(wx(bx),.31,wz(yy)),S(s,s,s)),c,3,.34-i*.033)}}}
   returner(0,ret?ret.t:0,ret?ret.col:0);rumble(rolling&&y>-92);
   if(party&&!cheered)fanfare(/STRIKE|TURKEY|SPARE|WINS|FINAL/.test(word));cheered=party>0;
   // overlay: aim arrows, hand, scoreboard, celebration

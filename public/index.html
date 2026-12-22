@@ -91,10 +91,11 @@ body{font-family:Outfit,system-ui,sans-serif}
   <select id="skin"><option value="0">Light skin</option><option value="1" selected>Medium skin</option><option value="2">Tan skin</option><option value="3">Dark skin</option></select>
   <select id="hand"><option value="">Right hand</option><option value="1">Left hand</option></select>
   <select id="style"><option value="glove">Hand: Glove</option><option value="ball">Ball only</option></select>
+  <select id="rounds"><option value="10" selected>10 rounds</option><option value="5">5 rounds</option><option value="1">1 round (quick game)</option></select>
   <button class="big" id="solo">Play with computer</button>
   <button class="big" id="friends">Play with friends</button>
   <div id="online" hidden>
-    <select id="rounds"><option value="10" selected>10 rounds</option><option value="5">5 rounds</option></select><button id="create">Create private room</button><button id="quick">Play with anyone</button><br>
+    <button id="create">Create private room</button><button id="quick">Play with anyone</button><br>
     <input id="code" maxlength="6" placeholder="Room code"><button id="join">Join</button>
   </div>
 </div>
