@@ -5,8 +5,8 @@ const C=$('c');C.parentNode.insertBefore(cv,C);cv.style.cssText='position:absolu
 C.style.position='relative';C.style.zIndex=1;$('balls').style.zIndex=2;
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
 gl.attachShader(pr,sh(35633,`attribute vec3 p,n;uniform mat4 V,M;varying vec3 N,L,W;void main(){L=p;vec4 w=M*vec4(p,1.);W=w.xyz;N=mat3(M)*n;gl_Position=V*w;}`));
-gl.attachShader(pr,sh(35632,`#define END_Z -15.05
-#define LEN_Z 19.05
+gl.attachShader(pr,sh(35632,`#define END_Z -19.05
+#define LEN_Z 23.05
 precision mediump float;uniform vec3 c,E;uniform int m;uniform float al;uniform sampler2D tx;varying vec3 N,L,W;
 void main(){vec3 n=normalize(N),b=c,v=normalize(E-W),l=normalize(vec3(.3,1.,.4));float s=.15,q=40.;
 float lx=mod(W.x+2.6,5.2)-2.6,gloss=0.;
@@ -30,7 +30,7 @@ o+=vec3(.25,.3,.5)*pow(1.-side,3.)*.35;}
 if(m==7){float d=length(L.xz);o=c;a=al*smoothstep(.7,.8,d)*(1.-smoothstep(.9,1.,d));}
 if(m==8){o=c;a=al*(.25+.75*L.y);}
 if(m==6){o=vec3(.09,.04,.01);a=al*(1.-smoothstep(.3,1.,length(L.xz)));}
-gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(22.,38.,length(E-W))),a);}`));
+gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(27.,45.,length(E-W))),a);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
 const U=k=>gl.getUniformLocation(pr,k),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
 gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
@@ -52,7 +52,7 @@ const mul=(a,b)=>{const o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[
 function R(x,z,t){const c=Math.cos(t),s=Math.sin(t),k=1-c;return[x*x*k+c,z*s,x*z*k,0,-z*s,c,x*s,0,x*z*k,-x*s,z*z*k+c,0,0,0,0,1]}
 function put(me,M,c,m=0){gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5126,false,24,0);gl.vertexAttribPointer(an,3,5126,false,24,12);gl.uniformMatrix4fv(uM,false,M);gl.uniform3fv(uc,c);gl.uniform1i(um,m);gl.drawArrays(4,0,me.n)}
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
-const K3=1/40,wx=x=>(x-100)*K3,EXTRA=4,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/270)),END=wz(-92);
+const K3=1/40,wx=x=>(x-100)*K3,EXTRA=8,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/270)),END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
 const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,yr:0,mark:null,hit:false,gone:!up});
 function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3;b.hit=true;b.dx=vx/v+(Math.random()-.5)*.5;b.dy=vy/v+(Math.random()-.5)*.5;b.w=.02+v*.03;b.rv=(Math.random()-.5)*(.12+v*.05);b.yr=(Math.random()-.5)*.09;b.vh=v>1.5?(v-1.5)*.011*(.5+Math.random()):0}
@@ -224,6 +224,10 @@ neighbourTick=function(){
 let mine=SPOTS.map((_,i)=>body(i)),last=0,fallT=0,roll=0,camZ=0,keep=null;
 function drawBall(o,x,y,col,fall,spin){
   const r=.31,over=y<-92;let h=r,z=wz(y);
+  // the ball leaves the hand in the air, drops onto the lane and takes one small bounce
+  const q=(350-y)/70;if(q<1)h+=.75*(1-q*q);else if(q<1.6)h+=.1*Math.sin((q-1)/.6*Math.PI);
+  spin=(wz(350)-z)/r;
+  if(!over&&x>=18&&x<=182)decal(o+wx(x),z,0,.38,.38,.6); // shadow
   if(over){z=Math.max(wz(-128),END-Math.min(fall,30)*.045);h=r-.0045*fall*fall}
   if(x<18||x>182){x=x<100?9:191;h-=.14}
   if(h<-2)return;
@@ -231,7 +235,7 @@ function drawBall(o,x,y,col,fall,spin){
   put(BALL,mul(M,S(r,r,r)),c,4);
   for(const[a,b]of[[-.2,.95],[.2,.95],[0,.7]])put(BALL,mul(M,mul(T(a*r,b*r*.93,(1-b)*r*1.5),S(.04,.04,.04))),[.02,.02,.03],3);
 }
-let V,pk=0,cheered=false;
+let V,pk=0,cheered=false,chase=0;
 // synthesised sound and music (no audio files needed)
 const live=()=>sound&&ac&&ac.state==='running';
 function tone(f,d,v=.1,type='sine',at=0,to=f){if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.setValueAtTime(f,t);q.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);q.connect(a).connect(ac.destination);q.start(t);q.stop(t+d)}
@@ -258,8 +262,10 @@ draw=function(){
   if(cv.width!==C.width||cv.height!==C.height){cv.width=C.width;cv.height=C.height;gl.viewport(0,0,cv.width,cv.height)}
   const rolling=(frames||pending)&&!wind,by=shown[0][1];
   if(!sound||$('game').hidden)rumble(false);
-  camZ+=((rolling?-(5+EXTRA)*Math.min(1,Math.max(0,(350-by)/340)):hold?-(3.5+EXTRA):0)-camZ)*.05;
-  const E=[0,3.3,3+camZ],t=-.33,c=Math.cos(t),s=Math.sin(t),f=1.48,
+  camZ+=((rolling?Math.max(-(5+EXTRA),Math.min(0,wz(by)+3.4)):hold?-(3.5+EXTRA):0)-camZ)*(rolling?.1:.05);
+  // chase camera: while the ball rolls, drop low behind it and lean toward its side
+  chase+=((rolling&&shown[0][0]>-500?1:0)-chase)*.06;
+  const E=[(chase>.001&&shown[0][0]>-500?wx(shown[0][0])*.3*chase:0),3.3-1.15*chase,3+camZ],t=-.33+.05*chase,c=Math.cos(t),s=Math.sin(t),f=1.48,
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.004,-1,0,0,-.2,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   V=mul(proj,view);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);gl.clearColor(.04,.02,.1,1);gl.clear(17664);
   {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(!held()||pending)&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
@@ -307,9 +313,11 @@ draw=function(){
   }
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
-  if(!wind&&!hold&&(!held()||pending)&&bx>-500){roll=(350-y)*K3/.31;drawBall(0,bx,y,ballColor(who()),fallT,roll);}
+  if(!wind&&!hold&&(!held()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll);
+    if(rolling&&y>-80&&bx>=18&&bx<=182){const c=COLORS[ballColor(who())]?hex(COLORS[ballColor(who())]):[.3,.6,1]; // motion trail
+      for(let i=1;i<6;i++){const yy=y+i*7;if(yy>270)break;const s=.3*(1-i*.11);glow(BALL,mul(T(wx(bx),.31,wz(yy)),S(s,s,s)),c,3,.3-i*.05)}}}
   returner(0,ret?ret.t:0,ret?ret.col:0);rumble(rolling&&y>-92);
-  if(party&&!cheered)fanfare(/STRIKE|TURKEY|SPARE/.test(word));cheered=party>0;
+  if(party&&!cheered)fanfare(/STRIKE|TURKEY|SPARE|WINS|FINAL/.test(word));cheered=party>0;
   // overlay: aim arrows, hand, scoreboard, celebration
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,C.width,C.height);g.setTransform(K,0,0,K,0,0);
   if(phase==='ang')aimArrows();
@@ -317,6 +325,6 @@ draw=function(){
   g.save();g.translate(0,20);g.scale(1,.9);g.translate(0,-20);board();g.restore();
   rackHud();
   g.lineWidth=1.5;g.strokeStyle=g.shadowColor=`hsl(${clock*3%360},100%,65%)`;g.shadowBlur=12;g.strokeRect(2,21,196,61);g.shadowBlur=0;
-  if(party)bits.forEach(b=>{g.fillStyle=b.c;g.fillRect(b.x,b.y,3,5)});
+  drawParty();
 };
 })();
