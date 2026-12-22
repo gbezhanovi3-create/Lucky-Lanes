@@ -67,7 +67,7 @@ function arm(r){
   if(p?.bot)r.timer=setTimeout(()=>{
     try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,},p)}
     catch{next(r);send(r)}
-  },8000);
+  },12000);
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
 }
 function leave(u){
@@ -101,7 +101,7 @@ const api={
   join({code,open,bot,g,skin,lefty},u){
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot);
-    if(bot){r.players.push({id:'bot',name:'Computer',g:u.g==='m'?'f':'m',skin:2,rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
+    if(bot){r.players.push({id:'bot',name:'Computer',g:Math.random()<.5?'m':'f',skin:2,rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,col,p},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
@@ -120,7 +120,7 @@ const api={
     u.standing=cleared||over?null:s.left;
     r.log=[{name:u.name,n:s.n},...r.log].slice(0,10);
     if(over&&now>9)u.best=Math.max(u.best||0,score(u.rolls));
-    r.busy=Date.now()+3000;if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id,result:over&&now>9?result(r.players):''});
+    r.busy=Date.now()+5000;if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id,result:over&&now>9?result(r.players):''});
     return{};
   }
 };
