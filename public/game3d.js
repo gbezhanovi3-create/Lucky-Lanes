@@ -11,7 +11,7 @@ if(m==1){float i=floor(W.x*19.);b*=.86+.2*fract(sin(i*91.7)*437.)+.04*sin(W.z*3.
 if(m==2){if(abs(L.y-.70)<.018||abs(L.y-.76)<.018)b=vec3(.75,.03,.07);s=.6;}
 if(m==4){b=mix(b*.65,b*1.3+.22,smoothstep(.2,.95,sin(L.x*7.+sin(L.y*6.)*3.+L.z*5.)));if(abs(dot(L,vec3(.62,.5,.6)))<.07)b=vec3(1.,.8,.25);s=1.;q=70.;}
 float d=.5+.55*max(dot(n,l),0.);vec3 o=m==3?b:b*d+s*pow(max(dot(n,normalize(l+v)),0.),q);
-gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(17.,32.,length(E-W))),1.);}`));
+gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(22.,38.,length(E-W))),1.);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
 const U=k=>gl.getUniformLocation(pr,k),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
 gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
@@ -27,7 +27,7 @@ const mul=(a,b)=>{const o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[
 function R(x,z,t){const c=Math.cos(t),s=Math.sin(t),k=1-c;return[x*x*k+c,z*s,x*z*k,0,-z*s,c,x*s,0,x*z*k,-x*s,z*z*k+c,0,0,0,0,1]}
 function put(me,M,c,m=0){gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5126,false,24,0);gl.vertexAttribPointer(an,3,5126,false,24,12);gl.uniformMatrix4fv(uM,false,M);gl.uniform3fv(uc,c);gl.uniform1i(um,m);gl.drawArrays(4,0,me.n)}
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
-const K3=1/40,wx=x=>(x-100)*K3,wz=y=>(y-350)*K3,END=wz(-92);
+const K3=1/40,wx=x=>(x-100)*K3,EXTRA=4,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/270)),END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
 const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,hit:false,gone:!up});
 function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3;b.hit=true;b.dx=vx/v+(Math.random()-.5)*.5;b.dy=vy/v+(Math.random()-.5)*.5;b.w=.02+v*.03;b.vh=v>1.5?(v-1.5)*.011*(.5+Math.random()):0}
@@ -67,14 +67,15 @@ function machine(o,k,keep,pins){
     const full=!keep||!keep.length,stays=!full&&keep.includes(i);
     if(k<100){
       if(stays){const e=seq(k,28,44),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=44)Object.assign(b,h);drawPin(o,b,k>=48?up:0);return}
-      if(k>=72&&wz(b.y)>sz-.2&&rake>0){b.y=Math.min(b.y,sz/K3+350-8);b.hit=true}
+      if(k>=72&&wz(b.y)>sz-.2&&rake>0){b.y=Math.min(b.y,(sz+EXTRA)/K3+350-8);b.hit=true}
       drawPin(o,b)
     }else{Object.assign(b,body(i,full||keep.includes(i)));drawPin(o,b,k<142?up+1.5*(1-seq(k,100,118)):0)}
   });
 }
+const shuffled=()=>[0,1,2,3,4,5].map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]),myRack=shuffled();
 // ball return machine: lit track, spinning lift wheel, hood
 const hue=h=>[0,4.2,2.1].map(d=>.55+.45*Math.cos(h+d));
-function returner(o,t,col){const x=o-2.5,chrome=[.78,.8,.86],shell=[.16,.17,.22],
+function returner(o,t,col,rack=myRack){const x=o-2.5,chrome=[.78,.8,.86],shell=[.16,.17,.22],
   col3=c=>COLORS[c]?hex(COLORS[c]):[.17,.37,.78],
   rod=(px,y,z,r,l,c,ax=1,az=0)=>put(CYL,mul(T(px,y,z),mul(R(ax,az,1.5708),S(r,l,r))),c,4),
   ball=(y,z,c,a)=>put(BALL,mul(T(x,y,z),mul(R(1,0,a),S(.21,.21,.21))),c,4);
@@ -84,14 +85,14 @@ function returner(o,t,col){const x=o-2.5,chrome=[.78,.8,.86],shell=[.16,.17,.22]
   box(x,.35,-6.15,.62,.7,.9,shell);rod(x,.7,-6.15,.45,.62,shell,0,1);
   for(const d of[-.32,.32]){rod(x+d,.7,-6.15,.3,.03,chrome,0,1);for(const r of[0,1.05,2.1])put(BOX,mul(T(x+d*1.08,.7,-6.15),mul(R(1,0,(t>90&&t<140?t*.22:0)+r),S(.02,.5,.05))),shell)}
   rod(x,.68,-5.71,.25,.06,chrome);rod(x,.68,-5.69,.2,.06,[.01,.01,.02]);
-  for(let i=0;i<3;i++)ball(.69,-3.82-i*.43,col3(i+1),i);
+  for(let i=0;i<3;i++)ball(.69,-3.82-i*.43,col3(rack[i]),i);
   if(t>0){const c=col3(col);
     if(t<100)ball(.3,END+(-6.3-END)*t/100,c,t*.4);
     else if(t>=120){const q=Math.min(1,(t-120)/60),e=q*q,bump=t>180&&t<200?Math.sin((t-180)/20*3.14)*.05:0;
       ball(.69,-5.62+.51*e-bump,c,e*5)}}}
 // neighbouring lanes: same collision physics as the server
-function newLane(o){const l={o,pins:SPOTS.map((_,i)=>body(i)),wait:Math.random()*240,col:1+(Math.random()*5|0)};newBall(l);return l}
-function newBall(l){l.rt=l.col;const v=3.6+Math.random()*3.4,a=(Math.random()-.5)*.09;l.b={x:100+Math.random()*50-25,y:350,vx:Math.sin(a)*v,vy:-Math.cos(a)*v,r:13,m:4};l.t=0;l.k=null;l.loud=false}
+function newLane(o){const l={o,rack:shuffled(),pins:SPOTS.map((_,i)=>body(i)),wait:Math.random()*240};newBall(l);return l}
+function newBall(l){l.col=((l.col??(Math.random()*6|0))+1+(Math.random()*5|0))%6;l.rt=l.col;const v=3.6+Math.random()*3.4,a=(Math.random()-.5)*.09;l.b={x:100+Math.random()*50-25,y:350,vx:Math.sin(a)*v,vy:-Math.cos(a)*v,r:13,m:4};l.t=0;l.k=null;l.loud=false}
 function collide(p,q){let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=(p.r||7)+(q.r||7)-d;if(o<=0||!d)return false;dx/=d;dy/=d;
   p.x-=dx*o/2;p.y-=dy*o/2;q.x+=dx*o/2;q.y+=dy*o/2;const v=(p.vx-q.vx)*dx+(p.vy-q.vy)*dy;if(v<=0)return false;
   const a=p.m||1,b=q.m||1,j=1.85*v/(1/a+1/b);p.vx-=j*dx/a;p.vy-=j*dy/a;q.vx+=j*dx/b;q.vy+=j*dy/b;
@@ -149,7 +150,7 @@ draw=function(){
   if(cv.width!==C.width||cv.height!==C.height){cv.width=C.width;cv.height=C.height;gl.viewport(0,0,cv.width,cv.height)}
   const rolling=(frames||pending)&&!wind,by=shown[0][1];
   if(!sound||$('game').hidden)rumble(false);
-  camZ+=((rolling?-5*Math.min(1,Math.max(0,(350-by)/340)):hold?-3.5:0)-camZ)*.05;
+  camZ+=((rolling?-(5+EXTRA)*Math.min(1,Math.max(0,(350-by)/340)):hold?-(3.5+EXTRA):0)-camZ)*.05;
   const E=[0,3.3,3+camZ],t=-.33,c=Math.cos(t),s=Math.sin(t),f=1.48,
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.004,-1,0,0,-.2,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   V=mul(proj,view);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);gl.clearColor(.04,.02,.1,1);gl.clear(16640);
@@ -170,7 +171,7 @@ draw=function(){
   box(0,6,END-2.2,30,6,.1,[.09,.06,.18],3);
   for(const l of NBS){
     machine(l.o,l.k||0,l.keep||[],l.pins);
-    returner(l.o,l.k===null?0:l.k-20,l.rt);
+    returner(l.o,l.k===null?0:l.k-20,l.rt,l.rack);
     if(l.wait<=0){const y=l.b.y;if(y<-92)l.f=(l.f||0)+n;else l.f=0;drawBall(l.o,l.b.x,y,l.col,l.f,(350-y)*K3/.31)}
   }
   // your lane
@@ -189,8 +190,7 @@ draw=function(){
   }
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
-  if(!wind&&!hold&&(!held()||pending)&&bx>-500){roll=(350-y)*K3/.31;drawBall(0,bx,y,ballColor(who()),fallT,roll);
-    if(rolling&&y>-92)for(let i=1;i<9;i++){const t=roll*1.5+i*1.9;box(wx(bx)+Math.cos(t)*.34,.31+Math.sin(t)*.34,wz(y)+i*.09,.05,.05,.05,hue(i*.5+clock*.1),3)}}
+  if(!wind&&!hold&&(!held()||pending)&&bx>-500){roll=(350-y)*K3/.31;drawBall(0,bx,y,ballColor(who()),fallT,roll);}
   returner(0,ret?ret.t:0,ret?ret.col:0);rumble(rolling&&y>-92);
   if(party&&!cheered)fanfare(/STRIKE|TURKEY|SPARE/.test(word));cheered=party>0;
   // overlay: aim arrows, hand, scoreboard, celebration

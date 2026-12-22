@@ -1,6 +1,7 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Lucky Lanes</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#141a30">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@500;700&display=swap">
 <style>
 body{font:16px system-ui;background:radial-gradient(circle at top,#3a1d6e,#0b0e1f 60%) fixed #0b0e1f;color:#eef1fb;text-align:center;max-width:360px;margin:auto;padding:12px}
 h2{color:#ff6b9b;text-shadow:0 0 12px #ff2d7a;margin:6px}
@@ -33,6 +34,21 @@ button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;borde
 #game #balls{bottom:calc(14.2% - 19px);gap:11px}
 #game #balls button{width:38px;height:38px;flex:none;border:2px solid #e9e4dccc;box-shadow:0 3px 6px #0009,inset 0 -5px 9px #0007,inset 0 2px 3px #fff6}
 #game #balls button[aria-pressed=true]{border:3px solid #ffd24a;box-shadow:0 0 0 1px #8a5a00,0 0 12px 3px #ffc83caa,inset 0 -5px 9px #0006,inset 0 2px 3px #fff8}
+body{font-family:Outfit,system-ui,sans-serif}
+#lobby{padding:8px 0 20px}
+#lobby h2{font:42px/1.05 Bungee,Outfit,sans-serif;color:#fff;margin:12px 0 20px;text-shadow:0 0 6px #ff2d7a,0 0 22px #ff2d7a,0 4px 0 #7b1f5c}
+#lobby input{box-sizing:border-box;width:100%;margin:0 0 6px;padding:13px;background:#161b36;color:#fff;border:2px solid #4a5478;border-radius:14px;text-align:center}
+#lobby input:focus{border-color:#35c8ff;outline:none}
+.chips{display:flex;gap:4px;margin:6px 0;padding:4px;background:#161b36;border:1px solid #363f63;border-radius:14px}
+.chips button{flex:1;margin:0;padding:9px 2px;font:500 14px Outfit,system-ui,sans-serif;background:none;color:#aab3d4;border-radius:10px}
+.chips button[aria-pressed=true]{background:#35c8ff;color:#06111f;font-weight:700}
+#lobby .big{margin:8px 0 0;padding:15px;font:18px Bungee,Outfit,sans-serif;border-radius:16px;color:#fff;background:#e8347c;box-shadow:0 5px 0 #8f1b4d}
+#lobby #friends{background:#5b46d6;box-shadow:0 5px 0 #33248a}
+#lobby .big:active{transform:translateY(3px);box-shadow:none}
+#online button{background:#242b47;color:#fff;border:1px solid #4a5478}
+#online #code{width:60%}
+#game>.chips{margin:0}
+#game #hint{align-self:center;margin:2px 0;padding:5px 16px;background:#161b36;border:1px solid #ffd24a88;border-radius:20px;font-size:14px}
 </style>
 <div id="lobby">
 <h2>Lucky Lanes</h2>
@@ -52,12 +68,20 @@ button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;borde
   <div class="row"><button id="back">‹ Menu</button><span>Room: <b id="room"></b></span><button id="invite">Invite</button><button id="statsbtn">Stats</button></div>
   <div id="wrap"><canvas id="c" width="800" height="1520"></canvas><div id="balls"></div></div>
   <div id="hint">Waiting</div>
-  <div class="row"><select id="speed" aria-label="Throw speed"><option value="0.5">Slow</option><option value="0.7" selected>Medium</option><option value="0.95">Fast</option><option value="1.25">Very fast</option></select></div>
+  <div class="row" id="speedrow"><select id="speed" aria-label="Throw speed"><option value="0.5">Slow</option><option value="0.7" selected>Medium</option><option value="0.95">Fast</option><option value="1.25">Very fast</option></select></div>
   <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
 </div>
 <p id="msg"></p>
 <script>
-const $=id=>document.getElementById(id);let g=$('c').getContext('2d');
+const $=id=>document.getElementById(id);
+// show each dropdown as a row of tap buttons; the hidden select still holds the value
+for(const s of document.querySelectorAll('#lobby select,#speed')){
+  const row=Object.assign(document.createElement('div'),{className:'chips'});row.setAttribute('role','group');
+  for(const o of s.options){const b=Object.assign(document.createElement('button'),{type:'button',textContent:o.text.replace(/^Hand: | skin$/g,'')});
+    b.setAttribute('aria-pressed',o.selected);b.onclick=()=>{s.value=o.value;[...row.children].forEach(c=>c.setAttribute('aria-pressed',c===b))};row.append(b)}
+  s.hidden=true;(s.id==='speed'?$('speedrow'):s).before(row);if(s.id==='speed')$('speedrow').hidden=true;
+}
+let g=$('c').getContext('2d');
 let K=4,low=false,bg=null,handCache={},pending=false,col=0,pick=false,lastTurn=null,drawn=0,frameCount=0,fpsAt=0,fps=0;
 try{low=localStorage.getItem('gfx')==='low'}catch{}
 const snap=v=>Math.round(v*K)/K;
@@ -67,6 +91,7 @@ function fit(){
   if(c.width!==W){c.width=W;c.height=W*1.9}
   K=W/200;bg=null;handCache={};
 }
+const ROLL=7; // ticks per server frame: higher = slower ball
 let crashed=false,nextCol=false,gutT=0,ret=null,sink=0,launch=null,offX=0,offY=0;
 let token,me,state,es,phase='idle',t=0,x=100,a=0,frames=null,f=0,hold=0,drop=1,clock=0,party=0,word='',bits=[],fall=[];
 const rack=()=>{const p=[[100,350,0]];for(let r=0;r<4;r++)for(let i=0;i<=r;i++)p.push([100+(i-r/2)*32,28-r*28,0]);return p};
@@ -101,7 +126,7 @@ async function enter(opts){
   es=new EventSource('/events?token='+token);
   es.onerror=e=>{if(e.target===es&&es.readyState===2)recover()};
   es.onmessage=e=>{state=JSON.parse(e.data);if(state.frames){reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
-    if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*.6*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
+    if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
     else{wind=48;offX=offY=0}
     pending=false;launch=null;party=0;phase='idle'}render()};
 }
@@ -179,7 +204,7 @@ function celebrate(){
 }
 function tick(){
   clock++;neighbourTick();
-  if(pending&&launch){launch.n++;const d=Math.min(launch.v*.6*launch.n,295);launch.bx=Math.max(9,Math.min(191,launch.x+Math.sin(launch.a)*d));launch.by=350-Math.cos(launch.a)*d;shown[0]=[launch.bx,launch.by,0]}
+  if(pending&&launch){launch.n++;const d=Math.min(launch.v*3/ROLL*launch.n,295);launch.bx=Math.max(9,Math.min(191,launch.x+Math.sin(launch.a)*d));launch.by=350-Math.cos(launch.a)*d;shown[0]=[launch.bx,launch.by,0]}
   const speed=1;
   if(phase==='pos'){t+=speed;x=100+Math.sin(t/28)*65;shown[0]=[x,350,0]}
   if(frames){
@@ -187,7 +212,7 @@ function tick(){
     shown=p.map((o,n)=>[o[0]+(q[n][0]-o[0])*k,o[1]+(q[n][1]-o[1])*k,o[2]]);
     shown[0][0]+=offX;shown[0][1]+=offY;offX*=.85;offY*=.85;
     const slow=/STRIKE|TURKEY/.test(state.ev)&&fall.length;
-    if(wind){if(!--wind)follow=30}else f+=slow?1/12:1/5;
+    if(wind){if(!--wind)follow=30}else f+=slow?1/16:1/ROLL;
     if(f>=frames.length){ret={t:-50,col:ballColor(who())};sink=Math.max(sink,1);frames=null;hold=200;celebrate();render()}
   }else if(hold){
     if(--hold===100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
