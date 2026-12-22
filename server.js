@@ -1,4 +1,4 @@
-// Lucky Lanes online server. Play chips only. No dependencies.
+// Lucky Lanes online server. No dependencies.
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const users=new Map(),rooms=new Map();
 const T=[[7,1.3],[9,2],[10,4]];
@@ -31,7 +31,8 @@ function simulate(x,a,hard,keep,power=1){
   for(let t=0;t<230;t++){
     for(let s=0;s<3;s++){
       for(const o of [ball,...pins]){o.x+=o.vx/3;o.y+=o.vy/3}
-      if(!ball.gut&&ball.y>50&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx=0;ball.x=ball.x<100?9:191}
+      if(!ball.gut&&ball.y>50&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx=0}
+      if(ball.gut)ball.x+=((ball.x<100?9:191)-ball.x)*.2;
       if(!ball.gut)pins.forEach(p=>hit(ball,p));
       pins.forEach((p,i)=>pins.slice(i+1).forEach(q=>hit(p,q)));
     }
@@ -43,9 +44,9 @@ function simulate(x,a,hard,keep,power=1){
 }
 
 const view=r=>({code:r.code,turn:r.players[r.turn]?.id,
-  players:r.players.map(u=>({id:u.id,name:u.name,chips:u.chips,net:u.net,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,rolls:u.rolls,standing:u.standing})),
+  players:r.players.map(u=>({id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,rolls:u.rolls,standing:u.standing})),
   log:r.log,
-  top:[...users.values()].sort((a,b)=>b.net-a.net).slice(0,10).map(u=>({name:u.name,net:u.net}))});
+  top:[...users.values()].filter(u=>u.best!=null).sort((a,b)=>b.best-a.best).slice(0,10).map(u=>({name:u.name,best:u.best}))});
 function send(r,extra){
   const msg=`data: ${JSON.stringify({...view(r),...extra})}\n\n`;
   r.players.forEach(u=>u.res?.write(msg));
@@ -59,7 +60,7 @@ function arm(r){
   clearTimeout(r.timer);
   const p=r.players[r.turn];
   if(p?.bot)r.timer=setTimeout(()=>{
-    try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,stake:Math.random()<.5?10:25,target:Math.random()<.7?0:1},p)}
+    try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,},p)}
     catch{next(r);send(r)}
   },8000);
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
@@ -88,15 +89,15 @@ function join(u,code,open,solo){
 const api={
   login({name}){
     const token=crypto.randomUUID(),id=crypto.randomUUID().slice(0,8);
-    users.set(token,{id,name:String(name||'Player').slice(0,12),chips:500,net:0,room:null});
+    users.set(token,{id,name:String(name||'Player').slice(0,12),room:null});
     return{token,id};
   },
   leave(d,u){leave(u);return{}},
   join({code,open,bot,g,skin,lefty},u){
-    Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,bet:null,streak:0});
+    Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot);
-    if(bot){r.players.push({id:'bot',name:'Computer',g:u.g==='m'?'f':'m',skin:2,rolls:[],chips:500,net:0,room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
-  throw({x,a,stake,target,col,p},u){
+    if(bot){r.players.push({id:'bot',name:'Computer',g:u.g==='m'?'f':'m',skin:2,rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
+  throw({x,a,col,p},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
     if(Date.now()<r.busy)throw'Wait for the ball to stop.';
@@ -104,29 +105,16 @@ const api={
     u.rolls=u.rolls||[];
     u.col=[0,1,2,3,4,5].includes(col)?col:0;
     if(frameAt(u.rolls)[0]>9){u.rolls=[];u.standing=null;u.streak=0}
-    const[f,ball]=frameAt(u.rolls),fresh=!u.standing,hard=stake==='all';
-    if(fresh&&ball===0){
-      if(u.chips<1)u.chips=500;
-      if(!T[target])throw'Bad throw.';
-      const bet=hard?u.chips:Math.min(u.chips,[10,25,100].includes(stake)?stake:10);
-      u.chips-=bet;u.net-=bet;u.bet={bet,target,hard,pins:0};
-    }
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),u.bet?.hard,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1);
+    const[f,ball]=frameAt(u.rolls),fresh=!u.standing;
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1);
     u.rolls.push(s.n);
     const cleared=!s.left.length;
     u.streak=cleared&&fresh?(u.streak||0)+1:0;
     const ev=cleared?(fresh?(u.streak>=3?'TURKEY!':'STRIKE!'):'SPARE!'):s.gut&&!s.n?'GUTTER':'';
-    let bet=0,win=0;const k=u.bet;
-    if(k){
-      k.pins+=s.n;
-      if(cleared||!fresh){
-        const[need,mult]=T[k.target],hit=k.target===2?cleared&&fresh:k.pins>=need;
-        bet=k.bet;win=hit?Math.floor(bet*mult):0;u.chips+=win;u.net+=win;u.bet=null;
-      }
-    }
     const now=frameAt(u.rolls)[0],over=now!==f;
     u.standing=cleared||over?null:s.left;
-    r.log=[{name:u.name,n:s.n,bet,win},...r.log].slice(0,10);
+    r.log=[{name:u.name,n:s.n},...r.log].slice(0,10);
+    if(over&&now>9)u.best=Math.max(u.best||0,score(u.rolls));
     r.busy=Date.now()+3000;if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id,result:over&&now>9?result(r.players):''});
     return{};
   }
