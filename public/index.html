@@ -66,7 +66,7 @@ body{font-family:Outfit,system-ui,sans-serif}
 #game>.row:first-child button{padding:5px 9px}
 #game #wrap{position:absolute;inset:0;justify-content:flex-end}
 #game #wrap canvas{width:min(100%,calc(100vh * 10 / 19));width:min(100%,calc(100dvh * 10 / 19));height:auto;aspect-ratio:10/19;max-height:100%;border-radius:0!important;box-shadow:none}
-#game #balls{position:absolute;left:0;right:0;bottom:calc(42px + env(safe-area-inset-bottom,0px));margin:0;gap:10px;z-index:2}
+#game #balls{position:absolute;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom,0px));margin:0;gap:10px;z-index:2}
 #game #balls button{width:32px;height:32px}
 #game>.chips{position:absolute;left:6px;right:6px;bottom:calc(4px + env(safe-area-inset-bottom,0px));z-index:2;margin:0;padding:3px;background:#161b36cc}
 #game>.chips button{padding:5px 2px}
@@ -92,7 +92,6 @@ body{font-family:Outfit,system-ui,sans-serif}
   <div class="row"><button id="back">‹ Menu</button><span>Room: <b id="room"></b></span><button id="invite">Invite</button><button id="chatbtn" hidden>Chat</button><button id="statsbtn">Stats</button></div>
   <div id="wrap"><canvas id="c" width="800" height="1520"></canvas><div id="balls"></div></div>
   <div id="hint">Waiting</div>
-  <div class="row" id="speedrow"><select id="speed" aria-label="Throw speed"><option value="0.5">Slow</option><option value="0.7" selected>Medium</option><option value="0.95">Fast</option><option value="1.25">Very fast</option></select></div>
   <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
   <div id="chat" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform"><input id="chattext" maxlength="120" placeholder="Message your friend" autocomplete="off" enterkeyhint="send"><button>Send</button></form></div>
   <div id="toast" role="status" hidden></div>
@@ -101,11 +100,11 @@ body{font-family:Outfit,system-ui,sans-serif}
 <script>
 const $=id=>document.getElementById(id);
 // show each dropdown as a row of tap buttons; the hidden select still holds the value
-for(const s of document.querySelectorAll('#lobby select,#speed')){
+for(const s of document.querySelectorAll('#lobby select')){
   const row=Object.assign(document.createElement('div'),{className:'chips'});row.setAttribute('role','group');
   for(const o of s.options){const b=Object.assign(document.createElement('button'),{type:'button',textContent:o.text.replace(/^Hand: | skin$/g,'')});
     b.setAttribute('aria-pressed',o.selected);b.onclick=()=>{s.value=o.value;[...row.children].forEach(c=>c.setAttribute('aria-pressed',c===b))};row.append(b)}
-  s.hidden=true;(s.id==='speed'?$('speedrow'):s).before(row);if(s.id==='speed')$('speedrow').hidden=true;
+  s.hidden=true;s.before(row);
 }
 let g=$('c').getContext('2d');
 let K=4,low=false,bg=null,handCache={},pending=false,col=0,pick=false,lastTurn=null,drawn=0,frameCount=0,fpsAt=0,fps=0;
@@ -215,7 +214,7 @@ function render(){
   const busy=frames||pending;
   if(!mine||busy)drag=null;
   $('c').style.touchAction=mine&&!busy?'none':'auto';
-  $('hint').textContent=busy?'Rolling…':!mine?'Waiting for turn':{idle:'Pick a colour, then tap the lane',pos:'Tap to lock the ball',ang:'Slide to aim, pull back, push forward'}[phase];
+  $('hint').textContent=busy?'Rolling…':!mine?'Waiting for turn':{idle:'Pick a colour, then tap the lane',pos:'Tap to lock the ball',ang:'Pull back far and push fast for speed'}[phase];
   $('balls').hidden=!mine||!!busy||phase!=='idle';
 }
 const COLORS=[null,[215,35,45],[25,160,80],[245,125,20],[75,75,85],[235,60,160]];
@@ -227,12 +226,17 @@ const canAct=()=>state&&state.turn===me&&!frames&&!pending;
 function aim(e){
   const w=e.target.clientWidth,dx=e.clientX-drag.x,dy=(e.clientY-drag.y)/w;
   if(dy>=drag.deep-.02){ // aim is frozen while pushing forward, so the push cannot bend it
+    drag.t0=0;
     a=Math.max(-.3,Math.min(.3,drag.a0+dx/w*.9));
-    if(dy>drag.deep){drag.deep=dy;drag.ok=dy>.07;drag.p=Math.max(0,Math.min(1,(dy-.07)/.4))}
-  }else if(drag.ok&&drag.deep-dy>.12)fire();
+    if(dy>drag.deep){drag.deep=dy;drag.ok=dy>.07;drag.p=Math.max(0,Math.min(1,(dy-.07)/.4));$('hint').textContent='Pull '+Math.round(drag.p*100)+'% \u00b7 now push'}
+  }else if(drag.ok){
+    drag.t0||=e.timeStamp;
+    if(drag.deep-dy>.12)fire((drag.deep-dy)/(e.timeStamp-drag.t0+16)); // push speed, in screen widths per ms
+  }
 }
-function fire(){
-  const power=+$('speed').value;drag=null;
+// ball speed: half from how far you pulled back, half from how fast you pushed forward
+function fire(flick){
+  const push=Math.max(0,Math.min(1,(flick-.0003)/.0019)),power=.5+.9*(drag.p+push)/2;drag=null;
   nextCol=true;launch={x,a,v:6*power,n:0,bx:x,by:350};
   phase='idle';pending=true;wind=0;drop=0;
   api('throw',{x,a,p:power,col}).catch(()=>{pending=false;launch=null;reset();render()});
@@ -283,7 +287,7 @@ function tick(){
     if(!o[2])return;
     if(!i){if(!fall[0]){const[X,Y]=P(o[0],o[1]);burst(X,Y-12,6,'#fff4cf');fall[0]=1}return}
     if(!fall[i]){fall[i]=knock(i);
-      if(!crashed){crashed=true;const n=frames?frames[frames.length-1].filter((q,j)=>j&&q[2]).length:4,pw=launch?.v/6||+$('speed').value;
+      if(!crashed){crashed=true;const n=frames?frames[frames.length-1].filter((q,j)=>j&&q[2]).length:4,pw=launch?.v/6||.7;
         crash(0,n,.5+pw,true);navigator.vibrate?.(Math.round(20+pw*40))}}
     stepPin(fall[i],dt);
     if(o[1]<-100)fall[i].pit+=dt;
@@ -689,7 +693,7 @@ function arrowShape(d,dy,color){
 }
 function aimArrows(){
   for(let n=0;n<6;n++){
-    const span=80+(+$('speed').value)*200,d=30+(n*span/6+clock*.8)%span;
+    const span=180+(drag?.p||0)*120,d=30+(n*span/6+clock*.8)%span;
     g.globalAlpha=Math.max(0,Math.min(1,(d-30)/30,(30+span-d)/40));
     arrowShape(d,2,'#3a1c0666');arrowShape(d,.8,'#a3121c');arrowShape(d,0,'#ff3b30');
   }
