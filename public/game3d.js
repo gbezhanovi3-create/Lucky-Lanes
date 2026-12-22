@@ -273,10 +273,18 @@ track.onended=()=>play(song+1);nb.onclick=()=>play(song+1);
 mb.onclick=()=>{music=!music;label();try{localStorage.setItem('music',music?'on':'off')}catch{}sync()};
 fetch('/music/list').then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)&&l.length){songs=l;nb.hidden=l.length<2;play(Math.random()*l.length|0)}}).catch(()=>{});
 setInterval(sync,500);document.addEventListener('visibilitychange',sync);
-setInterval(()=>{if(songs.length||!music||$('game').hidden||!live())return;const b=beat++%32,root=[110,87,131,98][b>>3];
-  if(b%2===0)tone(root,.22,.09,'triangle');else tone(6000,.03,.012,'square');
-  if(b%4===0)tone(130,.14,.16,'sine',0,45);
-  tone(root*[4,5,6,8,6,5,4,6][b%8],.18,.025,'square')},250);
+// built-in tune: warm chords (C G Am F), soft bass and a light melody with room to breathe
+const soft=(f,d,v,type='sine',att=.02,at=0)=>{if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.value=f;a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+att);a.gain.exponentialRampToValueAtTime(.0001,t+d);q.connect(a).connect(ac.destination);q.start(t);q.stop(t+d+.05)};
+const CHORDS=[[262,330,392],[247,294,392],[262,330,440],[262,349,440]],BASS=[65.4,98,110,87.3],
+  TUNE=[[659,0,784,0,880,784,659,0, 587,0,0,659,587,0,0,0, 523,0,659,0,880,0,784,0, 698,659,0,587,523,0,0,0],
+        [0,0,0,0,1047,0,880,0, 0,0,0,0,784,0,587,0, 0,0,0,0,880,0,659,0, 0,0,698,0,784,0,0,0]];
+setInterval(()=>{if(songs.length||!music||$('game').hidden||!live())return;const b=beat++%128,bar=b>>3&3,step=b%8,m=TUNE[b>>5&1][b%32];
+  if(step===0)CHORDS[bar].forEach(f=>soft(f,2.1,.018,'triangle',.5));
+  if(step===0||step===3||step===4)soft(BASS[bar]*2,.4,.06);
+  if(step===0||step===4)tone(110,.12,.07,'sine',0,50);
+  if(step%2)soft(5200,.04,.004,'triangle',.005);
+  if(m){soft(m,.6,.035);soft(m,.5,.01,'sine',.02,.25)} // note and a quiet echo
+},250);
 P=(x,y)=>{const X=wx(x),Y=.3,Z=wz(y),w=V[3]*X+V[7]*Y+V[11]*Z+V[15];return[100+100*(V[0]*X+V[4]*Y+V[8]*Z+V[12])/w,190-190*(V[1]*X+V[5]*Y+V[9]*Z+V[13])/w,3.4/w]};
 draw=function(){
   const n=Math.min(4,clock-last);last=clock;
