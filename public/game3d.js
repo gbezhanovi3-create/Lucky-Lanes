@@ -288,7 +288,7 @@ draw=function(){
     const k=200-hold;cues(pk,k);pk=k;
     let m=0;for(let i=0;i<10;i++)if(!keep.length||keep.includes(i))m|=1<<i;
     rackSet(k<100?'SWEEP':k<172?'RACKING':'IDLE_READY',m);
-    for(let i=0;i<10;i++)if(m>>i&1)ring(i,i?.2:.26,[.3,.95,1],k<100?.35:.8);
+    for(let i=0;i<10;i++)if(m>>i&1&&!mine[i].hit&&!mine[i].gone)ring(i,i?.2:.26,[.3,.95,1],k<100?.35:.8);
     machine(0,k,keep,mine);
     const beam=ramp(k,100,118)*(1-ramp(k,160,175));
     if(beam)for(let i=0;i<10;i++)if(m>>i&1)glow(CONE,mul(T(wx(SPOTS[i][0]),.01,wz(SPOTS[i][1])),S(.2,1.9,.2)),[1,.93,.7],8,.2*beam);
@@ -302,7 +302,7 @@ draw=function(){
       step(b,n);drawPin(0,b)});
     if(!frames)mine.forEach(b=>drawPin(0,b));
     let m=0;mine.forEach((b,i)=>{const live=!b.gone&&!b.hit;if(live)m|=1<<i;
-      ring(i,.2,live?[1,.95,.8]:[.3,.9,1],live?.25:.55)});ring(0,.3,[1,.4,.65],.45);
+      if(live)ring(i,.2,[1,.95,.8],.25)});if(m&1)ring(0,.3,[1,.4,.65],.45);
     rackSet(frames?'ROLLING':'IDLE_READY',m);
   }
   const[bx,y]=shown[0];
