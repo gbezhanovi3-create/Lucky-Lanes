@@ -15,7 +15,7 @@ function result(players){
 }
 function simulate(x,a,hard,keep,power=1){
   const pins=[];
-  for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:118-r*28,vx:0,vy:0,r:7,m:1,down:false});
+  for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:28-r*28,vx:0,vy:0,r:7,m:1,down:false});
   pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
   a+=(Math.random()-.5)*(hard?.14:.03);
   const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:4,gut:false},frames=[];
@@ -28,10 +28,10 @@ function simulate(x,a,hard,keep,power=1){
     const j=1.85*v/(1/p.m+1/q.m);
     p.vx-=j*dx/p.m;p.vy-=j*dy/p.m;q.vx+=j*dx/q.m;q.vy+=j*dy/q.m;p.down=q.down=true;
   };
-  for(let t=0;t<150;t++){
+  for(let t=0;t<230;t++){
     for(let s=0;s<3;s++){
       for(const o of [ball,...pins]){o.x+=o.vx/3;o.y+=o.vy/3}
-      if(!ball.gut&&ball.y>140&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx=0;ball.x=ball.x<100?9:191}
+      if(!ball.gut&&ball.y>50&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx=0;ball.x=ball.x<100?9:191}
       if(!ball.gut)pins.forEach(p=>hit(ball,p));
       pins.forEach((p,i)=>pins.slice(i+1).forEach(q=>hit(p,q)));
     }
@@ -111,7 +111,7 @@ const api={
       const bet=hard?u.chips:Math.min(u.chips,[10,25,100].includes(stake)?stake:10);
       u.chips-=bet;u.net-=bet;u.bet={bet,target,hard,pins:0};
     }
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),u.bet?.hard,u.standing,Number.isFinite(p)?Math.max(.6,Math.min(1.5,p)):1);
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),u.bet?.hard,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1);
     u.rolls.push(s.n);
     const cleared=!s.left.length;
     u.streak=cleared&&fresh?(u.streak||0)+1:0;
