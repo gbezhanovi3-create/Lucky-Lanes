@@ -279,42 +279,21 @@ function backEnd(){
   for(const x of[46,149])rrect(x,90.5,5,9.5,1.5,lin(x,0,x+5,0,['#d8dde9','#4c536a']),'#0b0d15',.5);
 }
 const BACK_SHADE=()=>lin(0,102,0,142,['#000000b0','#00000040','#0000']);
+const RP=(x,y,h=0)=>{const[X,Y,s]=P(x,y);return[X,Y-h*s]};
+function face(pts,c){g.fillStyle=c;g.beginPath();pts.forEach(p=>g.lineTo(...p));g.closePath();g.fill()}
 function returnBase(){
-  const rail=[[165,160],[170,172],[180,196],[184,222],[184,262],[184,294]];
-  // shadow, twin chrome guide rails and their cross braces
-  path(rail.map(([x,y])=>[x+4,y+5]),12,'#00000055');
-  for(const off of[-3.4,3.4]){const r=rail.map(([x,y])=>[x+off,y]);
-    path(r,3.6,'#0b0d14');path(r,2.6,'#6d7489');path(r.map(([x,y])=>[x-.3,y]),1.3,'#c9cfdd');path(r.map(([x,y])=>[x-.6,y]),.5,'#ffffff')}
-  for(const[x,y]of[[174,183],[184,232],[184,272]])rrect(x-5,y-1.2,10,2.4,1.2,lin(0,y-1.2,0,y+1.2,['#e6eaf4','#565d73']),'#0b0d15',.4);
-  // recessed circular hub
-  oval(186,302,19,11,'#00000066');oval(184,298,17.5,10.5,'#22252f');
-  oval(184,296,17,10,lin(167,286,201,306,['#f6f8fd','#9aa0b2','#4b5062','#b9bfcf']));
-  oval(184,296,12.5,7,lin(0,289,0,303,['#2b2e39','#7f8699']));
-  oval(184,296.8,10,5.6,lin(0,291,0,302,['#000','#14161f']));
-  for(let i=0;i<4;i++){const q=i*Math.PI/2+.8;oval(184+Math.cos(q)*14.8,296+Math.sin(q)*8.6,.8,.6,'#2f333f')}
-  // cabinet side, plinth and floor shadow
-  oval(178,184,24,7,'#0008');
-  rrect(150,170,42,13,3,lin(0,170,0,183,['#565c6e','#232734','#0d0f16']),'#05060a',.6);
-  g.fillStyle=lin(186,0,196,0,['#555b6b','#1b1e28']);g.beginPath();g.moveTo(187,134);g.lineTo(195,140);g.lineTo(195,173);g.lineTo(187,178);g.fill();
-  for(let y=148;y<170;y+=4)path([[189,y],[193,y+1.5]],1,'#05060a');
-  // brushed-metal housing
-  g.fillStyle='#00000066';g.beginPath();g.ellipse(176,181,21,6,0,0,7);g.fill();
-  const hood=()=>{g.beginPath();g.moveTo(153,177);g.lineTo(153,142);g.bezierCurveTo(153,118,189,118,189,142);g.lineTo(189,177);g.quadraticCurveTo(171,182,153,177);g.closePath()};
-  hood();g.fillStyle=lin(153,0,189,0,['#484d5c','#aeb4c2','#e9ecf3','#9298a8','#5a5f70','#2e323e']);g.fill();
-  g.save();hood();g.clip();const rnd=noise(77);
-  for(let y=122;y<182;y+=.55){g.fillStyle=rnd()<.5?`rgba(255,255,255,${rnd()*.2})`:`rgba(0,0,0,${rnd()*.2})`;g.fillRect(153,y,36,.3)}
-  g.fillStyle=lin(0,122,0,181,['#ffffff55','#ffffff00','#00000000','#00000066']);g.fillRect(153,122,36,60);g.restore();
-  hood();g.strokeStyle='#161922';g.lineWidth=.9;g.stroke();
-  rrect(161,130,19,4,2,lin(0,130,0,134,['#f4f6fb','#6c7283']),'#2a2e3a',.4);
-  // dark chute opening with chrome lip
-  oval(170,155,13.2,15.2,lin(157,140,183,170,['#eef1f8','#5a6072','#c4cad8']));
-  oval(170,155,11,13,'#1a1d26');oval(170.8,156,9.6,11.6,'#030306');
-  // inner track and rubber guard flaps
-  path([[167,166],[165,154]],.8,'#596072');path([[175,166],[176,154]],.8,'#596072');
-  for(let i=0;i<4;i++)rrect(162.5+i*4.3,144.5,3.8,7+(i%2),1,lin(0,144,0,153,['#2c2f39','#07080c']));
-  // polished highlight and status light
-  path([[158,170],[158,142],[162,130]],1.1,'#ffffff88');oval(170,126,1.6,1.6,'#46ff9a');oval(169.6,125.6,.6,.6,'#eafff3');
-  for(const[x,y]of[[156,143],[186,143],[156,173],[186,173]]){oval(x,y,1.2,1.2,'#343845');oval(x-.3,y-.3,.6,.6,'#e8ebf3')}
+  const L=188,R=214,A=222,B=290,H=13;
+  face([RP(L-5,A),RP(R,A),RP(R,B+10),RP(L-5,B+10)],'#0006');
+  face([RP(L,A),RP(L,B),RP(L,B,H),RP(L,A,H)],'#171a26');
+  face([RP(L,B),RP(R,B),RP(R,B,H),RP(L,B,H)],'#232739');
+  face([RP(L,A,H),RP(R,A,H),RP(R,B,H),RP(L,B,H)],lin(170,0,205,0,['#6a7188','#c4cad8','#4b5062']));
+  face([RP(L+5,A,H),RP(R-5,A,H),RP(R-5,B-5,H),RP(L+5,B-5,H)],'#1a1d26');
+  for(const x of[L+8,R-8]){path([RP(x,A,H),RP(x,B-6,H)],2.4,'#565d73');path([RP(x,A,H+1),RP(x,B-6,H+1)],1,'#eef1f8')}
+  path([RP(L,A,H),RP(L,B,H),RP(R,B,H)],1,'#ffffff99');
+  path([RP(L-.5,A,4),RP(L-.5,B,4)],1.2,'#35c8ff');
+  const[X,Y]=RP((L+R)/2,A,H);
+  face([[X-14,Y],[X-14,Y-9],[X-9,Y-16],[X+9,Y-16],[X+14,Y-9],[X+14,Y]],lin(X-14,0,X+14,0,['#3a3f4e','#e9ecf3','#2e323e']));
+  oval(X,Y-6,8.5,7.5,'#05060a');oval(X,Y-18,1.3,1.3,'#46ff9a');
 }
 function paintBackground(){
   const k=K*(low?1:1.25),[c,q]=layer(200*k,380*k),main=g;g=q;g.scale(k,k);
@@ -336,13 +315,17 @@ function paintBackground(){
   // depth on the pin deck
   g.save();g.beginPath();[P(-6,-110),P(206,-110),P(206,400),P(-6,400)].forEach(p=>g.lineTo(p[0],p[1]));g.clip();g.fillStyle=BACK_SHADE();g.fillRect(0,100,200,44);g.restore();
   backEnd();
+  for(const e of[0,152]){
+    for(let x=e;x<e+48;x+=6){g.fillStyle=lin(x,0,x+6,0,['#2a0612','#8c1c38','#2a0612']);g.fillRect(x,83,6,20)}
+    g.fillStyle=lin(0,83,0,103,['#000a','#0000','#000d']);g.fillRect(e,83,48,20)}
+  g.fillStyle=BACK_SHADE();g.fillRect(0,102,48,42);g.fillRect(152,102,48,42);
   returnBase();
   g.fillStyle=lin(0,300,0,380,['#0000','#00000030']);g.fillRect(0,300,200,80);
   g=main;return c;
 }
 // Working lanes beside yours: ball, falling pins and pinsetter, no players
 const ROLL=60,SETTLE=150,CYCLE=SETTLE+190;
-const NB=[21,179].map((cx,n)=>({cx,side:n?1:-1,k:-(n?260:60),second:false,clear:false,
+const NB=[17,183].map((cx,n)=>({cx,side:n?1:-1,k:-(n?260:60),second:false,clear:false,
   pins:Array.from({length:10},(_,i)=>{const r=i<1?0:i<3?1:i<6?2:3;return{r,c:i-r*(r+1)/2,f:null,delay:-1,gone:false}})}));
 function neighbourHit(l){
   const up=l.pins.filter(p=>!p.gone).map(p=>[p.r+Math.random()*2,p]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
@@ -369,21 +352,14 @@ function neighbourTick(){
 }
 function neighbours(){
   for(const l of NB){
-    const{cx,side}=l,m=l.k-SETTLE,edge=side<0?0:200,in1=side<0?50:150,in2=side<0?43:157;
-    const shape=()=>{g.beginPath();g.moveTo(edge,83);g.lineTo(in1,83);g.lineTo(in1,103);g.lineTo(in2,125);g.lineTo(edge,125);g.closePath()};
-    g.save();shape();g.clip();
-    // same floor, curtain and pit as your lane
-    g.fillStyle=lin(0,103,0,125,['#8a5526','#c98f4a','#e0b06c']);g.fillRect(cx-35,102,70,23);
-    for(let i=-6;i<=6;i++)path([[cx+i*3.6,114],[cx+i*3.6+(cx+i*3.6-100)*.07,125]],.3,'#5a2f0c66');
-    for(let x=cx-35;x<cx+35;x+=6){g.fillStyle=lin(x,0,x+6,0,['#2a0612','#8c1c38','#2a0612']);g.fillRect(x,83,6,19)}
-    g.fillStyle=lin(0,83,0,103,['#000a','#0000','#000c']);g.fillRect(cx-35,83,70,20);
-    path([[cx+side*22,103],[cx+side*38,125]],4,'#10142a');
+    const{cx,side}=l,m=l.k-SETTLE,edge=side<0?0:152;
+    g.save();
     // ball rolling in
     if(l.k>0&&l.k<ROLL){const q=l.k/ROLL,y=130-q*19,r=6-q*1.8,x=cx+(cx-100)*(y-118)/159;
       g.globalAlpha=Math.min(1,q*4);oval(x,y,r,r*.35,'#0007');g.drawImage(ballSprite(side<0,side<0?1:3),x-r,y-r*2,r*2,r*2);g.globalAlpha=1}
     // pins, back row first
     const up=m<0?0:m<100?ramp(m,25,45):1-ramp(m,100,140),sweep=126-ramp(m,55,95)*24;
-    for(let i=9;i>=0;i--){const p=l.pins[i],X=cx+(p.c-p.r/2)*(10.5-p.r*.4),Y=120-p.r*3.6,s=(18-p.r*.8)/PH;
+    for(let i=9;i>=0;i--){const p=l.pins[i],X=cx+(p.c-p.r/2)*(10-p.r*.4),Y=120-p.r*3.6,s=(18-p.r*.8)/PH;
       if(p.f){if(m>=55&&sweep<103)continue;fallen(X,m>=55?Math.min(Y,sweep):Y,s,p.f)}
       else if(!p.gone){oval(X,Y,7*s,2.6*s,'#2a120066');g.drawImage(PIN,X-PW*s/2,Y-30*up-PH*s,PW*s,PH*s)}}
     // pinsetter table and sweep bar
@@ -394,6 +370,10 @@ function neighbours(){
     if(show>0){const top=(m<100?sweep:102)-7-(1-show)*30;
       for(const x of[-19,19])path([[cx+x,83],[cx+x,top]],1.2,'#59607a');
       rrect(cx-22,top,44,4.5,1,lin(0,top,0,top+4.5,['#ff5b5b','#c8202c','#5a0d12']),'#12141c',.4)}
+    // one masking panel over the pins hides the machinery, like a real alley
+    rrect(edge,81,48,12.5,1,lin(0,81,0,93.5,['#3a2466','#1b1238','#0c0a1c']));
+    g.fillStyle=side<0?'#ff5fa2':'#35c8ff';g.fillRect(edge,90.5,48,.8);
+    star(cx,86,3,'#ffd24a');
     g.restore();
   }
 }
@@ -568,7 +548,6 @@ function aimArrows(){
   g.globalAlpha=1;
 }
 // ball comes out of the chute and rolls down the rails to the hub
-const railPath=()=>[[170,157],[171,171],[180,196],[184,222],[184,262],[184,292]];
 function backWall(rolling){
   if(!rolling)return;
   g.textAlign='center';g.font='900 13px system-ui';g.fillStyle=clock%40<20?'#ff6b9b':'#8fe4ff';g.fillText('LUCKY LANES',100,62);
@@ -581,16 +560,9 @@ function returnBall(X,Y,r,col,turn){
 }
 function returnMachine(){
   if(!ret||ret.t<0)return;
-  const pts=railPath(),T=ret.t;
-  // waits in the hood, speeds up down the rails, then eases into the rack and bumps
-  const e=Math.max(0,Math.min(1,(T-28)/100)),s=e<.7?e*e/.7:1-(1-e)*(1-e)/.3;
-  const k=s*(pts.length-1),i=Math.min(pts.length-2,Math.floor(k)),u=k-i,A=pts[i],B=pts[i+1];
-  let X=A[0]+(B[0]-A[0])*u,Y=A[1]+(B[1]-A[1])*u;
-  if(T>128)Y-=Math.abs(Math.sin((T-128)/6))*4*Math.exp(-(T-128)/12);
-  g.save();
-  if(T<28){g.beginPath();g.ellipse(170.8,156,9.6,11.6,0,0,7);g.clip();const m=T/28;X=170.8+(X-170.8)*m;Y=150+(Y-150)*m}
-  returnBall(X,Y,5+5*s,ret.col,s*22);
-  g.restore();
+  // rolls out of the hood and stops at the end of the rack
+  const T=ret.t,e=ramp(T,10,110),q=1-(1-e)*(1-e),[X,Y]=RP(201,226+54*q,18),r=6+2.5*q;
+  returnBall(X,Y-r*.6,r,ret.col,q*14);
 }
 const ramp=(k,a,b)=>Math.max(0,Math.min(1,(k-a)/(b-a)));
 const sweepY=k=>60-ramp(k,55,95)*170;
