@@ -1,0 +1,26 @@
+Lucky-Lanes upgrade notes
+
+Included:
+1. Character selector: Male / Female.
+2. Skin tone selector: Light / Medium / Tan / Deep.
+3. Bowling hand selector: Left / Right.
+4. Profile fields are accepted and stored by the Node.js server.
+5. Room player data includes gender, hand, and skin tone.
+6. Electronic live match board above the lane.
+7. Active turn label uses the current player's gender icon.
+8. Player list shows each player's gender icon.
+9. Hand/forearm drawing changes tone and proportions; left-hand selection mirrors it.
+
+Preserved:
+- Existing Node.js server API.
+- Private and open rooms.
+- Computer opponent.
+- Play-chip betting and payout logic.
+- Server-sent event updates.
+- Existing canvas bowling animation and leaderboard.
+
+Not included yet:
+- Full Three.js 3D lane and physics.
+- Official 10-frame bowling scoring / 300-point game.
+- Pass & Play on one device.
+- Daily rewards, shop inventory, ad integrations, purchases, or online leaderboard backend.
