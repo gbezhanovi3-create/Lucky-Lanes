@@ -31,7 +31,8 @@ function simulate(x,a,hard){
 }
 
 const view=r=>({code:r.code,turn:r.players[r.turn]?.id,
-  players:r.players.map(u=>({id:u.id,name:u.name,chips:u.chips,net:u.net})),
+  players:r.players.map(u=>({id:u.id,name:u.name,chips:u.chips,net:u.net,
+    gender:u.gender||'male',hand:u.hand||'right',skinTone:u.skinTone||'medium',nailColor:u.nailColor||'rose'})),
   log:r.log,
   top:[...users.values()].sort((a,b)=>b.net-a.net).slice(0,10).map(u=>({name:u.name,net:u.net}))});
 function send(r,extra){
@@ -74,15 +75,26 @@ function join(u,code,open){
   return r;
 }
 const api={
-  login({name}){
+  login({name,gender,hand,skinTone,nailColor}){
     const token=crypto.randomUUID(),id=crypto.randomUUID().slice(0,8);
-    users.set(token,{id,name:String(name||'Player').slice(0,12),chips:500,net:0,room:null});
+    const allowedGender=['male','female'].includes(gender)?gender:'male';
+    const allowedHand=['left','right'].includes(hand)?hand:'right';
+    const allowedSkin=['light','medium','tan','deep'].includes(skinTone)?skinTone:'medium';
+    users.set(token,{id,name:String(name||'Player').slice(0,12),chips:500,net:0,room:null,
+      gender:allowedGender,hand:allowedHand,skinTone:allowedSkin,nailColor:['rose','red','purple','natural','blue'].includes(nailColor)?nailColor:'rose'});
     return{token,id};
+  },
+  updateProfile({gender,hand,skinTone,nailColor},u){
+    if(['male','female'].includes(gender))u.gender=gender;
+    if(['left','right'].includes(hand))u.hand=hand;
+    if(['light','medium','tan','deep'].includes(skinTone))u.skinTone=skinTone;
+    if(['rose','red','purple','natural','blue'].includes(nailColor))u.nailColor=nailColor;
+    return{};
   },
   leave(d,u){leave(u);return{}},
   join({code,open,bot},u){
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open);
-    if(bot){r.solo=true;r.players.push({id:'bot',name:'Computer',chips:500,net:0,room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
+    if(bot){r.solo=true;r.players.push({id:'bot',name:'Computer',chips:500,net:0,room:r.code,bot:true,gender:'male',hand:'right',skinTone:'medium',nailColor:'rose'})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,stake,target},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
