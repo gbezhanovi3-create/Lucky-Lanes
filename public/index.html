@@ -340,40 +340,62 @@ function paintBackground(){
   g.fillStyle=lin(0,300,0,380,['#0000','#00000030']);g.fillRect(0,300,200,80);
   g=main;return c;
 }
-// Lanes beside yours: only pins and a score screen, no players
-const NB=[1,155].map((x,n)=>({x,lane:n?6:4,color:n?'#35c8ff':'#ff5fa2',pan:n?.8:-.8,wait:n?330:120,ball:0,clear:false,marks:[],pins:Array.from({length:10},(_,i)=>{const r=i<1?0:i<3?1:i<6?2:3;return{r,c:i-r*(r+1)/2,hit:false,fall:0,delay:0,dir:1}})}));
-function neighbourThrow(l){
-  if(l.clear){l.clear=false;l.ball=0;l.pins.forEach(p=>{p.hit=false;p.fall=0});l.wait=200+Math.random()*350;return}
-  const up=l.pins.filter(p=>!p.hit).map(p=>[p.r+Math.random()*2,p]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
-  const all=Math.random()<(l.ball?.4:.2),n=all?up.length:l.ball?Math.floor(Math.random()*up.length):Math.min(9,4+Math.floor(Math.random()*6));
-  up.slice(0,n).forEach(p=>{p.hit=true;p.delay=p.r*5+Math.random()*7;p.dir=p.c<p.r/2?-1:p.c>p.r/2?1:Math.random()<.5?-1:1});
-  if(!l.ball){l.marks=[...l.marks,all?'X':String(n||'-')].slice(-4);l.clear=all}
-  else{l.marks[l.marks.length-1]+=all?'/':String(n||'-');l.clear=true}
-  l.ball++;l.wait=220+Math.random()*200;
-  if(n)crash(l.pan,n);
+// Working lanes beside yours: ball, falling pins and pinsetter, no players
+const ROLL=60,SETTLE=150,CYCLE=SETTLE+190;
+const NB=[21,179].map((cx,n)=>({cx,side:n?1:-1,k:-(n?260:60),second:false,clear:false,
+  pins:Array.from({length:10},(_,i)=>{const r=i<1?0:i<3?1:i<6?2:3;return{r,c:i-r*(r+1)/2,f:null,delay:-1,gone:false}})}));
+function neighbourHit(l){
+  const up=l.pins.filter(p=>!p.gone).map(p=>[p.r+Math.random()*2,p]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+  const all=Math.random()<(l.second?.4:.2),n=all?up.length:Math.floor(Math.random()*up.length);
+  up.slice(0,n).forEach(p=>p.delay=p.r*4+Math.random()*6);
+  l.clear=l.second||all;crash(l.side*.8,n);
 }
 function neighbourTick(){
   if($('game').hidden)return;
   for(const l of NB){
-    if(--l.wait<=0)neighbourThrow(l);
-    for(const p of l.pins)if(p.hit){if(p.delay>0)p.delay--;else p.fall=Math.min(1,p.fall+.07)}
+    const k=++l.k;
+    if(k===ROLL)neighbourHit(l);
+    for(const p of l.pins){
+      if(p.delay>=0&&!p.f&&--p.delay<0){const side=p.c-p.r/2;p.gone=true;
+        p.f={dir:-Math.PI/2+side*.6+Math.random()-.5,th:.04,w:.05+Math.random()*.1,h:0,vh:Math.random()<.4?1+Math.random()*2:0,yaw:(Math.random()-.5)*.12,pit:0};p.delay=-1}
+      if(p.f)stepPin(p.f,1);
+    }
+    if(k===SETTLE+100){ // machine removes the fallen pins, or brings a new rack
+      for(const p of l.pins){p.f=null;if(l.clear)p.gone=false}
+      l.second=!l.clear;
+    }
+    if(k>=CYCLE)l.k=-Math.floor(100+Math.random()*300);
   }
 }
 function neighbours(){
   for(const l of NB){
-    const x=l.x,cx=x+22;
-    rrect(x,80,44,38,2.5,lin(0,80,0,118,['#05060d','#1c2242','#8a6036']));
-    g.fillStyle='#d9a96233';g.beginPath();g.moveTo(cx-15,100);g.lineTo(cx+15,100);g.lineTo(cx+21,118);g.lineTo(cx-21,118);g.fill();
-    glowAt('#ffe9b8',cx,101,18);
-    for(let i=9;i>=0;i--){const p=l.pins[i],h=13-p.r*.8,px=cx+(p.c-p.r/2)*(8.6-p.r*.4),py=115-p.r*3.8;
-      g.save();g.translate(px+p.dir*p.fall*3,py-Math.sin(p.fall*Math.PI)*4);g.rotate(p.dir*p.fall*1.6);g.globalAlpha=1-Math.max(0,p.fall-.6)*1.9;
-      g.drawImage(PIN,-h*PW/PH/2,-h,h*PW/PH,h);g.restore()}
-    rrect(x+1.5,81.5,41,11,1.5,'#0b1a2e','#54618a',.5);
-    g.textAlign='left';g.font='bold 4.5px system-ui';g.fillStyle=l.color;g.fillText('LANE '+l.lane,x+3.5,89);
-    g.textAlign='right';g.fillStyle='#fff';g.fillText(l.marks.join('  '),x+40.5,89,23);
-    rrect(x,80,44,38,2.5,null,l.color,.9);
+    const{cx,side}=l,m=l.k-SETTLE,edge=side<0?0:200,in1=side<0?50:150,in2=side<0?43:157;
+    const shape=()=>{g.beginPath();g.moveTo(edge,83);g.lineTo(in1,83);g.lineTo(in1,103);g.lineTo(in2,125);g.lineTo(edge,125);g.closePath()};
+    g.save();shape();g.clip();
+    // same floor, curtain and pit as your lane
+    g.fillStyle=lin(0,103,0,125,['#8a5526','#c98f4a','#e0b06c']);g.fillRect(cx-35,102,70,23);
+    for(let i=-6;i<=6;i++)path([[cx+i*3.6,114],[cx+i*3.6+(cx+i*3.6-100)*.07,125]],.3,'#5a2f0c66');
+    for(let x=cx-35;x<cx+35;x+=6){g.fillStyle=lin(x,0,x+6,0,['#2a0612','#8c1c38','#2a0612']);g.fillRect(x,83,6,19)}
+    g.fillStyle=lin(0,83,0,103,['#000a','#0000','#000c']);g.fillRect(cx-35,83,70,20);
+    path([[cx+side*22,103],[cx+side*38,125]],4,'#10142a');
+    // ball rolling in
+    if(l.k>0&&l.k<ROLL){const q=l.k/ROLL,y=130-q*19,r=6-q*1.8,x=cx+(cx-100)*(y-118)/159;
+      g.globalAlpha=Math.min(1,q*4);oval(x,y,r,r*.35,'#0007');g.drawImage(ballSprite(side<0,side<0?1:3),x-r,y-r*2,r*2,r*2);g.globalAlpha=1}
+    // pins, back row first
+    const up=m<0?0:m<100?ramp(m,25,45):1-ramp(m,100,140),sweep=126-ramp(m,55,95)*24;
+    for(let i=9;i>=0;i--){const p=l.pins[i],X=cx+(p.c-p.r/2)*(10.5-p.r*.4),Y=120-p.r*3.6,s=(18-p.r*.8)/PH;
+      if(p.f){if(m>=55&&sweep<103)continue;fallen(X,m>=55?Math.min(Y,sweep):Y,s,p.f)}
+      else if(!p.gone){oval(X,Y,7*s,2.6*s,'#2a120066');g.drawImage(PIN,X-PW*s/2,Y-30*up-PH*s,PW*s,PH*s)}}
+    // pinsetter table and sweep bar
+    const down=m<0?0:m<100?ramp(m,0,25)-ramp(m,25,45):ramp(m,100,140)-ramp(m,145,175),ty=85+14*down-30*(m<100?0:0);
+    for(const x of[-14,14])path([[cx+x,83],[cx+x,ty]],1.8,'#aab1c6');
+    rrect(cx-21,ty,42,4,1,lin(0,ty,0,ty+4,['#e8ecf6','#8d95a8','#3b4256']),'#12141c',.4);
+    const show=m<0?0:ramp(m,40,55)-ramp(m,105,125);
+    if(show>0){const top=(m<100?sweep:102)-7-(1-show)*30;
+      for(const x of[-19,19])path([[cx+x,83],[cx+x,top]],1.2,'#59607a');
+      rrect(cx-22,top,44,4.5,1,lin(0,top,0,top+4.5,['#ff5b5b','#c8202c','#5a0d12']),'#12141c',.4)}
+    g.restore();
   }
-  g.textAlign='center';
 }
 // muffled pin crash from the left or right
 let ac=null,sound=true;
@@ -442,10 +464,13 @@ function pin(ox,oy,i){
     return;
   }
   if(p.pit>24)return;
+  fallen(X,Y,s,p);
+}
+function fallen(X,Y,s,p){
   // pin axis in 3D, projected to the screen (depth is foreshortened)
   const flat=Math.sin(p.th),ax=Math.cos(p.dir)*flat,ay=Math.cos(p.th)-Math.sin(p.dir)*flat*.55;
   const len=Math.max(.42,Math.hypot(ax,ay)),ang=Math.atan2(ax,ay),half=PH*.42;
-  const cx=ax*half,cy=-ay*half-Math.abs(flat)*PW*.12-p.h*.7; // centre of the pin, above its base point
+  const cx=ax*half,cy=-ay*half-Math.abs(flat)*PW*.12-p.h*.7;
   oval(X+cx*s,Y,(7+Math.abs(ax)*9)*s,(2.6+Math.abs(flat)*1.6)*s,p.h>4?'#2a120033':'#2a120066');
   g.save();g.globalAlpha*=Math.max(0,1-p.pit/24);
   g.translate(X+cx*s,Y+(cy+p.pit*.5)*s);g.rotate(ang);g.scale(s,s*len);
