@@ -142,8 +142,21 @@ function machine(o,k,keep,pins){
   const a=k*.25,lamp=Math.sin(k*.4)>0?[1,.7,.1]:[.3,.18,.02];
   for(const d of[-2,2]){box(o+d,2.9,wz(-14),.14,.16,3.4,[.55,.58,.66]);box(o+d,2.9,wz(62),.16,.16,.16,lamp,3);
     for(const z of[-1.1,1.1]){const M=T(o+d*.93,2.75,wz(-14)+z);for(const r of[0,1.05,2.1])put(BOX,mul(M,mul(R(1,0,a+r),S(.05,.5,.06))),[.95,.75,.15])}}
-  {for(let i=0;i<20;i++)box(o-1.9+i*.2,sy-.21,sz,.1,.09,.09,i%2?[.08,.08,.09]:[.95,.75,.1]);box(o,sy,sz,4,.36,.14,[.75,.08,.1]);box(o,sy+.19,sz,4,.04,.16,[.8,.8,.85]);
-    for(const d of[-1.95,1.95])box(o+d,(sy+2.9)/2,sz,.09,2.9-sy,.09,[.6,.63,.7])}
+  { // new sweeper: swing arms, chrome beam, spinning brush, rubber blade
+    const chrome=[.82,.85,.92],dark=[.06,.06,.09],yel=[1,.76,.08],cyan=[.25,.9,1];
+    const roll=(y,z,r,len,c,m,x=0)=>put(CYL,mul(T(o+x,y,z),mul(R(0,1,1.5708),S(r,len,r))),c,m);
+    roll(sy+.2,sz,.075,3.9,chrome,4);
+    box(o,sy+.05,sz,3.8,.14,.1,[.8,.1,.14],4);box(o,sy+.05,sz+.056,3.6,.03,.01,cyan,8);
+    for(let i=0;i<20;i++)box(o-1.805+i*.19,sy-.06,sz,.19,.07,.11,i%2?dark:yel);
+    roll(sy-.17,sz,.075,3.7,dark,2);
+    for(let i=0;i<60;i++){const a=k*.45+i*2.4,x=-1.83+i*.062;box(o+x,sy-.17+Math.sin(a)*.1,sz+Math.cos(a)*.1,.03,.05,.05,i%3?[.2,.6,1]:[.95,.95,1],4)}
+    for(const d of[-1.97,1.97]){
+      box(o+d,sy+.05,sz,.1,.46,.34,dark,2);roll(sy+.05,sz,.11,.14,chrome,4,d);
+      const py=2.25,pz=wz(-14)-.2,dy=sy+.15-py,dz=sz-pz,L=Math.hypot(dy,dz),arm=(r,c,from,to)=>{const m=(from+to)/2;put(CYL,mul(T(o+d,py+dy*m,pz+dz*m),mul(R(1,0,Math.atan2(dz,dy)),S(r,L*(to-from),r))),c,4)};
+      arm(.075,[.3,.33,.45],0,.6);arm(.045,chrome,.55,1);
+      put(BALL,mul(T(o+d,py,pz),S(.12,.12,.12)),yel,4);
+    }
+  }
   const hz=wz(-14)+1.5;box(o,2.95,hz,4.15,.9,.1,[.13,.11,.24]);box(o,2.51,hz+.06,4.15,.05,.03,[.2,.75,1],3);box(o,3.38,hz+.06,4.15,.05,.03,[1,.35,.65],3);
   for(let i=-2;i<3;i++)box(o+i*.22,2.72,hz+.07,.08,.08,.02,k>0&&(k>>3)%5===i+2?[.3,1,.4]:[.08,.2,.1],3);
   const held=new Set(),grab=(b,i,l)=>{held.add(i);hookAt(o+wx(b.x),wz(b.y),PH+l,DECK,true)};
@@ -151,7 +164,14 @@ function machine(o,k,keep,pins){
     const full=!keep||!keep.length,stays=!full&&keep.includes(i);
     if(k<100){
       if(stays){const e=seq(k,28,44),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=44)Object.assign(b,h);drawPin(o,b,k>=48?up:0);grab(b,i,up);return}
-      if(k>=72&&wz(b.y)>sz-.2&&rake>0){b.y=Math.min(b.y,(sz+EXTRA)/K3+350-8);b.hit=true}
+      if(k<72)b.sw=null;
+      else if(!b.gone&&(b.sw||wz(b.y)>sz-.2&&rake>0&&k<=100)){ // a pin moves only once the bar touches it
+        const s=b.sw||(b.sw={k,t:b.t,r:b.r,x:b.x,h:b.h,d:(b.x<100?-1:1)*(.3+Math.random()*.7),spin:(Math.random()-.5)*.5}),n=k-s.k;
+        b.hit=true;b.y=Math.min(b.y,(sz+EXTRA)/K3+350-8);
+        b.x=Math.max(8,Math.min(192,s.x+s.d*Math.min(n,18)));b.t=s.t+(1.571-s.t)*Math.min(1,n/6);b.r=s.r+s.spin*Math.min(n,20);
+        b.h=s.h+Math.max(0,.045*n-.004*n*n); // hops off the bar
+        if(b.y<-92)b.h=-(k-s.k)*.08; // over the edge into the pit
+      }
       drawPin(o,b)
     }else{const row=i<1?0:i<3?1:i<6?2:3;Object.assign(b,body(i,full||keep.includes(i)));const l=k<142?up+.25*(1-seq(k,100+row*6,118+row*6)):0;drawPin(o,b,l);
       if(full||keep.includes(i))grab(b,i,k<142?l:up)} // front row lands first; hooks let go and rise
