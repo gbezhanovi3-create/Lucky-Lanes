@@ -43,7 +43,7 @@ function simulate(x,a,hard,keep,power=1,spin=0){
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:28-r*28,vx:0,vy:0,r:7,m:1,down:false});
   pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
   a+=(Math.random()-.5)*(hard?.14:.03);
-  const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:4,gut:false},frames=[];
+  const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:raw>1.15?18:4,gut:false},frames=[];
   ball.vx-=spin*1.2*power;
   const hit=(p,q)=>{
     let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=p.r+q.r-d;
@@ -62,6 +62,8 @@ function simulate(x,a,hard,keep,power=1,spin=0){
       for(const o of [ball,...pins]){o.x+=o.vx/3;o.y+=o.vy/3}
       if(!ball.gut&&ball.y>50&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx*=.3}
       if(ball.gut)ball.x+=((ball.x<100?9:191)-ball.x)*.07; // ease into the side canal
+      // the side plates of the pit: the ball bounces off them instead of passing through
+      if(!ball.gut&&ball.y<=50&&(ball.x<9||ball.x>191)){ball.x=ball.x<100?9:191;ball.vx*=-.55}
       if(!ball.gut)pins.forEach(p=>hit(ball,p));
       pins.forEach((p,i)=>pins.slice(i+1).forEach(q=>hit(p,q)));
     }
