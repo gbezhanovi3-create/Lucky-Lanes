@@ -339,8 +339,10 @@ function aim(e){
     meter(Math.abs(drag.s),drag.s<0?'↶ Hook ':drag.s>0?'↷ Hook ':'Hook ');
   }
 }
+// three clearly different speeds: under 20% the ball creeps, 20-60% is medium, above 60% it is a hard throw
+const speedOf=v=>v<.2?.52+v*.6:v<.6?.8+(v-.2)*.75:1.16+(v-.6)*.85;
 function fire(){
-  const push=clamp01(Math.log(drag.v/.0005)/Math.log(8)),total=.7*drag.p+.3*push,power=.6+.85*total,hook=drag.s||0;drag=null;
+  const push=clamp01(Math.log(drag.v/.0005)/Math.log(8)),total=.7*drag.p+.3*push,power=speedOf(total),hook=drag.s||0;drag=null;
   meter(total,(hook?(hook<0?'↶ ':'↷ ')+'Hook '+Math.round(Math.abs(hook)*100)+'% · ':'')+'Speed ');meterT=setTimeout(()=>$('meter').hidden=true,2500);
   launch={s:hook,x,a,v:6*power,n:0,bx:x,by:350};
   phase='idle';pending=true;wind=48;follow=0;drop=0;empty=true;[...$('balls').children].forEach(x=>x.setAttribute('aria-pressed',false));
