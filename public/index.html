@@ -10,7 +10,7 @@ canvas{width:min(100%,46vh);border-radius:14px;box-shadow:0 0 24px #6a55e088}
 button,input,select{font:inherit;padding:10px;margin:3px;border-radius:8px;border:0}
 .big{width:100%;background:#ff6b9b;font-weight:bold}
 [hidden]{display:none}
-#wrap{position:relative;width:min(100%,46vh);margin:auto}#wrap canvas{width:100%;display:block}#unlock[hidden]{display:none!important}
+#wrap{position:relative;width:min(100%,46vh);margin:auto}#wrap canvas{width:100%;display:block}#unlock[hidden]{display:none!important}#game #hint{display:none!important}#game #wrap #unlock{position:absolute;z-index:3;display:block;width:44px;height:44px;min-width:0;margin:0;padding:0;transform:translate(-50%,-50%);border:2px solid #ffd35c;border-radius:50%;background:#1b1f38e6;color:#ffd35c;font:700 25px/1 system-ui;touch-action:manipulation}
 #balls{display:flex;justify-content:center;gap:10px;margin:8px 0 4px}
 #balls button[aria-pressed=true]{border:4px solid #ffe45c}
 #msg{margin:4px}
@@ -122,7 +122,7 @@ try{$('name').value=localStorage.getItem('name')||''}catch{}
 <div id="game" hidden>
   <div class="row"><button id="back">‹ Menu</button><span>Room: <b id="room"></b></span><button id="invite">Invite</button><button id="chatbtn" hidden>Chat</button><button id="statsbtn">Stats</button></div>
   <div id="wrap"><canvas id="c" width="800" height="1520"></canvas><div id="balls"></div></div>
-  <div id="hint">Waiting</div><button id="unlock" type="button" hidden style="display:block;margin:6px auto;padding:11px 22px;border:2px solid #ffd35c;border-radius:999px;background:#1b1f38;color:#ffd35c;font:600 15px Outfit,sans-serif;touch-action:manipulation">↺ Change position</button>
+  <div id="hint">Waiting</div><button id="unlock" type="button" hidden aria-label="Change position">↺</button>
   <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="lanebtn" type="button">Change lane</button><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
   <div id="chat" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform"><input id="chattext" maxlength="120" placeholder="Message your friend" autocomplete="off" enterkeyhint="send"><button>Send</button></form></div>
   <div id="toast" role="status" hidden></div>
@@ -292,6 +292,7 @@ function render(){
   $('hint').textContent=busy?'Rolling…':state.over?'Game over':!mine?(state.players.find(p=>p.id===state.turn)?.name||'Opponent')+' is getting ready…':away()?'Your ball is coming back\u2026':bare()?'Tap a ball to pick it up':{idle:'Pick a colour, then tap the lane',pos:'Tap to lock the ball',ang:'Pull back, push up and curve your finger to hook'}[phase];
   $('balls').hidden=!mine||!!busy||phase!=='idle';
   $('unlock').hidden=!mine||!!busy||state.over||phase!=='ang';
+  placeUnlock();
 }
 const COLORS=[null,[215,35,45],[25,160,80],[245,125,20],[75,75,85],[235,60,160]];
 COLORS.forEach((c,n)=>{const b=Object.assign(document.createElement('button'),{ariaLabel:'Ball colour '+(n+1)});b.style.background=`radial-gradient(circle at 34% 28%,#fff 0,#fff9 7%,transparent 24%),radial-gradient(circle at 40% 36%,${c?`rgb(${c})`:'#3b5fd0'} 30%,#000c 108%),${c?`rgb(${c})`:'#3b5fd0'}`;b.setAttribute('aria-pressed',n===col);b.onclick=()=>{if(away())return;empty=false;col=n;handCache={};[...$('balls').children].forEach((x,i)=>x.setAttribute('aria-pressed',i===n));render()};$('balls').append(b)});
@@ -363,6 +364,14 @@ $('c').onpointerup=e=>{
   else if(phase==='pos')phase='ang';
   a=0;render();
 };
+// keep the reset icon right beside the held ball (left of it, or right when the ball is at the left edge)
+$('c').after($('unlock'));
+function placeUnlock(){
+  const b=$('unlock'),c=$('c');if(b.hidden)return;
+  const[X,Y]=P(x,350),k=c.clientWidth/200;
+  b.style.left=c.offsetLeft+(X-42<14?X+42:X-42)*k+'px';b.style.top=c.offsetTop+(Y-30)*k+'px';
+}
+addEventListener('resize',placeUnlock);
 $('unlock').onclick=()=>{if(!canAct()||phase!=='ang')return;phase='pos';a=0;drag=null;$('meter').hidden=true;render()};
 // ---- celebration: light rays, fireworks, confetti cannons, flying emojis and a bouncing title ----
 let partyLen=150,confetti=[],flyers=[];

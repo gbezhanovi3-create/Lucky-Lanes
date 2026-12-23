@@ -92,7 +92,6 @@ function tutorial(i=0){
     el('button',{type:'button',className:'main',textContent:last?'Got it':'Next',onclick:()=>last?sheet.remove():tutorial(i+1)}));
   sheet.firstChild.style.fontSize='56px';document.body.append(sheet);
 }
-for(const id of['solo','create','quick','join','startlocal'])$(id).addEventListener('click',()=>{if(!store.get('tut'))tutorial()});
 // ---------- two players on one phone: the phone belongs to whoever's turn it is ----------
 const picks={};
 setInterval(()=>{
