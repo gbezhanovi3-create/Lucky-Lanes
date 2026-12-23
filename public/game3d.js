@@ -539,7 +539,7 @@ function neighbourReturn(l){
   const slot=i=>end-.25-i*.42;
   l.shelf.forEach((c,i)=>{const to=slot(i);l.sz[c]=l.sz[c]===undefined?to:l.sz[c]+Math.max(-.07,Math.min(.07,to-l.sz[c]));ball(SHELF,l.sz[c],c,l.sz[c]*5)});
   const r=l.back;
-  if(r){if(r.t<120){const z=END+(HOOD_Z-.3-END)*r.t/120;ball(.36,z,r.c,z*5)} // rolls home in its own colour
+  if(r&&r.t>=0){if(r.t<120){const z=END+(HOOD_Z-.3-END)*r.t/120;ball(.36,z,r.c,z*5)} // rolls home in its own colour
     else if(r.t>=160){const q=(r.t-160)/(BACK_END-160),z=from+(OUT_Z-from)*q;ball(SHELF,z,r.c,z*5)}}
 }
 const NBS=[newLane(-6.2),newLane(6.2)];
@@ -554,7 +554,7 @@ neighbourTick=function(){
       if(b.y>-95)live.forEach(p=>{if(collide(b,p)&&!l.loud){l.loud=true;crash(Math.sign(l.o)*.8,6,Math.hypot(b.vx,b.vy)/6)}});
       live.forEach((p,i)=>live.slice(i+1).forEach(q=>collide(p,q)))}
     live.forEach(p=>{const d=Math.pow(.96,l.pace);p.vx*=d;p.vy*=d;if(p.x<8||p.x>192){p.x=p.x<8?8:192;p.vx*=-.5}p.y=Math.max(-120,p.y);step(p,1)});
-    if(!l.sent&&b.y<-95){l.sent=true;l.back={c:l.col,t:0}} // into the pit: start the trip back
+    if(!l.sent&&b.y<-95){l.sent=true;l.back={c:l.col,t:-90}} // into the pit: 1.5 s to fall out of sight, then the trip back
     if(l.k===null&&b.y<-95&&++l.out>100)l.k=0; // let the pins finish falling before the sweep
     else if(l.k!==null&&++l.k>=200){const left=l.keep;l.second=!l.second&&left.length>0;l.pins=SPOTS.map((_,i)=>body(i,!l.second||left.includes(i)));newBall(l);l.wait=240+Math.random()*360}
     else if(l.k===100)l.pins.forEach(p=>{if(p.hit)p.gone=true});
