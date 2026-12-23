@@ -5,21 +5,77 @@ const cv=document.createElement('canvas'),gl=cv.getContext('webgl',{antialias:tr
 const C=$('c');C.parentNode.insertBefore(cv,C);cv.style.cssText='position:absolute;border-radius:14px;pointer-events:none';
 C.style.position='relative';C.style.zIndex=1;$('balls').style.zIndex=2;
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
-gl.attachShader(pr,sh(35633,`attribute vec3 p,n;uniform mat4 V,M;varying vec3 N,L,W;void main(){L=p;vec4 w=M*vec4(p,1.);W=w.xyz;N=mat3(M)*n;gl_Position=V*w;}`));
+gl.attachShader(pr,sh(35633,`attribute vec3 p,n;uniform mat4 V,M;uniform float sway,tm;varying vec3 N,L,W;void main(){L=p;vec3 q=p;q.z+=sway*sin(p.x*2.3+tm)*clamp((2.2-p.y)/2.8,0.,1.);vec4 w=M*vec4(q,1.);W=w.xyz;N=mat3(M)*n;gl_Position=V*w;}`));
 gl.attachShader(pr,sh(35632,`#define END_Z -31.05
 #define LEN_Z 35.05
-precision mediump float;uniform vec3 c,E,fg;uniform int m;uniform float al;uniform sampler2D tx;varying vec3 N,L,W;
-void main(){vec3 n=normalize(N),b=c,v=normalize(E-W),l=normalize(vec3(.3,1.,.4));float s=.15,q=40.;
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 c,E,fg;uniform int m;uniform float al,refl,imp;uniform sampler2D tx;varying vec3 N,L,W;
+float hash(float n){return fract(sin(n)*43758.5453);}
+// what a polished surface mirrors: dark hall above, a row of ceiling lamps, warm wood below
+vec3 env(vec3 r){
+  vec3 e=mix(vec3(.035,.035,.05),vec3(.2,.19,.21),smoothstep(-.1,.9,r.y));
+  e=mix(e,vec3(.36,.22,.1),smoothstep(0.,-.55,r.y));
+  float strip=smoothstep(.82,.98,cos(r.x*9.))*smoothstep(.45,.75,r.y);
+  e+=vec3(1.,.93,.8)*strip*1.1;
+  e+=vec3(1.,.95,.86)*smoothstep(.93,.995,dot(r,normalize(vec3(-.3,.75,.6))))*1.6;
+  return e;}
+void main(){vec3 n=normalize(N);if(refl>.5)n.y=-n.y;
+vec3 b=c,v=normalize(E-W),l=normalize(vec3(.3,1.,.4));float s=.15,q=40.;
 float lx=mod(W.x+2.6,5.2)-2.6,gloss=0.;
-if(m==1){b=texture2D(tx,vec2(lx/4.1+.5,(W.z-END_Z)/LEN_Z)).rgb;s=.12;q=60.;
-float ex=abs(lx);b*=1.-.42*smoothstep(1.82,2.04,ex);b+=vec3(.12,.09,.05)*smoothstep(.02,0.,abs(ex-2.015));
-float oil=(1.-smoothstep(.7,1.85,ex))*smoothstep(-24.,-15.,W.z);
-vec3 r=reflect(-v,n);vec3 h=W+r*(3.2/max(r.y,.08));
-float lamp=exp(-pow(mod(h.x+2.6,5.2)-2.6,2.)*5.)*(.25+.75*pow(.5+.5*cos(h.z*1.5),6.));
-float fr=.35+.65*pow(1.-max(dot(n,v),0.),3.);
-gloss=oil*(lamp*fr*.55+.05*exp(-lx*lx*3.));}
-if(m==4){b=mix(b*.65,b*1.3+.22,smoothstep(.2,.95,sin(L.x*7.+sin(L.y*6.)*3.+L.z*5.)));if(abs(dot(L,vec3(.62,.5,.6)))<.07)b=vec3(1.,.8,.25);s=1.;q=70.;}
-vec3 em=vec3(0.);
+// spotlight over the pin deck: a warm pool of light, a little stronger at the moment of impact
+float spot=exp(-lx*lx*.22-pow((W.z+29.)*.36,2.)),lit=.86+spot*(.3+.22*imp)-.12*imp*(1.-spot);
+vec3 o;float a=al;
+if(m==1){
+  b=texture2D(tx,vec2(lx/4.1+.5,(W.z-END_Z)/LEN_Z)).rgb;
+  float ex=abs(lx);b*=1.-.35*smoothstep(1.86,2.05,ex);
+  float ndv=max(v.y,0.),fr=.045+.955*pow(1.-ndv,4.);
+  vec3 r=reflect(-v,n);vec3 h=W+r*(3.2/max(r.y,.08));
+  float hx=mod(h.x+2.6,5.2)-2.6;
+  // long soft lamp streaks, broken up by the grain
+  float grain=.82+.36*texture2D(tx,vec2(lx/4.1+.5,(W.z-END_Z)/LEN_Z*3.)).g;
+  float lamp=(exp(-hx*hx*14.)+.35*exp(-pow(abs(hx)-1.25,2.)*22.))*(.45+.55*pow(.5+.5*cos(h.z*.9),3.));
+  float oil=(1.-smoothstep(.9,1.9,ex));
+  o=b*(.93)*lit+vec3(1.,.91,.74)*lamp*grain*(.07+fr*.75)*(.55+.45*oil);
+  o=mix(o,env(r),fr*.22);
+  o+=vec3(1.,.9,.72)*spot*.07*(1.+imp);
+}else if(m==2||m==5){
+  float band=max(1.-smoothstep(.011,.015,abs(L.y-.645)),1.-smoothstep(.011,.015,abs(L.y-.697)));
+  b=mix(vec3(.93,.91,.86),vec3(.66,.012,.035),band);
+  if(m==5){float k=sin(L.x*90.+L.y*23.)*sin(L.z*70.-L.y*41.)*sin(L.y*17.+L.x*31.);b*=1.-.09*smoothstep(.62,.9,k);}
+  b*=1.-.06*smoothstep(.93,1.,hash(floor(L.y*160.)+floor(atan(L.z,L.x)*40.)*7.));
+  float ndv=max(dot(n,v),0.),fr=.045+.955*pow(1.-ndv,5.);
+  vec3 key=normalize(vec3(-.2,.8,.55)),r=reflect(-v,n);
+  float dif=max(dot(n,key)*.65+.35,0.);
+  o=b*(.2+.74*dif)*mix(.62,1.,smoothstep(0.,.3,L.y))*(.82+.24*spot+.2*imp*spot);
+  o+=b*vec3(.34,.2,.08)*max(-n.y*.6+.4-L.y*.5,0.);          // bounce light from the wood
+  o=mix(o,env(r),clamp(fr*.8+.055,0.,.75));                   // clear lacquer coat
+  o+=vec3(1.,.97,.92)*(.85*pow(max(dot(n,normalize(key+v)),0.),220.)+.16*pow(max(dot(n,normalize(key+v)),0.),24.));
+  o+=vec3(1.,.9,.75)*.4*pow(max(dot(n,normalize(vec3(.7,.45,.5)+v)),0.),120.);
+}else if(m==9){ // brushed stainless steel
+  float brush=hash(floor(W.x*240.)+floor(W.y*240.)*13.)-.5,
+    run=hash(floor(W.x*90.)*3.+floor(W.z*1.3))-.5;
+  vec3 nn=normalize(n+vec3(brush*.12,0.,0.)),r=reflect(-v,nn);
+  float up=clamp(nn.y,0.,1.),side=nn.x*(lx<0.?-1.:1.);
+  o=mix(vec3(.05,.055,.065),vec3(.36,.375,.4),pow(up,1.6))+env(r)*.28;
+  o+=vec3(.95,.96,1.)*pow(max(dot(nn,normalize(vec3(.35,.9,.25)+v)),0.),38.)*.6;
+  o+=vec3(1.,.9,.72)*pow(.5+.5*cos(W.z*1.8),10.)*up*.2+vec3(.3,.17,.07)*max(side,0.)*.5;
+  o*=(1.+brush*.2+run*.08)*lit;
+}else if(m==-1){ // velvet curtain
+  float ndv=abs(dot(n,v)),dif=max(dot(n,normalize(vec3(.45,.55,.7))),0.);
+  o=c*(.18+1.05*dif*dif)+c*1.8*pow(1.-ndv,2.5);
+  o*=(.35+.65*smoothstep(-.5,.55,L.y))*(1.-.45*smoothstep(1.35,2.2,L.y))*(.7+.55*spot+.3*imp*spot);
+  o*=1.+.08*(hash(floor(W.x*90.)+floor(W.y*90.)*57.)-.5);
+}else if(m==-3){ // satin masking panel, washed from below by its own downlight
+  float low=exp(-(W.y-1.75)*2.6);
+  o=c*(.75+.25*max(dot(n,l),0.))+vec3(.16,.12,.075)*low*(.55+.45*exp(-lx*lx*.45));
+  o*=1.+.05*(hash(floor(W.x*70.)+floor(W.y*70.)*31.)-.5);
+}else{
+  if(m==4){b=mix(b*.65,b*1.3+.22,smoothstep(.2,.95,sin(L.x*7.+sin(L.y*6.)*3.+L.z*5.)));if(abs(dot(L,vec3(.62,.5,.6)))<.07)b=vec3(1.,.8,.25);s=1.;q=70.;}
+  vec3 em=vec3(0.);
 if(m>=10){float a=sin(L.x*5.+sin(L.y*7.+L.z*3.)*1.6),w=sin(L.z*6.+sin(L.x*8.+L.y*4.)*1.8),rim=pow(1.-max(dot(n,v),0.),2.5);vec3 rc;s=.8;q=60.;
 if(m==10){b=mix(vec3(.16,.02,.36),vec3(.02,.22,.75),.5+.5*a);em=vec3(.2,.8,1.)*smoothstep(.09,0.,abs(a+w))+vec3(1.)*step(.985,sin(L.x*31.)*sin(L.y*37.)*sin(L.z*29.)*.5+.52);rc=vec3(.2,.9,1.);}
 else if(m==11){b=vec3(.11,.05,.04)*(1.+.5*w);em=mix(vec3(1.,.18,0.),vec3(1.,.75,.1),.5+.5*w)*smoothstep(.22,0.,abs(a+w*.6));rc=vec3(1.,.35,0.);}
@@ -28,22 +84,16 @@ else if(m==13){b=mix(vec3(.85,.32,0.),vec3(1.,.72,.1),.5+.5*a);float r=length(L.
 else if(m==14){b=vec3(.025,.02,.04);vec3 f=abs(fract(L*3.5)-.5);float c=max(step(f.x,.04)*step(.1,a),step(f.y,.04)*step(.1,w));em=vec3(.65,.15,1.)*c;rc=vec3(.55,.1,1.);s=1.2;q=110.;}
 else{vec3 k=floor(L*5.);float h=fract(sin(dot(k,vec3(12.9,78.2,37.7)))*437.5);b=mix(vec3(.55,0.,.35),vec3(1.,.3,.75),h);em=vec3(.7,.9,1.)*step(.82,h)*.7;rc=vec3(.2,.95,1.);s=1.4;q=30.;}
 em+=rc*rim*.9;}
-float d=.5+.55*max(dot(n,l),0.);vec3 o=m==3?b:b*d+s*pow(max(dot(n,normalize(l+v)),0.),q);
-o+=gloss*vec3(1.,.93,.78)+em;float a=al;
-if(m==2||m==5){float band=max(1.-smoothstep(.012,.016,abs(L.y-.645)),1.-smoothstep(.012,.016,abs(L.y-.697)));
-b=mix(vec3(.97,.95,.91),vec3(.8,.02,.07),band);
-if(m==5){float k=sin(L.x*90.+L.y*23.)*sin(L.z*70.-L.y*41.)*sin(L.y*17.+L.x*31.);b*=1.-.35*smoothstep(.45,.75,k);}
-float side=max(dot(n,v),0.);
-o=b*(.34+.5*max(dot(n,l),0.)+.24*side)*mix(.72,1.,smoothstep(0.,.22,L.y));
-o+=vec3(1.,.95,.85)*(.55*pow(max(dot(n,normalize(vec3(-.25,1.,.45)+v)),0.),90.)+.4*pow(max(dot(n,normalize(vec3(.6,.55,.55)+v)),0.),40.));
-o+=vec3(.25,.3,.5)*pow(1.-side,3.)*.35;}
-if(m==7){float d=length(L.xz);o=c;a=al*smoothstep(.7,.8,d)*(1.-smoothstep(.9,1.,d));}
-if(m==8){o=c;a=al*(.25+.75*L.y);}
-if(m==6){o=vec3(.09,.04,.01);a=al*(1.-smoothstep(.3,1.,length(L.xz)));}
-if(m==8)o=c; // neon: glows by itself
+  float d=.5+.55*max(dot(n,l),0.);o=m==3?b:b*d+s*pow(max(dot(n,normalize(l+v)),0.),q);
+  o+=em;
+  if(m==7){float d=length(L.xz);o=c;a=al*smoothstep(.7,.8,d)*(1.-smoothstep(.9,1.,d));}
+  if(m==6){o=vec3(.07,.03,.008);a=al*(1.-smoothstep(.2,1.,length(L.xz)));}
+  if(m==8){o=c;a=al*(.25+.75*L.y);} // neon: glows by itself
+}
+if(refl>.5)a*=clamp(1.+W.y*.8,0.,1.)*(.55+1.6*pow(1.-max(v.y,0.),3.));
 gl_FragColor=vec4(mix(o,fg,smoothstep(40.,62.,length(E-W))),a);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
-const U=k=>gl.getUniformLocation(pr,k),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
+const U=k=>gl.getUniformLocation(pr,k),uRefl=U('refl'),uImp=U('imp'),uSway=U('sway'),uTm=U('tm'),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
 gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
 function mesh(a){const b=gl.createBuffer();gl.bindBuffer(34962,b);gl.bufferData(34962,new Float32Array(a),35044);return{b,n:a.length/6}}
 function lathe(pts,seg=20){const a=[],v=(i,j)=>{const[r,y]=pts[i],A=pts[Math.max(0,i-1)],B=pts[Math.min(pts.length-1,i+1)],dr=B[0]-A[0],dy=B[1]-A[1],h=Math.hypot(dr,dy)||1,t=j/seg*6.2832,c=Math.cos(t),s=Math.sin(t);a.push(r*c,y,r*s,c*dy/h,-dr/h,s*dy/h)};
@@ -66,17 +116,40 @@ const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
 const K3=1/40,wx=x=>(x-100)*K3,EXTRA=20,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/322)),END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
 const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,yr:0,mark:null,hit:false,gone:!up});
-function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3;b.hit=true;b.dx=vx/v+(Math.random()-.5)*.5;b.dy=vy/v+(Math.random()-.5)*.5;b.w=.02+v*.03;b.rv=(Math.random()-.5)*(.12+v*.05);b.yr=(Math.random()-.5)*.09;b.vh=v>1.5?(v-1.5)*.011*(.5+Math.random()):0}
+function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3,R=()=>Math.random()-.5;b.hit=true;
+  b.dx=vx/v+R()*.45;b.dy=vy/v+R()*.45;b.w=.014+Math.min(v,12)*.024+Math.random()*.012;b.rv=R()*(.1+v*.045);b.yr=R()*.09;
+  b.vh=v>1.2?Math.min(.085,(v-1.2)*.011*(.55+Math.random())):0}
 function step(b,n){
-  if(!b.hit)return;
-  b.w+=(.011*Math.sin(b.t)+.001)*n;b.t+=b.w*n;
-  if(b.h>0||b.vh>0){b.h+=b.vh*n;b.vh-=.006*n;if(b.h<=0){b.h=0;b.vh=0}}
-  else if(b.t>1.571){b.t=1.571;b.w=b.w>.07?-b.w*.3:0}
-  // roll about its own axis and pivot on the deck, both dying out
-  const d=Math.pow(.96,n),c=Math.cos(b.yr*n),q=Math.sin(b.yr*n),dx=b.dx;
+  if(!b.hit||n<=0)return;
+  const flat=1.5708;
+  if(b.h>0||b.vh>0){ // in the air: tumbles freely under gravity
+    b.t+=b.w*n;b.h+=b.vh*n;b.vh-=.0055*n;
+    if(b.h<=0){b.h=0;b.w*=.55;b.rv*=.7;b.vh=b.vh<-.028?-b.vh*.34:0}
+  }else if(b.t>flat+.35){ // came down mid-tumble: rolls on until it lies flat
+    const to=Math.round((b.t-flat)/Math.PI)*Math.PI+flat;b.t+=(to-b.t)*Math.min(1,.16*n);b.w=0;
+  }else{ // topples on its base: slow at first, then faster, with small dying bounces
+    b.w+=(.0105*Math.sin(b.t)+.0012)*n;b.t+=b.w*n;
+    if(b.t>flat){b.t=flat;b.w=b.w>.045?-b.w*.3:0}
+  }
+  // spin about its own axis and pivot on the deck, both dying out
+  const d=Math.pow(.962,n),c=Math.cos(b.yr*n),q=Math.sin(b.yr*n),dx=b.dx;
   b.r+=b.rv*n;b.rv*=d;b.dx=dx*c-b.dy*q;b.dy=dx*q+b.dy*c;b.yr*=d;
-  if(!b.mark&&b.t>1.5&&b.h<=0&&b.y>-92)b.mark={x:b.x,y:b.y,a:Math.atan2(b.dy,b.dx)+.5};
+  if(!b.mark&&Math.abs(Math.sin(b.t))>.99&&b.h<=0&&b.y>-92)b.mark={x:b.x,y:b.y,a:Math.atan2(b.dy,b.dx)+.5};
   if(b.y<-95){b.p+=.004*n;b.h-=b.p*n}
+}
+// paint chips and wood flecks knocked off at the moment of contact
+let chips=[];
+function chip(b,vx,vy){const R=()=>Math.random()-.5,v=Math.min(10,Math.hypot(vx,vy)),x=wx(b.x),z=wz(b.y),num=low?4:11;
+  for(let k=0;k<num&&chips.length<140;k++){const pick=Math.random();
+    chips.push({x:x+R()*.2,y:.2+Math.random()*.45,z:z+R()*.2,vx:R()*.07+vx*.004,vy:.018+Math.random()*(.035+v*.004),vz:R()*.07+vy*.004,
+      a:Math.random()*6,va:R()*.7,life:50+Math.random()*60,w:.012+Math.random()*.03,
+      c:pick<.6?[.95,.93,.87]:pick<.75?[.7,.05,.07]:[.72,.52,.28]})}}
+function chipsDraw(n){
+  for(const p of chips){p.life-=n;p.x+=p.vx*n;p.y+=p.vy*n;p.z+=p.vz*n;p.vy-=.0045*n;p.a+=p.va*n;
+    if(p.y<.008&&Math.abs(p.x)<2.05&&p.z>END){p.y=.008;p.vy=p.vy<-.02?-p.vy*.35:0;const d=Math.pow(.86,n);p.vx*=d;p.vz*=d;p.va*=d}
+    const s=p.w*Math.min(1,p.life/18);
+    if(s>0&&p.y>-1)put(BOX,mul(T(p.x,p.y,p.z),mul(R(.6,.8,p.a),S(s,s*.28,s*.65))),p.c,0)}
+  chips=chips.filter(p=>p.life>0&&p.y>-1);
 }
 const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]};
 function pinM(o,b,lift){
@@ -102,7 +175,6 @@ function glow(me,M,c,m,al){
   gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.depthMask(false);gl.uniform1f(uAl,al);put(me,M,c,m);
   gl.uniform1f(uAl,1);gl.depthMask(true);gl.disable(3042);
 }
-const ring=(i,r,c,al)=>glow(DISC,mul(T(wx(SPOTS[i][0]),.006,wz(SPOTS[i][1])),S(r,1,r)),c,7,al);
 function rackHud(){
   const {state,mask}=rackApi,on=i=>mask>>i&1;let n=0;for(let i=0;i<10;i++)n+=on(i);
   g.save();g.textAlign='center';g.textBaseline='middle';
@@ -118,82 +190,103 @@ function drawPin(o,b,lift=0){
   if(b.mark)decal(o+wx(b.mark.x),wz(b.mark.y),b.mark.a,.3,.028,.45);
   const up=Math.max(0,b.h+lift),fade=Math.max(0,1-up*1.6);
   if(fade&&b.y>-92){const flat=Math.abs(Math.sin(b.t)),a=Math.atan2(b.dy,b.dx),x=o+wx(b.x),z=wz(b.y);
-    decal(x,z,a,.27+flat*.26,.27-flat*.04,.5*fade); // soft halo
-    if(flat<.3)decal(x,z,0,.13,.13,.6*fade);} // tight contact under the base
+    decal(x,z,a,.27+flat*.3,.27-flat*.05,.48*fade); // soft shadow
+    if(flat<.3){decal(x-.03,z-.17,1.45,.34,.16,.34*fade);decal(x,z,0,.135,.135,.72*fade);}} // cast by the spotlight, plus contact
   put(PINM,pinM(o,b,lift),[1,1,1],b.hit?5:2);
 }
-// cable from the overhead unit down to a gold hook; h is the height of the hook's ring
-function hookAt(x,z,h,top,ring){
-  const gold=[.95,.72,.22],steel=[.78,.8,.86],cyl=(y,r,l,c)=>put(CYL,mul(T(x,y,z),S(r,l,r)),c,4);
-  if(ring)for(let k=0;k<8;k++){const a=k*.785;put(BALL,mul(T(x+Math.cos(a)*.05,h+.045+Math.sin(a)*.05,z),S(.017,.017,.017)),steel,4)}
-  box(x,h+.06,z,.024,.024,.09,gold,4);box(x,h+.095,z-.038,.024,.09,.024,gold,4);
-  cyl(h+.2,.042,.14,gold);
-  const from=h+.27;if(top>from)cyl((from+top)/2,.018,top-from,steel);
+// spotting rod with a padded collar; h is where the collar grips the neck of the pin
+function hookAt(x,z,h,top){
+  const dark=[.1,.1,.12],steel=[.5,.52,.56],cyl=(y,r,l,c,m)=>put(CYL,mul(T(x,y,z),S(r,l,r)),c,m);
+  cyl(h+.03,.082,.07,dark,0);cyl(h+.09,.055,.06,steel,9);
+  if(top>h+.12)cyl((h+.12+top)/2,.026,top-h-.12,steel,9);
 }
 // Pinsetter cycle: guard down, lift standing pins, sweep deadwood, set pins back, lift.
 const seq=(k,a,b)=>ramp(k,a,b);
+const MASK_Z=wz(-14)+1.5;
 function machine(o,k,keep,pins){
   const tab=k<100?seq(k,20,42)-seq(k,48,70):seq(k,118,142)-seq(k,150,172);
   const up=.75*(1-tab),guard=seq(k,0,18)-seq(k,176,198),rake=seq(k,72,98)-seq(k,102,118);
   const sy=2.3-2.02*guard,sz=wz(62)+(wz(-110)-wz(62))*rake;
   const DECK=2.1,PH=.8; // overhead unit height, pin height
-  {box(o,DECK+.16,wz(-14),3.5,.12,2.6,[.14,.16,.26]);
-    SPOTS.forEach(q=>{const x=o+wx(q[0]),z=wz(q[1]);put(CYL,mul(T(x,DECK+.03,z),S(.12,.18,.12)),[.6,.63,.72],4);put(BALL,mul(T(x,DECK-.06,z),S(.12,.08,.12)),[.6,.63,.72],4)});
-    for(const d of[-1.75,1.75])box(o+d,DECK+.16,wz(-14),.08,.18,2.7,[.2,.75,1],3)}
-  const a=k*.25,lamp=Math.sin(k*.4)>0?[1,.7,.1]:[.3,.18,.02];
-  for(const d of[-2,2]){box(o+d,2.9,wz(-14),.14,.16,3.4,[.55,.58,.66]);box(o+d,2.9,wz(62),.16,.16,.16,lamp,3);
-    for(const z of[-1.1,1.1]){const M=T(o+d*.93,2.75,wz(-14)+z);for(const r of[0,1.05,2.1])put(BOX,mul(M,mul(R(1,0,a+r),S(.05,.5,.06))),[.95,.75,.15])}}
-  { // new sweeper: swing arms, chrome beam, spinning brush, rubber blade
-    const chrome=[.82,.85,.92],dark=[.06,.06,.09],yel=[1,.76,.08],cyan=[.25,.9,1];
-    const roll=(y,z,r,len,c,m,x=0)=>put(CYL,mul(T(o+x,y,z),mul(R(0,1,1.5708),S(r,len,r))),c,m);
-    roll(sy+.2,sz,.075,3.9,chrome,4);
-    box(o,sy+.05,sz,3.8,.14,.1,[.8,.1,.14],4);box(o,sy+.05,sz+.056,3.6,.03,.01,cyan,8);
-    for(let i=0;i<20;i++)box(o-1.805+i*.19,sy-.06,sz,.19,.07,.11,i%2?dark:yel);
-    roll(sy-.17,sz,.075,3.7,dark,2);
-    for(let i=0;i<60;i++){const a=k*.45+i*2.4,x=-1.83+i*.062;box(o+x,sy-.17+Math.sin(a)*.1,sz+Math.cos(a)*.1,.03,.05,.05,i%3?[.2,.6,1]:[.95,.95,1],4)}
-    for(const d of[-1.97,1.97]){
-      box(o+d,sy+.05,sz,.1,.46,.34,dark,2);roll(sy+.05,sz,.11,.14,chrome,4,d);
-      const py=2.25,pz=wz(-14)-.2,dy=sy+.15-py,dz=sz-pz,L=Math.hypot(dy,dz),arm=(r,c,from,to)=>{const m=(from+to)/2;put(CYL,mul(T(o+d,py+dy*m,pz+dz*m),mul(R(1,0,Math.atan2(dz,dy)),S(r,L*(to-from),r))),c,4)};
-      arm(.075,[.3,.33,.45],0,.6);arm(.045,chrome,.55,1);
-      put(BALL,mul(T(o+d,py,pz),S(.12,.12,.12)),yel,4);
+  if(guard>0){ // sweep bar on two arms, tucked away behind the masking panel when idle
+    const steel=[.6,.62,.66],dark=[.035,.035,.045],rod=(y,z,r,len,c,m,x=0)=>put(CYL,mul(T(o+x,y,z),mul(R(0,1,1.5708),S(r,len,r))),c,m);
+    box(o,sy,sz,3.9,.2,.09,dark,0);rod(sy+.12,sz,.05,3.96,steel,9);box(o,sy-.125,sz,3.86,.05,.11,[.02,.02,.025],0);
+    for(const d of[-1.98,1.98]){
+      box(o+d,sy,sz,.09,.34,.2,dark,0);
+      const py=2.25,pz=wz(-14)-.2,dy=sy+.1-py,dz=sz-pz,L=Math.hypot(dy,dz);
+      put(CYL,mul(T(o+d,py+dy/2,pz+dz/2),mul(R(1,0,Math.atan2(dz,dy)),S(.05,L,.05))),steel,9);
     }
   }
-  const hz=wz(-14)+1.5;box(o,2.95,hz,4.15,.9,.1,[.13,.11,.24]);box(o,2.51,hz+.06,4.15,.05,.03,[.2,.75,1],3);box(o,3.38,hz+.06,4.15,.05,.03,[1,.35,.65],3);
-  for(let i=-2;i<3;i++)box(o+i*.22,2.72,hz+.07,.08,.08,.02,k>0&&(k>>3)%5===i+2?[.3,1,.4]:[.08,.2,.1],3);
-  const held=new Set(),grab=(b,i,l)=>{held.add(i);hookAt(o+wx(b.x),wz(b.y),PH+l,DECK,true)};
+  if(!(k>0&&pins.length))return;
+  const grab=(b,l)=>hookAt(o+wx(b.x),wz(b.y),PH+l-.14,DECK);
   pins.forEach((b,i)=>{
     const full=!keep||!keep.length,stays=!full&&keep.includes(i);
     if(k<100){
-      if(stays){const e=seq(k,28,44),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=44)Object.assign(b,h);drawPin(o,b,k>=48?up:0);grab(b,i,up);return}
+      if(stays){const e=seq(k,28,44),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=44)Object.assign(b,h);drawPin(o,b,k>=48?up:0);if(k>18)grab(b,up);return}
       if(k<72)b.sw=null;
       else if(!b.gone&&(b.sw||wz(b.y)>sz-.2&&rake>0&&k<=100)){ // a pin moves only once the bar touches it
         const s=b.sw||(b.sw={k,t:b.t,r:b.r,x:b.x,h:b.h,d:(b.x<100?-1:1)*(.3+Math.random()*.7),spin:(Math.random()-.5)*.5}),n=k-s.k;
         b.hit=true;b.y=Math.min(b.y,(sz+EXTRA)/K3+350-8);
-        b.x=Math.max(8,Math.min(192,s.x+s.d*Math.min(n,18)));b.t=s.t+(1.571-s.t)*Math.min(1,n/6);b.r=s.r+s.spin*Math.min(n,20);
+        const flat=Math.round((s.t-1.571)/Math.PI)*Math.PI+1.571;
+        b.x=Math.max(8,Math.min(192,s.x+s.d*Math.min(n,18)));b.t=s.t+(flat-s.t)*Math.min(1,n/6);b.r=s.r+s.spin*Math.min(n,20);
         b.h=s.h+Math.max(0,.045*n-.004*n*n); // hops off the bar
         if(b.y<-92)b.h=-(k-s.k)*.08; // over the edge into the pit
       }
       drawPin(o,b)
     }else{const row=i<1?0:i<3?1:i<6?2:3;Object.assign(b,body(i,full||keep.includes(i)));const l=k<142?up+.25*(1-seq(k,100+row*6,118+row*6)):0;drawPin(o,b,l);
-      if(full||keep.includes(i))grab(b,i,k<142?l:up)} // front row lands first; hooks let go and rise
+      if((full||keep.includes(i))&&k<178)grab(b,k<142?l:up)} // front row lands first; the collars let go and rise
   });
-  // spots with no pin to hold: the hook waits up under the unit
-  SPOTS.forEach((q,i)=>{if(!held.has(i))hookAt(o+wx(q[0]),wz(q[1]),PH+.75,DECK,false)});
+}
+// ---- the back of the lane: pit, velvet curtain, side kickbacks and the masking panel ----
+const CURTAIN=(()=>{const a=[],N=150,W=5.22,z=x=>Math.sin(x*13)*.085+Math.sin(x*29+1.7)*.018+Math.sin(x*4.7)*.05,
+  v=(x,y)=>{const dz=(z(x+.002)-z(x-.002))/.004,h=Math.hypot(dz,1);a.push(x,y,z(x),-dz/h,0,1/h)};
+  for(let i=0;i<N;i++){const x=-W/2+i*W/N,x2=x+W/N;v(x,-.6);v(x2,-.6);v(x2,2.2);v(x,-.6);v(x2,2.2);v(x,2.2)}return mesh(a)})();
+const GUTTER=(()=>{const a=[],N=14,v=(j,z)=>{const t=j/N*Math.PI,c=Math.cos(t),s=Math.sin(t),nx=c/.22,ny=s/.17,h=Math.hypot(nx,ny);a.push(-.22*c,-.17*s,z,nx/h,ny/h,0)};
+  for(let j=0;j<N;j++){v(j,-.5);v(j+1,-.5);v(j+1,.5);v(j,-.5);v(j+1,.5);v(j,.5)}return mesh(a)})();
+function backWall(o,i){
+  const velvet=themeId==='classic'?[.23,.018,.038]:TH.wall.map(v=>Math.min(1,v*1.25));
+  box(o,-1.25,END-.9,5,.1,1.9,[.012,.01,.012],3); // pit floor
+  gl.uniform1f(uSway,impact&&!low?.07*Math.exp(-impact.t/26)*Math.sin(impact.t*.22):0);
+  put(CURTAIN,T(o,0,END-1.25),velvet,-1);gl.uniform1f(uSway,0);
+  for(const d of[-2.53,2.53]){ // kickback plates give the pit its depth
+    box(o+d,.42,(END-1.25+MASK_Z)/2,.11,1.55,MASK_Z-END+1.25,[.17,.115,.085],0);
+    box(o+d,.3,(END-1.25+MASK_Z)/2,.125,.05,MASK_Z-END+1.25,[.34,.36,.39],9);
+    box(o+d,1.21,(END-1.25+MASK_Z)/2,.13,.035,MASK_Z-END+1.25,[.45,.47,.5],9);
+    box(o+d,.42,MASK_Z+.02,.13,1.58,.05,[.45,.47,.5],9);
+  }
+  box(o,2.64,MASK_Z,5.2,1.76,.1,TH.wall.map(v=>v*.75+.018),-3);
+  box(o,2.66,MASK_Z+.07,2.3,1.5,.03,TH.wall.map(v=>v*.95+.035),-3); // raised centre plate
+  for(const d of[-1.72,1.72])box(o+d,2.64,MASK_Z+.055,.014,1.76,.01,[.02,.018,.025],3); // panel joints
+  box(o,1.775,MASK_Z+.06,5.2,.045,.03,[.55,.57,.6],9);
+  box(o,1.745,MASK_Z-.01,4.7,.02,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3); // hidden downlight
 }
 const shuffled=()=>[0,1,2,3,4,5].map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]),myRack=shuffled();
 // lane surface: painted once, then reused every frame
 const LEN=4-END,uAl=U('al');gl.uniform1f(uAl,1);
 function laneTexture(){
-  const W=512,H=2048,c=document.createElement('canvas');c.width=W;c.height=H;const q=c.getContext('2d');
+  const W=512,H=2048,HD=low||gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096?1:2,c=document.createElement('canvas');c.width=W*HD;c.height=H*HD;const q=c.getContext('2d');q.scale(HD,HD);
   let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
-  const X=x=>(x/4.1+.5)*W,Z=z=>(z-END)/LEN*H,bw=W/39;
-  for(let i=0;i<39;i++){const x=i*bw,maple=i>8&&i<30;
-    q.fillStyle=`hsl(${31+rnd()*6},${56+rnd()*12}%,${(maple?58:52)+rnd()*9}%)`;q.fillRect(x,0,bw+1,H);
-    for(let k=0;k<70;k++){q.fillStyle=rnd()<.6?`rgba(110,58,18,${.05+rnd()*.14})`:`rgba(255,226,170,${.05+rnd()*.13})`;q.fillRect(x+rnd()*(bw-1),rnd()*H-100,.5+rnd()*1.3,60+rnd()*420)}
-    for(let y=rnd()*500;y<H;y+=380+rnd()*520){q.fillStyle='#4a26083a';q.fillRect(x,y,bw,1.2)}
-    q.fillStyle='#4a26086a';q.fillRect(x,0,1,H);q.fillStyle='#fff0c830';q.fillRect(x+1,0,.8,H)}
-  for(let k=0;k<16;k++){const x=rnd()*W,y=rnd()*H,g=q.createRadialGradient(0,0,0,0,0,5);g.addColorStop(0,'#532a0c99');g.addColorStop(1,'#532a0c00');
-    q.save();q.translate(x,y);q.scale(.8,3+rnd()*4);q.fillStyle=g;q.beginPath();q.arc(0,0,5,0,7);q.fill();q.restore()}
+  const X=x=>(x/4.1+.5)*W,Z=z=>(z-END)/LEN*H,bw=W/39,deck=Z(wz(62));
+  q.lineCap='round';
+  // one board at a time: tone, flowing grain, figure and end joints
+  const board=(i,y0,y1,maple)=>{const x=i*bw,tone=rnd();
+    q.save();q.beginPath();q.rect(x,y0,bw+.5,y1-y0);q.clip();
+    q.fillStyle=maple?`hsl(${32+tone*5},${50+rnd()*10}%,${57+tone*11}%)`:`hsl(${27+tone*6},${52+rnd()*10}%,${47+tone*10}%)`;q.fillRect(x,y0,bw+1,y1-y0);
+    const sh=q.createLinearGradient(x,0,x+bw,0);sh.addColorStop(0,'#3a1c060f');sh.addColorStop(.5,'#fff0c814');sh.addColorStop(1,'#3a1c0612');q.fillStyle=sh;q.fillRect(x,y0,bw,y1-y0);
+    const ph=rnd()*9,fq=.004+rnd()*.008,amp=.4+rnd()*(maple?1.2:2.4),lines=maple?11:17;
+    for(let k=0;k<lines;k++){const gx=x+(k+rnd())*bw/lines,light=rnd()<.28;
+      q.strokeStyle=light?`rgba(255,228,178,${.08+rnd()*.14})`:`rgba(${maple?'132,76,30':'104,50,14'},${.07+rnd()*(maple?.17:.27)})`;q.lineWidth=.25+rnd()*(maple?.7:1.1);
+      q.beginPath();for(let y=y0;y<=y1+14;y+=14){const px=gx+Math.sin(y*fq+ph)*amp+Math.sin(y*fq*3.7+k)*.35;y===y0?q.moveTo(px,y):q.lineTo(px,y)}q.stroke()}
+    if(!maple&&rnd()<.55){const cy=y0+rnd()*(y1-y0),cx=x+bw*(.3+rnd()*.4); // flame figure in the pine
+      for(let k=1;k<7;k++){q.strokeStyle=`rgba(112,54,16,${.26-k*.028})`;q.lineWidth=.8;q.beginPath();q.moveTo(cx-k*1.1,cy+k*34);q.quadraticCurveTo(cx,cy-k*30,cx+k*1.1,cy+k*34);q.stroke()}}
+    q.restore()};
+  for(let i=0;i<39;i++){
+    let y=0;while(y<deck){const y1=Math.min(deck,y+420+rnd()*640),maple=y1>Z(-6)||i<9||i>29;board(i,y,y1,maple);q.fillStyle='#3e1f0866';q.fillRect(i*bw,y1-.8,bw,.9);y=y1}
+    board(i,deck,H,true);
+    q.fillStyle='#45210750';q.fillRect(i*bw,0,.65,H);q.fillStyle='#fff0c826';q.fillRect(i*bw+.65,0,.5,H)}
+  q.fillStyle='#3b1b0c70';q.fillRect(0,deck,W,1.2);
+  // the pin spots on the deck
+  for(const s of SPOTS){const x=X(wx(s[0])),y=Z(wz(s[1]));q.fillStyle='#2c160a38';q.beginPath();q.ellipse(x,y,15,17,0,0,7);q.fill();q.strokeStyle='#2c160a55';q.lineWidth=1.2;q.stroke()}
   // scuffs on the pin deck
   for(let k=0;k<220;k++){const x=X((rnd()-.5)*3.6),y=Z(wz(28)+.5-rnd()*3);q.strokeStyle=`rgba(45,28,20,${.05+rnd()*.16})`;q.lineWidth=.5+rnd()*1.6;q.beginPath();q.moveTo(x,y);q.lineTo(x+(rnd()-.5)*14,y-rnd()*26);q.stroke()}
   const inlay=(draw)=>{q.save();q.translate(0,1.5);q.fillStyle='#ffe8b866';draw();q.restore();q.fillStyle='#3b1b0ce0';draw()};
@@ -201,8 +294,9 @@ function laneTexture(){
   const dot=(x,z,r)=>inlay(()=>{q.beginPath();q.ellipse(X(x),Z(z),r,r*1.5,0,0,7);q.fill()});
   for(let j=-2;j<3;j++){dot(j*.6,.45,5);dot(j*.6,-2,3.5)}
   inlay(()=>q.fillRect(0,Z(-.55),W,7));
-  // wear through the lacquer
-  for(let k=0;k<2600;k++){q.fillStyle=rnd()<.5?'#ffffff14':'#3a1c0612';q.fillRect(rnd()*W,rnd()*H,1,1+rnd()*7)}
+  // wear through the lacquer: fine pores, and the ball track polished down the middle boards
+  for(let k=0;k<7000;k++){q.fillStyle=rnd()<.45?'#fff4d814':'#3a1c0616';q.fillRect(rnd()*W,rnd()*H,.5,.6+rnd()*3.5)}
+  for(const x of[-.55,.55]){const gr=q.createLinearGradient(X(x-.35),0,X(x+.35),0);gr.addColorStop(0,'#3a1c0600');gr.addColorStop(.5,'#3a1c0614');gr.addColorStop(1,'#3a1c0600');q.fillStyle=gr;q.fillRect(X(x-.35),0,X(x+.35)-X(x-.35),Z(-3))}
   return c;
 }
 const laneTex=gl.createTexture();{gl.bindTexture(3553,laneTex);gl.texImage2D(3553,0,6408,6408,5121,laneTexture());gl.generateMipmap(3553);
@@ -217,7 +311,7 @@ const THEMES={
 let themeId='classic',TH=THEMES.classic;
 function applyTheme(){
   const v=$('theme').value;if(v===themeId||!THEMES[v])return;themeId=v;TH=THEMES[v];
-  const c=laneTexture(),q=c.getContext('2d'),W=c.width,H=c.height;
+  const c=laneTexture(),q=c.getContext('2d'),W=512,H=2048;
   let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   const X=x=>(x/4.1+.5)*W,Z=z=>(z-END)/LEN*H;
   // each theme paints its own surface over the wood
@@ -249,8 +343,8 @@ function applyTheme(){
   }
   gl.bindTexture(3553,laneTex);gl.texImage2D(3553,0,6408,6408,5121,c);gl.generateMipmap(3553);
 }
-function decor(o,i){ // scenery on the back wall above each lane
-  const z=END+.5;
+function decor(o,i){ // scenery on the masking panel above each lane
+  const z=MASK_Z+.14;
   if(themeId==='winter')for(const d of[-1.9,1.9]){
     for(let k=0;k<3;k++)put(CONE,mul(T(o+d,2+k*.36,z),S(.55-k*.13,.55,.2)),[.05,.45,.22],3);
     glow(DISC,mul(T(o+d,3.3,z+.1),mul(R(1,0,Math.PI/2),S(.17,1,.17))),[1,.85,.2],7,.9);
@@ -271,16 +365,23 @@ function weather(){ // snow drifts down, stars twinkle
   g.globalAlpha=1;
 }
 const floors=()=>{for(let i=-2;i<3;i++)box(i*5.2,-.25,(4+END)/2,4.1,.5,LEN,[.82,.58,.31],1)};
-// faint mirror image of pins and balls, clipped to the wood
+// mirror image of pins, balls and the lit edge of the masking panel, clipped to the wood
 function reflections(mineBall){
   gl.enable(2960);gl.stencilFunc(519,1,255);gl.stencilOp(7680,7680,7681);floors();
   gl.clear(256);gl.stencilFunc(514,1,255);gl.stencilOp(7680,7680,7680);
-  gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.uniform1f(uAl,.24);
-  const flip=(o,b)=>{if(b.gone||b.h<-.1)return;put(PINM,mul(S(1,-1,1),pinM(o,b,0)),[1,1,1],b.hit?5:2)};
-  if(!hold)mine.forEach(b=>flip(0,b));
-  for(const l of NBS){if(l.k===null)l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92)put(BALL,mul(T(l.o+wx(l.b.x),-.31,wz(l.b.y)),S(.31,.31,.31)),hex(COLORS[l.col]||[45,95,200]),4)}
-  if(mineBall)put(BALL,mul(T(wx(mineBall[0]),-.31,wz(mineBall[1])),S(.31,.31,.31)),hex(mineBall[2]||[45,95,200]),4);
-  gl.disable(3042);gl.disable(2960);gl.uniform1f(uAl,1);
+  gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.uniform1f(uRefl,1);
+  const M1=S(1,-1,1),ball=(x,y,z,c)=>put(BALL,mul(T(x,-.31,z),S(.31,.31,.31)),c,4);
+  gl.uniform1f(uAl,.2);
+  for(let i=-1;i<2;i++)box(i*5.2,-1.745,MASK_Z,4.7,.04,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3);
+  // two slightly shifted copies soften the image, as worn lacquer does
+  for(const dx of low?[0]:[-.014,.014]){
+    gl.depthMask(false);gl.uniform1f(uAl,low?.26:.155);
+    const flip=(o,b)=>{if(b.gone||b.h<-.1)return;put(PINM,mul(M1,pinM(o+dx,b,0)),[1,1,1],b.hit?5:2)};
+    if(!hold)mine.forEach(b=>flip(0,b));
+    for(const l of NBS){if(l.k===null)l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92)ball(l.o+wx(l.b.x)+dx,0,wz(l.b.y),hex(COLORS[l.col]||[45,95,200]))}
+    if(mineBall)ball(wx(mineBall[0])+dx,0,wz(mineBall[1]),hex(mineBall[2]||[45,95,200]));
+  }
+  gl.depthMask(true);gl.disable(3042);gl.disable(2960);gl.uniform1f(uAl,1);gl.uniform1f(uRefl,0);
   gl.clear(256);gl.colorMask(false,false,false,false);floors();gl.colorMask(true,true,true,true);
 }
 // ball return machine: lit track, spinning lift wheel, hood
@@ -351,6 +452,7 @@ neighbourTick=function(){
     if(l.k===0)l.keep=l.second?[]:l.pins.map((p,i)=>i).filter(i=>!l.pins[i].gone&&!l.pins[i].hit);
   }
 };
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
 let mine=SPOTS.map((_,i)=>body(i)),last=0,fallT=0,roll=0,camZ=0,keep=null,leanX=0,shake=0,landed=false;
 const gutE={};
 function drawBall(o,x,y,col,fall,spin,rest){
@@ -435,9 +537,11 @@ function ballFx(on,col){
   const[x,y]=shown[0],live=on&&x>-500&&y>-92;
   if(!on){trail3=[];parts=[];waves=[];age=0;return}
   const c=FX[col][0],R=Math.random,line=(pts,color,w)=>{g.strokeStyle=color;g.lineWidth=w;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke()};
+  const calmAt=Math.max(0,Math.min(1,(y-90)/70));
+  if(!calmAt){trail3=[];parts=[];waves=[];return}
   if(live){age++;trail3.unshift([x,y]);if(trail3.length>18)trail3.pop();if(age%9===1)waves.push({x,y,t:0})}else trail3.pop();
   g.save();g.lineCap=g.lineJoin='round';
-  waves.forEach(w=>{const[X,Y,s]=P(w.x,w.y),r=(12+w.t*1.4)*s;w.t++;if(!(s>0&&s<4))return;g.globalAlpha=1-w.t/28;g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();g.ellipse(X,Y,r*1.5,r*.45,0,0,7);g.stroke()});
+  waves.forEach(w=>{const[X,Y,s]=P(w.x,w.y),r=(12+w.t*1.4)*s;w.t++;if(!(s>0&&s<4))return;g.globalAlpha=(1-w.t/28)*calmAt;g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();g.ellipse(X,Y,r*1.5,r*.45,0,0,7);g.stroke()});
   waves=waves.filter(w=>w.t<28);
   g.shadowColor=c;g.shadowBlur=low?0:8;
   const pts=trail3.map(([tx,ty],i)=>{const[X,Y,s]=P(tx,ty);return[X,Y-12*s,s,i]}).filter(p=>p[2]>0&&p[2]<4);
@@ -465,15 +569,21 @@ draw=function(){
   Object.assign(cv.style,{left:C.offsetLeft+'px',top:C.offsetTop+'px',width:C.clientWidth+'px',height:C.clientHeight+'px'});
   if(cv.width!==C.width||cv.height!==C.height){cv.width=C.width;cv.height=C.height;gl.viewport(0,0,cv.width,cv.height)}
   const rolling=(frames||pending)&&!wind,by=shown[0][1];
-  camZ+=((rolling?Math.max(-EXTRA,Math.min(0,wz(by)+3.4)):hold?-EXTRA:0)-camZ)*(rolling?.1:.05);
+  // the camera follows the ball in and stops close to the pins
+  const CLOSE=26;
+  camZ+=((rolling?Math.max(-CLOSE,Math.min(0,wz(by)+2.3)):hold?(hold<199?-CLOSE+3.6:-CLOSE+.6):0)-camZ)*(rolling?(by<120?.16:.11):.05);
   // chase camera: while the ball rolls, drop low behind it and lean toward its side
-  chase+=((rolling&&shown[0][0]>-500?1:0)-chase)*.06;
+  chase+=((rolling&&shown[0][0]>-500||hold?1:0)-chase)*.06;
+  const near=ramp(-camZ,17,CLOSE);
+  // a short, dying shake at the moment of impact
+  const jolt=impact&&!calm.matches?Math.exp(-impact.t/13)*impact.pw:0;
+  gl.uniform1f(uImp,impact?Math.exp(-impact.t/34):0);gl.uniform1f(uTm,clock*.05);
   // side lean only while the ball is on the lane; it holds still once the ball reaches the pins
   if(!rolling&&!hold)leanX=0;else if(rolling&&by>80&&shown[0][0]>-500)leanX=wx(Math.max(20,Math.min(180,shown[0][0])));
   // the ball landing gives the view a short bump
   if(!rolling)landed=false;else if(!landed&&by<280){landed=true;shake=1;tone(80,.25,.25,'triangle',0,40)}
   shake*=Math.pow(.88,n);
-  const E=[leanX*.35*chase*(1-Math.abs(hookNow())),3.3-1.6*chase+Math.sin(clock*1.9)*.07*shake,3+camZ],t=-.33+.08*chase,c=Math.cos(t),s=Math.sin(t),f=cine()?1.48:1.48+.35*slowK-.2*chase,
+  const E=[leanX*.35*chase*(1-Math.abs(hookNow())*(1-near))*(1-.6*near)+Math.sin((impact?impact.t:0)*2.3)*.075*jolt,3.3-1.6*chase+.12*near+Math.sin(clock*1.9)*.07*shake+Math.sin((impact?impact.t:0)*3.1+1)*.06*jolt,3+camZ],t=-.33+.08*chase+.008*near+Math.sin((impact?impact.t:0)*2.7)*.006*jolt,c=Math.cos(t),s=Math.sin(t),f=cine()?1.48:(1.48-.2*chase)*(1-near)+1.24*near+.08*slowK,
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.012,-1,0,0,-.604,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   // separate shots: follow the ball home, then watch it fill the gap from the side
   let look=view;
@@ -486,20 +596,19 @@ draw=function(){
   V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);applyTheme();gl.uniform3fv(U('fg'),TH.fog);gl.clearColor(...TH.sky,1);gl.clear(17664);
   {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   floors();
-  const len=4-END,mid=(4+END)/2;
+  const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55];
   for(let i=-2;i<3;i++){const o=i*5.2;
-    for(const e of[-1,1]){box(o+e*2.27,-.33,mid-.8,.44,.3,len+1.6,[.09,.1,.14]);box(o+e*2.55,-.08,mid,.14,.3,len,[.35,.2,.12]);box(o+e*2.06,.005,mid,TH.trim?.07:.03,.02,len,TH.trim?TH.trim[(e+1)/2]:[.2,.75,1],3);box(o+e*2.55,.6,END-1,.14,1.8,2,[.12,.1,.2])}
-    box(o,-2.2,END-1,4.8,.1,2,[.02,.02,.03],3);box(o,-.4,END-2,5,3.6,.1,[.14,.03,.07]);
-    box(o,2.7,END+.2,5.1,1.5,.2,[.1,.07,.2]);box(o,1.96,END+.32,5.1,.07,.02,TH.trim?TH.trim[(i+2)%2]:i%2?[1,.35,.65]:[.2,.75,1],3);
-    decor(o,i);
+    for(const e of[-1,1]){
+      put(GUTTER,mul(T(o+e*2.27,0,mid-.8),S(1,1,len+1.6)),steel,9);
+      box(o+e*2.055,-.004,mid,.02,.016,len,steel,9);box(o+e*2.495,-.004,mid,.02,.016,len,steel,9);
+      box(o+e*2.6,-.06,mid,.19,.2,len,[.085,.055,.042],0);
+      if(TH.trim)box(o+e*2.055,.008,mid,.028,.012,len,TH.trim[(e+1)/2],3);
+    }
+    backWall(o,i);decor(o,i);
     if(Math.abs(i)>1)SPOTS.forEach((_,k)=>drawPin(o,body(k)));
   }
-  for(const o of[-5.2,0,5.2]){
-    for(let j=0;j<16;j++){const z=3-j*len/16,on=(j+(clock>>(party?2:4)))%4<1;for(const e of[-1,1])box(o+e*2.27,-.16,z,.1,.03,.4,on?hue(j*.4+clock*.03):[.12,.1,.25],3)}
-    for(const y of[1.99,3.4])box(o,y,END+.34,4.9,.05,.02,hue(clock*.04+o+y),3);
-    for(const d of[-2.45,2.45])box(o+d,1.2,END+.34,.05,2.4,.02,hue(clock*.04+d),3);
-  }
-  box(0,6,END-2.2,30,6,.1,TH.wall,3);
+  if(party)for(const o of[-5.2,0,5.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
+  box(0,6,END-2.2,30,12,.1,TH.wall,3);
   for(const l of NBS){
     machine(l.o,l.k||0,l.keep||[],l.pins);
     if(l.wait<=0){const y=l.b.y;if(y<-92)l.f=(l.f||0)+n;else l.f=0;drawBall(l.o,l.b.x,y,l.col,l.f,(350-y)*K3/.31)}
@@ -510,8 +619,8 @@ draw=function(){
     const k=200-hold;cues(pk,k);pk=k;
     let m=0;for(let i=0;i<10;i++)if(!keep.length||keep.includes(i))m|=1<<i;
     rackSet(k<100?'SWEEP':k<172?'RACKING':'IDLE_READY',m);
-    for(let i=0;i<10;i++)if(m>>i&1&&!mine[i].hit&&!mine[i].gone)ring(i,i?.2:.26,[.3,.95,1],k<100?.35:.8);
-    machine(0,k,keep,mine);
+    if(k<44)mine.forEach(b=>step(b,n));
+    if(!k)mine.forEach(b=>drawPin(0,b));else machine(0,k,keep,mine);
     const beam=ramp(k,100,118)*(1-ramp(k,160,175));
     if(beam)for(let i=0;i<10;i++)if(m>>i&1)glow(CONE,mul(T(wx(SPOTS[i][0]),.01,wz(SPOTS[i][1])),S(.2,1.9,.2)),[1,.93,.7],8,.2*beam);
   }else{
@@ -520,13 +629,18 @@ draw=function(){
       if(!frames){Object.assign(b,body(i,o[0]>-500));return}
       if(o[0]<=-500){b.gone=true;return}
       const vx=o[0]-b.x,vy=o[1]-b.y;b.x=o[0];b.y=o[1];
-      if(o[2]&&!b.hit)hitPin(b,vx*2,vy*2);
-      step(b,n);drawPin(0,b)});
+      const ts=timeScale();
+      if(o[2]&&!b.hit){hitPin(b,vx*2/ts,vy*2/ts);chip(b,vx/ts,vy/ts)}
+      step(b,n*ts);
+      // a pin that stays up still shivers from the blow
+      const rock=impact&&!b.hit?.05*Math.exp(-impact.t/22)*Math.sin(impact.t*.6):0;
+      drawPin(0,rock?{...b,t:rock,dx:Math.cos(i*2.1),dy:Math.sin(i*2.1)}:b)});
     if(!frames)mine.forEach(b=>drawPin(0,b));
-    let m=0;mine.forEach((b,i)=>{const live=!b.gone&&!b.hit;if(live)m|=1<<i;
-      if(live)ring(i,.2,[1,.95,.8],.25)});if(m&1)ring(0,.3,[1,.4,.65],.45);
+    let m=0;mine.forEach((b,i)=>{if(!b.gone&&!b.hit)m|=1<<i;
+    });
     rackSet(frames?'ROLLING':'IDLE_READY',m);
   }
+  chipsDraw(n*timeScale());
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
   if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);}

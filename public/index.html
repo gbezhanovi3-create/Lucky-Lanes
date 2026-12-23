@@ -156,9 +156,12 @@ let shown=rack();
 let wind=0,follow=0,zoom=1,trail=[],sparks=[],coins=[],bank=500;
 // sideways movement of a hooked ball after n server ticks (same formula as the server)
 function hookDrift(l,n){const p=l.v/6;let vx=-(l.s||0)*1.2*p,x=0,y=350;for(let i=0;i<n;i++){if(y<260&&y>-60)vx+=(l.s||0)*.11*p*p;x+=vx;y-=Math.cos(l.a)*l.v}return x}
+// the moment the first pin is hit: a short slow motion, shake and flash of the spotlight
+let impact=null;
+const timeScale=()=>{if(!impact)return 1;const t=impact.t;return t<26?.3:t<50?.3+.7*(t-26)/24:1};
 const hookNow=()=>(pending?launch?.s:frames?state?.hook:0)||0;
 function who(){return state?.players.find(p=>p.id===(frames?state.by:state.turn))}
-function reset(){sink=0;gutT=0;crashed=false;const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=rack().map((o,i)=>i&&st&&!st.includes(i-1)?[-999,-999,0]:o);fall=[];drop=1;trail=[]}
+function reset(){impact=null;sink=0;gutT=0;crashed=false;const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=rack().map((o,i)=>i&&st&&!st.includes(i-1)?[-999,-999,0]:o);fall=[];drop=1;trail=[]}
 function burst(x,y,n,c){for(let i=0;i<n;i++)sparks.push({x,y,vx:Math.random()*4-2,vy:Math.random()*4-2.5,life:25+Math.random()*20,c:c||`hsl(${Math.random()*360},95%,65%)`})}
 async function api(path,data){
   const res=await fetch('/api/'+path,{method:'POST',body:JSON.stringify({token,...data})}),j=await res.json();
@@ -431,13 +434,14 @@ function tick(){
   if(pending&&launch){launch.n++;const d=Math.min(launch.v*3/ROLL*launch.n,295);launch.bx=Math.max(9,Math.min(191,launch.x+Math.sin(launch.a)*d+hookDrift(launch,launch.n*3/ROLL)));launch.by=350-Math.cos(launch.a)*d;shown[0]=[launch.bx,launch.by,0]}
   const speed=1;
   if(phase==='pos'){t+=speed;x=100+Math.sin(t/28)*65;shown[0]=[x,350,0]}
+  if(impact)impact.t++;
   if(frames){
     const i=Math.floor(f),k=f-i,p=frames[i],q=frames[i+1]||p;
     shown=p.map((o,n)=>[o[0]+(q[n][0]-o[0])*k,o[1]+(q[n][1]-o[1])*k,o[2]]);
     shown[0][0]+=offX;shown[0][1]+=offY;offX*=.85;offY*=.85;
     // only a soft throw eases off at the end; a hard one keeps its speed into the pins
     const soft=(state.pw||1)<.9&&shown[0][1]<60;
-    if(wind){if(!--wind)follow=30}else{const slow=/STRIKE|TURKEY/.test(state.ev||'')&&shown[0][1]<90&&shown[0][1]>-60;f+=(soft?.6:1)*(slow?.35:1)/ROLL;slowK+=((slow?1:0)-slowK)*.08}
+    if(wind){if(!--wind)follow=30}else{const slow=/STRIKE|TURKEY/.test(state.ev||'')&&shown[0][1]<90&&shown[0][1]>-60;f+=(soft?.6:1)*Math.min(slow?.35:1,timeScale())/ROLL;slowK+=((slow?1:0)-slowK)*.08}
     if(f>=frames.length){ret={t:-20,col:ballColor(who()),mine:state.by===me};sink=Math.max(sink,1);frames=null;hold=200;emoteWait=180;celebrate();render()}
   }else if(emoteWait){emoteWait--; // the character has its own shot; the ball comes back after it
   }else if(hold){
@@ -447,9 +451,10 @@ function tick(){
   const dt=(state?.pw||1)>1.15?1.6:(state?.pw||1)<.9?.55:1; // pins fall as hard as the throw
   shown.forEach((o,i)=>{
     if(!o[2])return;
-    if(!i){if(!fall[0]){const[X,Y]=P(o[0],o[1]);burst(X,Y-12,6,'#fff4cf');fall[0]=1}return}
+    if(!i)return;
     if(!fall[i]){fall[i]=knock(i);
       if(!crashed){crashed=true;const n=frames?frames[frames.length-1].filter((q,j)=>j&&q[2]).length:4,pw=launch?.v/6||1;
+        impact={t:0,pw:Math.max(.45,Math.min(1.4,(state?.pw||1)*(.5+n/16)))};
         crash(0,n,.5+pw,true);navigator.vibrate?.(Math.round(20+pw*40))}}
     stepPin(fall[i],dt);
     if(o[1]<-100)fall[i].pit+=dt;
