@@ -115,7 +115,15 @@ function put(me,M,c,m=0){gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
 const K3=1/40,wx=x=>(x-100)*K3,EXTRA=20,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/322)),END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
-const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,yr:0,mark:null,hit:false,gone:!up});
+const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,yr:0,mark:null,hit:false,gone:!up,back:0,bv:0,drop:0});
+// where a pin is drawn: no part of it may pass the side walls, and it may have slid back towards the pit
+function pinPos(b){
+  const a=Math.sin(b.t)*b.dx/(Math.hypot(b.dx,b.dy)||1),lim=2.44-.18;
+  const x=Math.max(-lim-Math.min(-.4*a,.6*a),Math.min(lim-Math.max(-.4*a,.6*a),wx(b.x)));
+  return{x,z:Math.max(END-.6,wz(b.y)-b.back),low:Math.min(.12,b.back*.4)+b.drop};
+}
+// faint outline marking the place of a pin that is still standing
+const ring=(o,i)=>glow(DISC,mul(T(o+wx(SPOTS[i][0]),.006,wz(SPOTS[i][1])),S(.21,1,.21)),[1,.97,.85],7,.75);
 function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3,R=()=>Math.random()-.5;b.hit=true;
   b.dx=vx/v+R()*.45;b.dy=vy/v+R()*.45;b.w=.014+Math.min(v,12)*.024+Math.random()*.012;b.rv=R()*(.1+v*.045);b.yr=R()*.09;
   b.vh=v>1.2?Math.min(.085,(v-1.2)*.011*(.55+Math.random())):0}
@@ -136,6 +144,11 @@ function step(b,n){
   b.r+=b.rv*n;b.rv*=d;b.dx=dx*c-b.dy*q;b.dy=dx*q+b.dy*c;b.yr*=d;
   if(!b.mark&&Math.abs(Math.sin(b.t))>.99&&b.h<=0&&b.y>-92)b.mark={x:b.x,y:b.y,a:Math.atan2(b.dy,b.dx)+.5};
   if(b.y<-95){b.p+=.004*n;b.h-=b.p*n}
+  // a fallen pin that reaches the side channel slides back along the wall and drops into the pit
+  else if(b.h<=0&&Math.abs(wx(b.x))>1.95&&Math.abs(Math.sin(b.t))>.8){
+    b.bv=Math.min(.09,b.bv+.0025*n);b.back+=b.bv*n;
+    if(wz(b.y)-b.back<END){b.drop+=b.bv*n;if(b.drop>1.6)b.gone=true}
+  }
 }
 // paint chips and wood flecks knocked off at the moment of contact
 let chips=[];
@@ -154,7 +167,8 @@ function chipsDraw(n){
 const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]};
 function pinM(o,b,lift){
   const l=Math.hypot(b.dx,b.dy)||1,cy=.4*Math.abs(Math.cos(b.t))+.17*Math.abs(Math.sin(b.t));
-  return mul(T(o+wx(b.x),cy+b.h+lift,wz(b.y)),mul(R(b.dy/l,-b.dx/l,b.t),mul(RY(b.r),T(0,-.4,0))));
+  const q=pinPos(b);
+  return mul(T(o+q.x,cy+b.h+lift-q.low,q.z),mul(R(b.dy/l,-b.dx/l,b.t),mul(RY(b.r),T(0,-.4,0))));
 }
 function decal(x,z,a,w,d,al){
   gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.depthMask(false);gl.uniform1f(uAl,al);
@@ -189,7 +203,7 @@ function drawPin(o,b,lift=0){
   if(b.gone||b.h<-1.6)return;
   if(b.mark)decal(o+wx(b.mark.x),wz(b.mark.y),b.mark.a,.3,.028,.45);
   const up=Math.max(0,b.h+lift),fade=Math.max(0,1-up*1.6);
-  if(fade&&b.y>-92){const flat=Math.abs(Math.sin(b.t)),a=Math.atan2(b.dy,b.dx),x=o+wx(b.x),z=wz(b.y);
+  if(fade&&b.y>-92&&!b.back){const flat=Math.abs(Math.sin(b.t)),a=Math.atan2(b.dy,b.dx),q=pinPos(b),x=o+q.x,z=q.z;
     decal(x,z,a,.27+flat*.3,.27-flat*.05,.48*fade); // soft shadow
     if(flat<.3){decal(x-.03,z-.17,1.45,.34,.16,.34*fade);decal(x,z,0,.135,.135,.72*fade);}} // cast by the spotlight, plus contact
   put(PINM,pinM(o,b,lift),[1,1,1],b.hit?5:2);
@@ -285,8 +299,6 @@ function laneTexture(){
     board(i,deck,H,true);
     q.fillStyle='#45210750';q.fillRect(i*bw,0,.65,H);q.fillStyle='#fff0c826';q.fillRect(i*bw+.65,0,.5,H)}
   q.fillStyle='#3b1b0c70';q.fillRect(0,deck,W,1.2);
-  // the pin spots on the deck
-  for(const s of SPOTS){const x=X(wx(s[0])),y=Z(wz(s[1]));q.fillStyle='#2c160a38';q.beginPath();q.ellipse(x,y,15,17,0,0,7);q.fill();q.strokeStyle='#2c160a55';q.lineWidth=1.2;q.stroke()}
   // scuffs on the pin deck
   for(let k=0;k<220;k++){const x=X((rnd()-.5)*3.6),y=Z(wz(28)+.5-rnd()*3);q.strokeStyle=`rgba(45,28,20,${.05+rnd()*.16})`;q.lineWidth=.5+rnd()*1.6;q.beginPath();q.moveTo(x,y);q.lineTo(x+(rnd()-.5)*14,y-rnd()*26);q.stroke()}
   const inlay=(draw)=>{q.save();q.translate(0,1.5);q.fillStyle='#ffe8b866';draw();q.restore();q.fillStyle='#3b1b0ce0';draw()};
@@ -618,12 +630,13 @@ draw=function(){
       if(TH.trim)box(o+e*2.055,.008,mid,.028,.012,len,TH.trim[(e+1)/2],3);
     }
     backWall(o,i);decor(o,i);
-    if(Math.abs(i)>1)SPOTS.forEach((_,k)=>drawPin(o,body(k)));
+    if(Math.abs(i)>1)SPOTS.forEach((_,k)=>{ring(o,k);drawPin(o,body(k))});
   }
   if(party)for(const o of[-5.2,0,5.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
   box(0,6,END-2.2,30,12,.1,TH.wall,3);
   for(const l of NBS){
     machine(l.o,l.k||0,l.keep||[],l.pins);
+    l.pins.forEach((p,i)=>{if(!p.gone&&!p.hit)ring(l.o,i)});
     if(!l.k)l.pins.forEach(p=>{if(!p.gone)drawPin(l.o,p)});
     if(l.wait<=0){const y=l.b.y;if(y<-92)l.f=(l.f||0)+n;else l.f=0;drawBall(l.o,l.b.x,y,l.col,l.f,(350-y)*K3/.31)}
   }
@@ -634,6 +647,7 @@ draw=function(){
     let m=0;for(let i=0;i<10;i++)if(!keep.length||keep.includes(i))m|=1<<i;
     rackSet(k<100?'SWEEP':k<172?'RACKING':'IDLE_READY',m);
     if(k<44)mine.forEach(b=>step(b,n));
+    for(let i=0;i<10;i++)if((k<100?keep.includes(i):m>>i&1))ring(0,i);
     if(!k)mine.forEach(b=>drawPin(0,b));else machine(0,k,keep,mine);
     const beam=ramp(k,100,118)*(1-ramp(k,160,175));
     if(beam)for(let i=0;i<10;i++)if(m>>i&1)glow(CONE,mul(T(wx(SPOTS[i][0]),.01,wz(SPOTS[i][1])),S(.2,1.9,.2)),[1,.93,.7],8,.2*beam);
@@ -652,6 +666,7 @@ draw=function(){
     if(!frames)mine.forEach(b=>drawPin(0,b));
     let m=0;mine.forEach((b,i)=>{if(!b.gone&&!b.hit)m|=1<<i;
     });
+    for(let i=0;i<10;i++)if(m>>i&1)ring(0,i);
     rackSet(frames?'ROLLING':'IDLE_READY',m);
   }
   chipsDraw(n*timeScale());
