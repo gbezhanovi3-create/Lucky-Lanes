@@ -28,12 +28,14 @@ function show(mood,u,ms){
 const back=q=>1+2.7*(q-1)**3+1.7*(q-1)**2; // overshooting ease
 function draw(now){
   const{mood,fem,sad,word,key,img,t0,ms}=cur;if(!img.naturalWidth)return;
-  const r=$('c').getBoundingClientRect(),W=r.width,H=r.height*.66,d=Math.min(devicePixelRatio||1,2);
-  Object.assign(cv.style,{display:'block',left:r.left+'px',top:r.bottom-H+'px',width:W+'px',height:H+'px'});
+  const r=$('c').getBoundingClientRect(),W=r.width,H=r.height,d=Math.min(devicePixelRatio||1,2);
+  Object.assign(cv.style,{display:'block',left:r.left+'px',top:r.top+'px',width:W+'px',height:H+'px'});
   if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
   g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
   const t=(now-t0)/1000,pop=back(Math.min(1,t/.45));g.globalAlpha=Math.max(0,Math.min(1,t*6,(ms/1000-t)*3));
-  const h=H*.6,w=h*img.naturalWidth/img.naturalHeight,floor=H-14,big=mood==='strike'||mood==='win';
+  const h=H*.46,w=h*img.naturalWidth/img.naturalHeight,floor=H*.84,big=mood==='strike'||mood==='win';
+  const bg=g.createRadialGradient(W/2,H*.55,20,W/2,H*.55,H*.75); // its own stage, so it is a separate shot
+  bg.addColorStop(0,sad?'#3a3566':'#7a3fa0');bg.addColorStop(1,'#0d0a22');g.fillStyle=bg;g.fillRect(0,0,W,H);
   let jump=0,sx=1,sy=1+Math.sin(t*3)*.012,lean=0; // idle breathing
   if(!sad){
     const p=(t*(big?1.5:1.2))%1,air=Math.sin(Math.min(1,p/.7)*Math.PI),land=p>.7?Math.sin((p-.7)/.3*Math.PI):0,a=big?1:.4;
@@ -60,7 +62,7 @@ function draw(now){
   if(big)for(let i=0;i<14;i++){const q=(t*.8+i*.137)%1;g.fillStyle=`hsl(${i*47},95%,62%)`;g.save();g.translate((i*.618%1)*W,q*H);g.rotate(t*5+i);g.fillRect(-4,-6,8,12);g.restore()}
   // the word pops in above the head
   const lines=word.split('\n'),fs=Math.min(46,W/9),z=back(Math.min(1,Math.max(0,t-.15)/.4));
-  g.save();g.translate(W/2,H-14-h-h*.13-fs*.3);g.scale(z,z);g.textAlign='center';g.font=`900 ${fs}px Bungee,system-ui`;g.lineJoin='round';
+  g.save();g.translate(W/2,floor-h-h*.13-fs*.3);g.scale(z,z);g.textAlign='center';g.font=`900 ${fs}px Bungee,system-ui`;g.lineJoin='round';
   lines.forEach((s,i)=>{const y=(i-lines.length+1)*fs;g.lineWidth=9;g.strokeStyle=sad?'#3b1d3f':'#6b2a08';g.strokeText(s,0,y,W-20);
     g.fillStyle=sad?(fem?'#ff9ab0':'#fff0dc'):(fem?'#ff5fae':'#ffd23f');g.fillText(s,0,y,W-20)});
   g.restore();
@@ -74,9 +76,9 @@ function loop(now){
     else if(rolling){
       const{u,ev,last,start}=rolling;rolling=null;
       const n=last.filter((p,i)=>i&&p[2]&&!start[i]?.[2]).length;
-      if(u)show(/STRIKE|TURKEY/.test(ev)?'strike':/SPARE/.test(ev)?'spare':/GUTTER/.test(ev)||!n?'gutter':n>=7?'good':'meh',u,/STRIKE|TURKEY/.test(ev)?5000:3800);
+      if(u)show(/STRIKE|TURKEY/.test(ev)?'strike':/SPARE/.test(ev)?'spare':/GUTTER/.test(ev)||!n?'gutter':n>=7?'good':'meh',u,3000);
     }
-    if(state.over&&!wasOver&&!frames&&player(me)){wasOver=true;show(state.over.scores?.[0]?.id===me?'win':'lose',player(me),6000)}
+    if(state.over&&!wasOver&&!frames&&player(me)){wasOver=true;show(state.over.scores?.[0]?.id===me?'win':'lose',player(me),4000)}
     if(!state.over)wasOver=false;
   }
   if(cur&&now-cur.t0<cur.ms)draw(Math.max(now,cur.t0));else cv.style.display='none';

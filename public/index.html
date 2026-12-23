@@ -139,7 +139,7 @@ function fit(){
   if(c.width!==W){c.width=W;c.height=W*1.9}
   K=W/200;bg=null;handCache={};
 }
-let slowK=0,pickT=0,pickC=-1;const tally={};
+let emoteWait=0,slowK=0,pickT=0,pickC=-1;const tally={};
 const ROLL=7; // ticks per server frame: higher = slower ball
 let crashed=false,nextCol=false,gutT=0,ret=null,sink=0,launch=null,offX=0,offY=0;
 let token,me,state,es,phase='idle',t=0,x=100,a=0,frames=null,f=0,hold=0,drop=1,clock=0,party=0,word='',bits=[],fall=[];
@@ -177,7 +177,7 @@ async function enter(opts){
   es.addEventListener('aim',e=>{peer={...JSON.parse(e.data),at:clock}});
   es.onerror=e=>{if(e.target===es&&es.readyState===2)recover()};
   es.onmessage=e=>{const old=state;state=JSON.parse(e.data);if(!state.frames&&frames){state.by=old.by;state.ev=old.ev;state.col=old.col;state.pw=old.pw} // a room update must not disturb a replay
-    if(state.frames){reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
+    if(state.frames){emoteWait=0;reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
     if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
     else{wind=48;offX=offY=0}
     pending=false;launch=null;party=0;phase='idle'}render()};
@@ -265,7 +265,7 @@ const COLORS=[null,[215,35,45],[25,160,80],[245,125,20],[75,75,85],[235,60,160]]
 COLORS.forEach((c,n)=>{const b=Object.assign(document.createElement('button'),{ariaLabel:'Ball colour '+(n+1)});b.style.background=`radial-gradient(circle at 34% 28%,#fff 0,#fff9 7%,transparent 24%),radial-gradient(circle at 40% 36%,${c?`rgb(${c})`:'#3b5fd0'} 30%,#000c 108%),${c?`rgb(${c})`:'#3b5fd0'}`;b.setAttribute('aria-pressed',n===col);b.onclick=()=>{if(away())return;empty=false;col=n;handCache={};[...$('balls').children].forEach((x,i)=>x.setAttribute('aria-pressed',i===n));render()};$('balls').append(b)});
 // tap to start, tap to lock, then pull down like a slingshot and let go
 let drag=null;
-const canAct=()=>state&&!state.over&&state.turn===me&&!frames&&!pending;
+const canAct=()=>state&&!state.over&&state.turn===me&&!frames&&!pending&&!emoteWait;
 // Swing like a real throw: slide left/right to aim, pull back, push forward.
 // Speed = how far you pulled (70%) + how fast you pushed (30%). The bar shows it.
 const clamp01=v=>Math.max(0,Math.min(1,v));
@@ -402,7 +402,8 @@ function tick(){
     // only a soft throw eases off at the end; a hard one keeps its speed into the pins
     const soft=(state.pw||1)<.9&&shown[0][1]<60;
     if(wind){if(!--wind)follow=30}else{const slow=/STRIKE|TURKEY/.test(state.ev||'')&&shown[0][1]<90&&shown[0][1]>-60;f+=(soft?.6:1)*(slow?.35:1)/ROLL;slowK+=((slow?1:0)-slowK)*.08}
-    if(f>=frames.length){ret={t:-20,col:ballColor(who()),mine:state.by===me};sink=Math.max(sink,1);frames=null;hold=200;celebrate();render()}
+    if(f>=frames.length){ret={t:-20,col:ballColor(who()),mine:state.by===me};sink=Math.max(sink,1);frames=null;hold=200;emoteWait=180;celebrate();render()}
+  }else if(emoteWait){emoteWait--; // the character has its own shot; the ball comes back after it
   }else if(hold){
     if((hold-=2)===100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
     if(!hold){reset();drop=0;if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}
