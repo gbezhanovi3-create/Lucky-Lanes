@@ -20,7 +20,20 @@ cv.style.cssText='position:fixed;touch-action:none;z-index:5;display:none';docum
 const WORDS={strike:['WOW!\nSTRIKE!','AMAZING!'],spare:['GREAT!','SUPER SPARE!'],good:['NICE!','GOOD SHOT!'],win:['YOU WIN!','CHAMPION!'],
   meh:['HMM…','NOT BAD…'],gutter:['OOPS…','OH NO…'],lose:['NEXT TIME!']};
 let cur=null,rolling=null;
-cv.addEventListener('pointerdown',e=>{e.preventDefault();cur=null;emoteWait=0;cv.style.display='none'});
+function end(){if(!cur)return;cur=null;emoteWait=0;if(partyKind(word)!=='win')party=0;cv.style.display='none'}
+const LIGHTS=.9; // strike: seconds of blackout + spotlights over the lane, inside the same shot
+function beams(t,W,H,a){
+  g.save();g.globalCompositeOperation='lighter';
+  [['255,244,200',.1,0],['150,200,255',.9,2],['255,120,220',.35,4],['140,255,210',.65,1]].forEach(([c,at,ph],i)=>{
+    if(t<.12+i*.09)return; // the projectors switch on one by one
+    const x=W*at,tx=W/2+Math.sin(t*3+ph)*W*.38,ty=H*.82,R=W*.13;
+    const gr=g.createLinearGradient(x,0,tx,ty);gr.addColorStop(0,`rgba(${c},${.55*a})`);gr.addColorStop(1,`rgba(${c},${.08*a})`);
+    g.fillStyle=gr;g.beginPath();g.moveTo(x-5,0);g.lineTo(x+5,0);g.lineTo(tx+R,ty);g.lineTo(tx-R,ty);g.fill();
+    g.fillStyle=`rgba(${c},${.22*a})`;g.beginPath();g.ellipse(tx,ty,R,R*.3,0,0,7);g.fill();
+  });
+  g.restore();
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();end()});
 function show(mood,u,ms){
   const mine=u.id===me&&!state?.local,fem=(mine?$('gender').value:u.g)==='f',sad=/meh|gutter|lose/.test(mood),w=WORDS[mood];
   let word=w[Math.random()*w.length|0];if(mood==='gutter')word=fem?'OOPS…':'OH NO…';if(mood==='strike')word=fem?'AMAZING!':'WOW!\nSTRIKE!';
@@ -33,10 +46,12 @@ function draw(now){
   Object.assign(cv.style,{display:'block',left:r.left+'px',top:r.top+'px',width:W+'px',height:H+'px'});
   if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
   g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
-  const t=(now-t0)/1000,pop=back(Math.min(1,t/.45));g.globalAlpha=Math.max(0,Math.min(1,t*6,(ms/1000-t)*3));
+  const age=(now-t0)/1000,show=mood==='strike';
+  if(show&&age<LIGHTS){g.globalAlpha=1;g.fillStyle=`rgba(0,0,8,${Math.min(.88,age*14)})`;g.fillRect(0,0,W,H);beams(age,W,H,1);return}
+  const t=age-(show?LIGHTS:0),dur=ms/1000-(show?LIGHTS:0),pop=back(Math.min(1,t/.45));g.globalAlpha=Math.max(0,Math.min(1,show?1:t*6,(dur-t)*3));
   const h=H*.46,w=h*img.naturalWidth/img.naturalHeight,floor=H*.84,big=mood==='strike'||mood==='win';
   const bg=g.createRadialGradient(W/2,H*.55,20,W/2,H*.55,H*.75); // its own stage, so it is a separate shot
-  bg.addColorStop(0,sad?'#3a3566':'#7a3fa0');bg.addColorStop(1,'#0d0a22');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  bg.addColorStop(0,show?'#241447':sad?'#3a3566':'#7a3fa0');bg.addColorStop(1,'#0d0a22');g.fillStyle=bg;g.fillRect(0,0,W,H);
   let jump=0,sx=1,sy=1+Math.sin(t*3)*.012,lean=0; // idle breathing
   if(!sad){
     const p=(t*(big?1.5:1.2))%1,air=Math.sin(Math.min(1,p/.7)*Math.PI),land=p>.7?Math.sin((p-.7)/.3*Math.PI):0,a=big?1:.4;
@@ -47,7 +62,7 @@ function draw(now){
   const{body,arms}=RIG[key]||rig(key);
   for(const a of arms){
     let ang; // 0 = as drawn in the picture
-    if(!sad){const up=Math.min(1,Math.max(0,(t-.15)/.55)),down=Math.min(1,Math.max(0,(t-ms/1000+1.1)/.8));
+    if(!sad){const up=Math.min(1,Math.max(0,(t-.15)/.55)),down=Math.min(1,Math.max(0,(t-dur+1.1)/.8));
       ang=1.25*(1-back(up))+(up===1?(.5-.5*Math.cos((t-.7)*9))*(big?.38:.2):0)*(1-down)+1.25*down*down*(3-2*down)}
     else ang=.5*Math.max(0,1-t/.8)**2+Math.sin(t*2.2)*.03;
     const X=-w/2+a.x*w,Y=-h+a.y*h;
@@ -61,6 +76,7 @@ function draw(now){
     g.fillStyle='#7fd4ff';g.beginPath();g.moveTo(X,Y-R*2.2);g.quadraticCurveTo(X+R*1.5,Y+R,X,Y+R);g.quadraticCurveTo(X-R*1.5,Y+R,X,Y-R*2.2);g.fill()}
   g.restore();
   if(big)for(let i=0;i<14;i++){const q=(t*.8+i*.137)%1;g.fillStyle=`hsl(${i*47},95%,62%)`;g.save();g.translate((i*.618%1)*W,q*H);g.rotate(t*5+i);g.fillRect(-4,-6,8,12);g.restore()}
+  if(show)beams(age,W,H,.6);
   // the word pops in above the head
   const lines=word.split('\n'),fs=Math.min(46,W/9),z=back(Math.min(1,Math.max(0,t-.15)/.4));
   g.font='600 15px system-ui';g.textAlign='center';g.fillStyle='#fffa';g.fillText('TAP TO SKIP ›',W/2,H-22);
@@ -83,7 +99,7 @@ function loop(now){
     }
     if(!state.over)wasOver=false;
   }
-  if(cur&&now-cur.t0<cur.ms)draw(Math.max(now,cur.t0));else cv.style.display='none';
+  if(cur&&now-cur.t0<cur.ms)draw(Math.max(now,cur.t0));else{end();cv.style.display='none'}
 }
 requestAnimationFrame(loop);
 })();

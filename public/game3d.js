@@ -587,7 +587,7 @@ function drawBall(o,x,y,col,fall,spin,rest){
 let V,pk=0,cheered=false,chase=0;
 // synthesised sound and music (no audio files needed)
 const live=()=>sound&&ac&&ac.state==='running';
-function tone(f,d,v=.1,type='sine',at=0,to=f){if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.setValueAtTime(f,t);q.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);q.connect(a).connect(ac.destination);q.start(t);q.stop(t+d)}
+function tone(f,d,v=.1,type='sine',at=0,to=f){if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.setValueAtTime(f,t);q.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);q.connect(a).connect(out());q.start(t);q.stop(t+d)}
 const oldCrash=crash;crash=(pan,n,pw=1,own=false)=>{if(!own){oldCrash(pan,n,pw,own);return}
   const k=hardness();if(k){tone(75,.55,.5*k,'triangle',0,32);tone(150,.18,.22*k,'square',0,55)}
   noiseSound(1.5,7500,Math.min(.9,.55+pw*.2),pan,(d,len)=>{const sr=ac.sampleRate;
@@ -605,7 +605,7 @@ function rumble(on,x,y){
   if(!rum){const sr=ac.sampleRate,buf=ac.createBuffer(1,sr*2,sr),d=buf.getChannelData(0);let v=0;
     for(let i=0;i<d.length;i++){v=(v+(Math.random()*2-1)*.06)*.985;d[i]=v*(1+.4*Math.sin(6.283*7*i/sr))} // 7 thumps a second: finger holes turning
     const src=ac.createBufferSource(),lp=ac.createBiquadFilter(),vol=ac.createGain(),pan=ac.createStereoPanner();
-    src.buffer=buf;src.loop=true;vol.gain.value=0;src.connect(lp).connect(vol).connect(pan).connect(ac.destination);src.start();rum={lp,vol,pan}}
+    src.buffer=buf;src.loop=true;vol.gain.value=0;src.connect(lp).connect(vol).connect(pan).connect(out());src.start();rum={lp,vol,pan}}
   const t=ac.currentTime,gut=x<18||x>182,near=Math.max(0,Math.min(1,(350-y)/400)),g_=rum.vol.gain;
   g_.cancelScheduledValues(t);g_.setTargetAtTime(on?((gut?1:.7)-.25*near)*(1+1.1*hardness()):0,t,.04);g_.setTargetAtTime(0,t+.2,.05);
   rum.lp.frequency.setTargetAtTime(gut?900:380-150*near,t,.05);
@@ -639,12 +639,13 @@ const mb=document.createElement('button'),nb=document.createElement('button');nb
 const label=()=>mb.textContent='Music: '+(music?'On':'Off');label();
 const sync=()=>{if(!songs.length)return;if(music&&!$('game').hidden&&!document.hidden){if(track.paused)track.play().catch(()=>{})}else track.pause()};
 const play=i=>{song=(i+songs.length)%songs.length;track.src='/music/'+encodeURIComponent(songs[song]);sync()};
+setInterval(()=>{track.volume=dramaOn()?.2:1},100);
 track.onended=()=>play(song+1);nb.onclick=()=>play(song+1);
 mb.onclick=()=>{music=!music;label();try{localStorage.setItem('music',music?'on':'off')}catch{}sync()};
 fetch('/music/list').then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)&&l.length){songs=l;nb.hidden=l.length<2;play(Math.random()*l.length|0)}}).catch(()=>{});
 setInterval(sync,500);document.addEventListener('visibilitychange',sync);
 // built-in tune: warm chords (C G Am F), soft bass and a light melody with room to breathe
-const soft=(f,d,v,type='sine',att=.02,at=0)=>{if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.value=f;a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+att);a.gain.exponentialRampToValueAtTime(.0001,t+d);q.connect(a).connect(ac.destination);q.start(t);q.stop(t+d+.05)};
+const soft=(f,d,v,type='sine',att=.02,at=0)=>{if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.value=f;a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+att);a.gain.exponentialRampToValueAtTime(.0001,t+d);q.connect(a).connect(out());q.start(t);q.stop(t+d+.05)};
 const CHORDS=[[262,330,392],[247,294,392],[262,330,440],[262,349,440]],BASS=[65.4,98,110,87.3],
   TUNE=[[659,0,784,0,880,784,659,0, 587,0,0,659,587,0,0,0, 523,0,659,0,880,0,784,0, 698,659,0,587,523,0,0,0],
         [0,0,0,0,1047,0,880,0, 0,0,0,0,784,0,587,0, 0,0,0,0,880,0,659,0, 0,0,698,0,784,0,0,0]];
@@ -706,6 +707,12 @@ draw=function(){
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.012,-1,0,0,-.604,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   // separate shots: follow the ball home, then watch it fill the gap from the side
   let look=view;
+  if(dramaOn()){ // glide in on the last standing pin, then back out
+    const k=Math.max(0,Math.min(1,drama.t/30,(120-drama.t)/25)),e=k*k*(3-2*k),px=wx(drama.x),pz=wz(drama.y),mix=(a,b)=>a+(b-a)*e;
+    const from=[E[0],E[1]+6*Math.sin(t),E[2]-6*Math.cos(t)],to=[px,.45,pz].map((v,i)=>mix(from[i],v)),eye=[px*.6,1.5,pz+2.8].map((v,i)=>mix(E[i],v));
+    const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
+    eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
   if(cine()){const side=ret.mine?1:-1,x=side*3.1,fill=ret.t>=150;
     const bz=END+(-9.7-END)*Math.min(130,Math.max(0,ret.t))/130;
     const eye=fill?[x-side*(5.7-.5*ramp(ret.t,185,270)),2.1,-6.9]:[x-side*1.5,2.7,-5.2],to=fill?[x,.45,-7]:[x,.4,Math.min(-9,bz)];
@@ -743,7 +750,8 @@ draw=function(){
     rackSet(k<100?'SWEEP':k<172?'RACKING':'IDLE_READY',m);
     if(k<44)mine.forEach(b=>step(b,n));
     for(let i=0;i<10;i++)if((k<100?keep.includes(i):m>>i&1))ring(0,i);
-    if(!k)mine.forEach(b=>drawPin(0,b));
+    if(!k)mine.forEach((b,i)=>{const d=drama?.t,A=dramaOn()&&i===drama.i?.24*Math.exp(-d/55)*Math.sin(d*.27):0;
+      drawPin(0,A?{...b,t:A,dx:Math.cos(d*.05),dy:Math.sin(d*.05)}:b)});
     machine(0,k,keep,k?mine:[]);
   }else{
     keep=null;pk=0;machine(0,0,[],[]);
