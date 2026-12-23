@@ -23,6 +23,7 @@ function result(players,n){
 function simulate(x,a,hard,keep,power=1,col=0){
   if(col===0)power*=1.3; // blue: lightning boost
   let blasted=false;
+  const raw=power,drag=raw>1.15?.972:raw<.9?.945:.96; // hard throws scatter pins further, soft ones topple them
   const pins=[];
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:28-r*28,vx:0,vy:0,r:7,m:1,down:false});
   pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
@@ -44,8 +45,8 @@ function simulate(x,a,hard,keep,power=1,col=0){
     }
     for(let s=0;s<3;s++){
       for(const o of [ball,...pins]){o.x+=o.vx/3;o.y+=o.vy/3}
-      if(!ball.gut&&ball.y>50&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx=0}
-      if(ball.gut)ball.x+=((ball.x<100?9:191)-ball.x)*.2;
+      if(!ball.gut&&ball.y>50&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx*=.3}
+      if(ball.gut)ball.x+=((ball.x<100?9:191)-ball.x)*.07; // ease into the side canal
       if(!ball.gut)pins.forEach(p=>hit(ball,p));
       // blue and red: shockwave from the first pin the ball strikes
       const first=!blasted&&col<2&&pins.find(p=>p.down&&p.x>-500);
@@ -54,7 +55,7 @@ function simulate(x,a,hard,keep,power=1,col=0){
       pins.forEach((p,i)=>pins.slice(i+1).forEach(q=>hit(p,q)));
     }
     pins.forEach(p=>{
-      p.vx*=col===5?.975:.96;p.vy*=col===5?.975:.96; // pink keeps pins lively
+      p.vx*=col===5?Math.max(drag,.975):drag;p.vy*=col===5?Math.max(drag,.975):drag; // pink keeps pins lively
       if(p.x<-500)return; // pin removed before this ball
       if(p.x<4||p.x>196){p.x=p.x<4?4:196;p.vx*=col===5?-1.15:-.45} // and they ricochet off the walls // side kickback walls
       if(p.y<-104){p.y=-104;p.vx=p.vy=0;p.down=true} // dropped into the pit
@@ -191,7 +192,7 @@ const api={
     u.standing=cleared||over?null:s.left;
     r.log=[{name:u.name,n:s.n},...r.log].slice(0,10);
     if(over&&n===10&&now>=n)u.best=Math.max(u.best||0,score(u.rolls));
-    r.busy=Date.now()+5000;if(over&&now>=n)finish(r);if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id,col:thrown});
+    r.busy=Date.now()+5000;if(over&&now>=n)finish(r);if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id,col:thrown,pw:Number.isFinite(p)?p:1});
     return{};
   }
 };
