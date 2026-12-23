@@ -923,7 +923,11 @@ function swing(){
   g.save();g.translate(snap(X),snap(Y));g.rotate(tilt);if(u.lefty)g.scale(-1,1);
   {const R=295*k,c=GLOW[ballColor(u)],p=.75+.25*Math.sin(clock/12),h=g.createRadialGradient(0,0,R*.8,0,0,R*1.6);
     h.addColorStop(0,`rgba(${c},${.7*p})`);h.addColorStop(1,`rgba(${c},0)`);g.fillStyle=h;g.beginPath();g.arc(0,0,R*1.6,0,7);g.fill()}
-  g.drawImage(handCache[key+ballColor(u)],-333*k,-338*k,1150*k,1500*k);g.restore();
+  g.drawImage(handCache[key+ballColor(u)],-333*k,-338*k,1150*k,1500*k);
+  if(!back){const R=295*k;if(u.lefty)g.scale(-1,1); // small, faint weight mark on the free side of the ball
+    g.font='600 '+Math.max(6,R*.24)+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.shadowColor='#000';g.shadowBlur=3;g.fillStyle='#ffffffb0';
+    g.fillText([5,6,7][WEIGHT[ballColor(u)]]+' kg',-side*R*.55,R*.2)}
+  g.restore();
 }
 function totals(r,N=10){const out=[];let i=0,sum=0;for(let f=0;f<N;f++){
   const t=r.slice(i,i+3),strike=t[0]===10,spare=!strike&&t[0]+t[1]===10,need=strike||spare?3:2;
