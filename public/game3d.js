@@ -219,7 +219,7 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
   box(x,.2,-6.9,.3,.03,2.95,shell);box(x,.225,-6.9,.05,.02,2.95,cyan,8);
   rod(x,.55,-5.36,.08,.5,dark,4,0,1);rod(x,.55,-5.29,.025,.44,pink,8,0,1);
   // the row starts in the colour buttons' order; a ball that is picked up leaves its own gap behind
-  const st=PARK[key]||(PARK[key]={order:[0,1,2,3,4,5],z:[],v:[],wait:[],flash:0}),slot=i=>-5.62-i*.45,c0=inc?inc.col:-1;
+  const st=PARK[key]||(PARK[key]={order:[5,4,3,2,1,0],z:[],v:[],wait:[],flash:0}),slot=i=>-5.62-i*.45,c0=inc?inc.col:-1;
   if(inc&&t>=185&&!inc.hit){inc.hit=true; // impact: the returned ball joins at the back and shoves the row into the gap
     const gap=st.order.indexOf(c0);st.order.splice(gap,1);st.order.push(c0);st.z[c0]=-8.31;st.v[c0]=0;st.wait[c0]=12;
     for(let k=gap;k<5;k++){st.wait[st.order[k]]=(4-k)*4;st.v[st.order[k]]=.035}
@@ -383,7 +383,7 @@ draw=function(){
   const E=[leanX*.35*chase,3.3-1.6*chase+Math.sin(clock*1.9)*.07*shake,3+camZ],t=-.33+.08*chase,c=Math.cos(t),s=Math.sin(t),f=1.48-.2*chase,
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.012,-1,0,0,-.604,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   V=mul(proj,view);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);gl.clearColor(.04,.02,.1,1);gl.clear(17664);
-  {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(!held()||pending)&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
+  {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(!held()&&!away()||pending)&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   floors();
   const len=4-END,mid=(4+END)/2;
   for(let i=-2;i<3;i++){const o=i*5.2;
@@ -427,9 +427,11 @@ draw=function(){
   }
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
-  if(!wind&&!hold&&(!held()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);}
-  {const thrower=frames?state?.by:pending?me:!hold&&!state?.over?state?.turn:null,
+  if(!wind&&!hold&&(!held()&&!away()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);}
+  {const thrower=frames?state?.by:pending?me:!hold&&!state?.over&&!away()?state?.turn:null,
     rival=state?.players.find(p=>p.id===state.turn&&p.id!==me)||state?.players.find(p=>p.id!==me);
+  // the colour buttons follow my rack: newest returned ball first (left)
+  if(PARK.me)[...$('balls').children].forEach((b,c)=>{const n=String(5-PARK.me.order.indexOf(c));if(b.style.order!==n)b.style.order=n});
   // mine stands on the right, the opponent's on the left
   for(const[x,mine]of[[2.5,true],[-2.5,false]]){const u=mine?{id:me}:rival,out=[];
     if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);

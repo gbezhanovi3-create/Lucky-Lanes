@@ -295,7 +295,7 @@ function fire(){
   render();
 }
 $('c').onpointerdown=e=>{
-  if(!e.isPrimary||!canAct())return;
+  if(!e.isPrimary||!canAct()||away())return;
   e.target.setPointerCapture(e.pointerId);
   drag={x:e.clientX,y:e.clientY,a0:a,p:0,deep:0,ok:false,aiming:phase==='ang'};
 };
@@ -376,7 +376,7 @@ function celebrate(){
 }
 // what the other player is doing before their throw
 let peer=null,pose={x:100,a:0,pull:0,ph:'idle'},poseT=0,poseBy=null;
-const watching=()=>state&&!state.over&&state.turn!==me&&!frames&&!pending&&!hold;
+const watching=()=>state&&!state.over&&state.turn!==me&&!frames&&!pending&&!hold&&!away();
 function poseTick(){
   if(canAct()&&clock%(phase==='idle'?30:10)===0&&state.players.some(p=>p.id!==me&&p.id!=='bot'))api('aim',{x,a,pull:drag?.p||0,ph:phase,col}).catch(()=>{});
   if(!watching()){poseBy=null;return}
@@ -420,7 +420,7 @@ function tick(){
   // the side canal advances on the game clock so it looks the same on every screen
   if((frames||pending)&&!wind&&(shown[0][0]<20||shown[0][0]>180)){if(!gutT++)thud('gutter')}
   if((frames||pending)&&shown[0][1]<-100){if(!sink)setTimeout(()=>thud('pit'),280);sink+=(state?.pw||1)<.9?.5:1}else if(sink)sink+=(state?.pw||1)<.9?.5:1;
-  if(ret&&++ret.t>230)ret=null;
+  if(ret&&(ret.t+=2)>230)ret=null; // quick trip home, so the wait stays short
   if(party&&party%22===0&&/STRIKE|TURKEY/.test(word))burst(30+Math.random()*140,50+Math.random()*120,35);
   sparks.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.08;s.life--});sparks=sparks.filter(s=>s.life>0);
   coins.forEach(c=>c.t+=.022);coins=coins.filter(c=>c.t<1);
@@ -760,7 +760,9 @@ function paintBall(q,c,col){
   q.putImageData(im,0,0);
 }
 const released=()=>pending&&launch&&launch.n<14;
-const held=()=>state&&$('style').value!=='ball'&&!hold&&(released()||(!pending&&(wind>0||(!frames&&!state.over))));
+// the thrower's ball is still on its way back: nothing to hold or throw yet
+const away=()=>!!ret&&!!ret.mine===(state?.turn===me)&&ret.t<195;
+const held=()=>state&&!away()&&$('style').value!=='ball'&&!hold&&(released()||(!pending&&(wind>0||(!frames&&!state.over))));
 function swing(){
   if(!held())return;
   const u=who();if(!u)return;
