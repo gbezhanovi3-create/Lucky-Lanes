@@ -125,7 +125,7 @@ function pinPos(b){
 // faint outline marking the place of a pin that is still standing
 const ring=(o,i)=>glow(DISC,mul(T(o+wx(SPOTS[i][0]),.006,wz(SPOTS[i][1])),S(.21,1,.21)),[1,.97,.85],7,.75);
 function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3,R=()=>Math.random()-.5;b.hit=true;
-  b.dx=vx/v+R()*.45;b.dy=vy/v+R()*.45;b.w=.014+Math.min(v,12)*.024+Math.random()*.012;b.rv=R()*(.1+v*.045);b.yr=R()*.09;
+  b.dx=vx/v+R()*.45;b.dy=vy/v+R()*.45;b.w=.014+Math.min(v,12)*.024+Math.random()*.012;b.rv=R()*(.1+v*.045);b.yr=(Math.random()<.5?-1:1)*(.07+Math.random()*.1);
   b.vh=v>1.2?Math.min(.085,(v-1.2)*.011*(.55+Math.random())):0}
 function step(b,n){
   if(!b.hit||n<=0)return;
@@ -141,7 +141,7 @@ function step(b,n){
   }
   // spin about its own axis and pivot on the deck, both dying out
   const d=Math.pow(.962,n),c=Math.cos(b.yr*n),q=Math.sin(b.yr*n),dx=b.dx;
-  b.r+=b.rv*n;b.rv*=d;b.dx=dx*c-b.dy*q;b.dy=dx*q+b.dy*c;b.yr*=d;
+  b.r+=b.rv*n+b.yr*n*.6;b.rv*=d;b.dx=dx*c-b.dy*q;b.dy=dx*q+b.dy*c;b.yr*=Math.pow(.976,n);
   if(!b.mark&&Math.abs(Math.sin(b.t))>.99&&b.h<=0&&b.y>-92)b.mark={x:b.x,y:b.y,a:Math.atan2(b.dy,b.dx)+.5};
   if(b.y<-95){b.p+=.004*n;b.h-=b.p*n}
   // a fallen pin that reaches the side channel slides back along the wall and drops into the pit
@@ -166,7 +166,7 @@ function chipsDraw(n){
 }
 const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]};
 function pinM(o,b,lift){
-  const l=Math.hypot(b.dx,b.dy)||1,cy=.4*Math.abs(Math.cos(b.t))+.17*Math.abs(Math.sin(b.t));
+  const l=Math.hypot(b.dx,b.dy)||1,c=Math.cos(b.t),sn=Math.abs(Math.sin(b.t)),cy=Math.max(...PINP.map(([r,y])=>r*sn-(y-.4)*c));
   const q=pinPos(b);
   return mul(T(o+q.x,cy+b.h+lift-q.low,q.z),mul(R(b.dy/l,-b.dx/l,b.t),mul(RY(b.r),T(0,-.4,0))));
 }
@@ -460,7 +460,7 @@ function reflections(mineBall){
   // two slightly shifted copies soften the image, as worn lacquer does
   for(const dx of low?[0]:[-.014,.014]){
     gl.depthMask(false);gl.uniform1f(uAl,low?.26:.155);
-    const flip=(o,b)=>{if(b.gone||b.h<-.1)return;put(PINM,mul(M1,pinM(o+dx,b,0)),[1,1,1],b.hit?5:2)};
+    const flip=(o,b)=>{if(b.gone||b.h<-.1||Math.abs(Math.sin(b.t))>.8)return;put(PINM,mul(M1,pinM(o+dx,b,0)),[1,1,1],b.hit?5:2)};
     if(!hold)mine.forEach(b=>flip(0,b));
     for(const l of NBS){if(l.k===null)l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92)ball(l.o+wx(l.b.x)+dx,0,wz(l.b.y),hex(COLORS[l.col]||[45,95,200]))}
     if(mineBall)ball(wx(mineBall[0])+dx,0,wz(mineBall[1]),hex(mineBall[2]||[45,95,200]));

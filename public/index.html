@@ -125,7 +125,7 @@ try{$('name').value=localStorage.getItem('name')||''}catch{}
 }
 </script>
 <div id="game" hidden>
-  <div class="row"><button id="back">‹ Menu</button><span>Room: <b id="room"></b></span><button id="invite">Invite</button><button id="chatbtn" hidden>Chat</button><button id="giftbtn" hidden aria-label="Gifts">🎁</button><button id="statsbtn">Stats</button></div>
+  <div class="row"><button id="back">‹ Menu</button><span>Room: <b id="room"></b></span><button id="invite">Invite</button><button id="chatbtn" hidden aria-label="Chat">😊</button><button id="giftbtn" hidden aria-label="Gifts">🎁</button><button id="statsbtn">Stats</button></div>
   <div id="wrap"><canvas id="c" width="800" height="1520"></canvas><div id="balls"></div></div>
   <div id="hint">Waiting</div><button id="unlock" type="button" hidden aria-label="Change position">↺</button>
   <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="lanebtn" type="button">Change lane</button><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
@@ -241,14 +241,14 @@ function onGift(e){
   document.body.append(el);setTimeout(()=>el.remove(),3100);
 }
 function fillGifts(){
-  const giver=state.local?state.turn:me,others=state.players.filter(p=>p.id!==giver);
+  const giver=state.local?state.turn:me,found=state.players.filter(p=>p.id!==giver),others=found.length?found:state.players;
   if(!others.some(p=>p.id===giftTo))giftTo=others[0]?.id||null;
   $('giftto').replaceChildren(...others.map(p=>{const b=document.createElement('button');b.type='button';b.textContent=p.name;b.setAttribute('aria-pressed',p.id===giftTo);b.onclick=()=>{giftTo=p.id;fillGifts()};return b}));
 }
 $('giftbtn').onclick=()=>{$('gifts').hidden=!$('gifts').hidden;if($('gifts').hidden)return;$('chat').hidden=$('panel').hidden=true;fillGifts()};
 $('giftlist').append(...Object.keys(GIFTS).map(k=>{const b=document.createElement('button');b.type='button';b.textContent=GIFTS[k];b.ariaLabel=k;
   b.onclick=()=>{$('gifts').hidden=true;api('gift',{to:giftTo,kind:k}).catch(()=>{})};return b}));
-function badge(){$('chatbtn').textContent=unread?`Chat (${unread})`:'Chat'}
+function badge(){$('chatbtn').textContent=unread?`😊 ${unread}`:'😊';$('chatbtn').ariaLabel='Chat'}
 function resetChat(){unread=0;badge();clearTimeout(toastT);$('chat').hidden=$('toast').hidden=$('chatbtn').hidden=$('gifts').hidden=$('giftbtn').hidden=true;$('chatlog').replaceChildren();$('chattext').value=''}
 function addChat(m){
   const row=document.createElement('div');if(m.by===me)row.className='me';
@@ -306,7 +306,7 @@ function render(){
   const mine=state.turn===me&&!state.over;
   if(!mine)phase='idle';
   $('room').textContent=state.code;
-  $('chatbtn').hidden=!state.canChat;$('giftbtn').hidden=state.players.length<2;
+  $('chatbtn').hidden=!state.canChat;$('giftbtn').hidden=!state.canChat&&state.players.length<2;
   list('players',state.players.map(p=>(p.id===state.turn?'▶ ':'')+p.name+(p.id===me?' (you)':'')+(p.rolls?.length?' ✓':'')));
   list('log',state.log.map(h=>h.name+': '+h.n+' pins'));
   list('top',state.top.map(p=>p.name+': '+p.best));
@@ -888,6 +888,23 @@ let empty=false,wasAway=false;
 const bare=()=>empty&&state?.turn===me;
 const held=()=>state&&!away()&&!bare()&&$('style').value!=='ball'&&!hold&&(released()||(!pending&&(wind>0||(!frames&&!state.over))));
 let swingX=100,swingTilt=0; // the hand turns with the aim and keeps that turn into the swing
+// the weight is engraved on the ball: wrapped round the sphere and tinted to match it
+const marks={};
+function weightMark(R,col,side,lefty){
+  const text=[5,6,7][WEIGHT[col]]+' kg',H=64;
+  let m=marks[col];
+  if(!m){const[c,q]=layer(200,H),tint=GLOW[col].split(',').map(v=>Math.round(+v*.35+255*.65));
+    q.font='800 46px system-ui';q.textAlign='center';q.textBaseline='middle';
+    q.fillStyle='rgba(0,0,0,.75)';q.fillText(text,98,H/2-2);
+    q.fillStyle=`rgb(${tint})`;q.fillText(text,101,H/2+2);marks[col]=m=c}
+  if(lefty)g.scale(-1,1);
+  const h=R*.3,span=h*200/H/R,mid=-side*.62,lat=.22,n=40;
+  for(let i=0;i<n;i++){const lon=mid+((i+.5)/n-.5)*span,wide=R*Math.cos(lat)*Math.cos(lon)*span/n,
+      X=R*Math.cos(lat)*Math.sin(lon),Y=R*Math.sin(lat)+R*.22*(Math.cos(lon)-Math.cos(mid)),tall=h*(.8+.2*Math.cos(lon));
+    g.globalAlpha=.35+.5*Math.cos(lon);
+    g.drawImage(m,i*200/n,0,200/n,H,X-wide/2,Y-tall/2,wide+.15,tall)}
+  g.globalAlpha=1;
+}
 function swing(){
   const rel=follow>0&&!wind&&!hold&&$('style').value!=='ball',back=wind>0&&$('style').value!=='ball';
   if(!rel&&!back&&!held()&&!bareHand())return;
@@ -924,9 +941,7 @@ function swing(){
   {const R=295*k,c=GLOW[ballColor(u)],p=.75+.25*Math.sin(clock/12),h=g.createRadialGradient(0,0,R*.8,0,0,R*1.6);
     h.addColorStop(0,`rgba(${c},${.7*p})`);h.addColorStop(1,`rgba(${c},0)`);g.fillStyle=h;g.beginPath();g.arc(0,0,R*1.6,0,7);g.fill()}
   g.drawImage(handCache[key+ballColor(u)],-333*k,-338*k,1150*k,1500*k);
-  if(!back){const R=295*k;if(u.lefty)g.scale(-1,1); // small, faint weight mark on the free side of the ball
-    g.font='600 '+Math.max(6,R*.24)+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.shadowColor='#000';g.shadowBlur=3;g.fillStyle='#ffffffb0';
-    g.fillText([5,6,7][WEIGHT[ballColor(u)]]+' kg',-side*R*.55,R*.2)}
+  if(!back)weightMark(295*k,ballColor(u),side,u.lefty);
   g.restore();
 }
 function totals(r,N=10){const out=[];let i=0,sum=0;for(let f=0;f<N;f++){
