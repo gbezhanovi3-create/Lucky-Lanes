@@ -124,6 +124,8 @@ try{$('name').value=localStorage.getItem('name')||''}catch{}
   <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="lanebtn" type="button">Change lane</button><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
   <div id="chat" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform"><input id="chattext" maxlength="120" placeholder="Message your friend" autocomplete="off" enterkeyhint="send"><button>Send</button></form></div>
   <div id="toast" role="status" hidden></div>
+  <div id="lanepick" role="dialog" aria-label="Choose the lane together" hidden style="position:fixed;inset:0;z-index:50;background:rgba(10,13,30,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;color:#fff;text-align:center">
+    <h3>Choose the lane together</h3><p id="lanehint"></p><div id="lanelist" style="display:flex;flex-direction:column;gap:10px;width:min(320px,100%)"></div></div>
   <div id="over" role="dialog" aria-labelledby="overtitle" hidden><h3 id="overtitle"></h3><div id="overscores"></div><div id="overnote"></div><button id="again">Play again</button><button id="exit">Exit to main menu</button></div>
   <div id="meter" hidden><div id="meterbar"><div id="meterfill"></div></div><span id="metertext"></span></div>
 </div>
@@ -167,14 +169,27 @@ async function recover(){
   }catch{setTimeout(recover,3000)}
   finally{recovering=false}
 }
+function showLanes(){
+  const s=$('theme'),box=$('lanepick');
+  box.hidden=!state.picking;box.style.display=state.picking?'flex':'none';
+  if(state.theme&&s.value!==state.theme){s.value=state.theme}
+  $('lanebtn').textContent='Lane: '+s.options[s.selectedIndex].text;
+  if(!state.picking)return;
+  const host=state.players[0].id===me;
+  $('lanehint').textContent=host?'Tap a lane to start':state.players[0].name+' is choosing…';
+  $('lanelist').replaceChildren(...[...s.options].map(o=>{
+    const b=Object.assign(document.createElement('button'),{type:'button',textContent:o.text,disabled:!host});
+    b.onclick=()=>api('pick',{theme:o.value}).catch(()=>{});
+    return b}));
+}
 async function enter(opts){
   $('msg').textContent='Connecting…';
   if(!token){const u=await api('login',{name:$('name').value});token=u.token;me=u.id}
-  await api('join',{...opts,name:$('name').value,rounds:+$('rounds').value,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value});
+  await api('join',{...opts,name:$('name').value,rounds:+$('rounds').value,theme:$('theme').value,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value});
   $('msg').textContent='';
   $('lobby').hidden=true;$('game').hidden=false;$('panel').hidden=true;$('msg').textContent='';launch=null;pending=false;
   lastOpts=opts;$('invite').hidden=!!opts.bot;resetChat();resetOver();state=null;
-  frames=null;phase='idle';hold=party=0;lastTurn=null;reset();es?.close();
+  frames=null;phase='idle';hold=party=0;lastTurn=null;reset();es?.close();$('lanepick').hidden=true;$('lanepick').style.display='none';
   es=new EventSource('/events?token='+token);
   es.addEventListener('chat',onChat);
   es.addEventListener('aim',e=>{peer={...JSON.parse(e.data),at:clock}});
@@ -183,7 +198,7 @@ async function enter(opts){
     if(state.frames){emoteWait=0;reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
     if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
     else{wind=48;offX=offY=0}
-    pending=false;launch=null;party=0;phase='idle'}render()};
+    pending=false;launch=null;party=0;phase='idle'}showLanes();render()};
 }
 $('snd').onclick=()=>{sound=!sound;$('snd').textContent='Sound: '+(sound?'On':'Off')};
 $('invite').onclick=async()=>{
@@ -997,7 +1012,9 @@ function draw(){
 }
 let last=0,acc=0;
 function label(){$('gfx').textContent='Graphics: '+(low?'Low':'High')+(fps&&!$('game').hidden?' ('+fps+' fps)':'')}
-$('lanebtn').onclick=()=>{const s=$('theme');s.selectedIndex=(s.selectedIndex+1)%s.options.length;$('lanebtn').textContent='Lane: '+s.options[s.selectedIndex].text;
+$('lanebtn').onclick=()=>{const s=$('theme');
+  if(state&&state.canChat&&state.players.length>1){if(state.players[0].id===me)api('pick').catch(()=>{});return} // with a friend: only the host changes it
+  s.selectedIndex=(s.selectedIndex+1)%s.options.length;$('lanebtn').textContent='Lane: '+s.options[s.selectedIndex].text;
   try{localStorage.setItem('theme',s.value)}catch{}
   s.previousElementSibling?.querySelectorAll?.('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===s.selectedIndex))};
 $('gfx').onclick=()=>{low=!low;try{localStorage.setItem('gfx',low?'low':'high')}catch{}fit();label()};
