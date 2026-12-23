@@ -15,7 +15,7 @@ function botShot(r,p){
   if(r.level!=='hard')return{x:R(88,112),a:R(-.04,.04),p:1,col:p.next};
   let best=null,top=-1;
   for(let i=0;i<16;i++){const c={x:R(65,135),a:R(-.09,.09),p:R(.8,1.45),col:p.next};let n=0;
-    for(let k=0;k<3;k++)n+=simulate(c.x,c.a,false,p.standing,c.p,c.col).n;
+    for(let k=0;k<3;k++)n+=simulate(c.x,c.a,false,p.standing,c.p).n;
     if(n>top){top=n;best=c}}
   return best;
 }
@@ -37,16 +37,14 @@ function result(players,n){
   const all=players.map(p=>[p.name,score(p.rolls,n)]),best=Math.max(...all.map(p=>p[1])),top=all.filter(p=>p[1]===best);
   return all.length<2?'FINAL '+best:top.length>1?'DRAW '+best:top[0][0]+' WINS '+best;
 }
-function simulate(x,a,hard,keep,power=1,col=0,spin=0){
-  if(col===0)power*=1.3; // blue: lightning boost
-  let blasted=false;
+function simulate(x,a,hard,keep,power=1,spin=0){
   const raw=power,drag=raw>1.15?.972:raw<.9?.945:.96; // hard throws scatter pins further, soft ones topple them
   const pins=[];
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:28-r*28,vx:0,vy:0,r:7,m:1,down:false});
   pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
   a+=(Math.random()-.5)*(hard?.14:.03);
-  const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:col===4?14:4,gut:false},frames=[];
-  ball.vx-=spin*1.2*power; // black is heavy: it ploughs through
+  const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:4,gut:false},frames=[];
+  ball.vx-=spin*1.2*power;
   const hit=(p,q)=>{
     let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=p.r+q.r-d;
     if(o<=0||!d)return;
@@ -59,25 +57,19 @@ function simulate(x,a,hard,keep,power=1,col=0,spin=0){
   for(let t=0;t<230;t++){
     if(!ball.gut){
       if(spin&&ball.y<260&&ball.y>-60)ball.vx+=spin*.11*power*power; // hook: the ball bends the way the finger moved
-      if(col===4&&ball.y<260&&ball.y>-60)ball.vx-=a*.04; // black: phantom curve
-      if(col===2)pins.forEach(p=>{const dx=ball.x-p.x;if(!p.down&&p.x>-500&&Math.abs(p.y-ball.y)<70&&Math.abs(dx)<70)p.x+=Math.sign(dx)*Math.min(.6,Math.abs(dx))}); // green: magnet
     }
     for(let s=0;s<3;s++){
       for(const o of [ball,...pins]){o.x+=o.vx/3;o.y+=o.vy/3}
       if(!ball.gut&&ball.y>50&&(ball.x<20||ball.x>180)){ball.gut=true;ball.vx*=.3}
       if(ball.gut)ball.x+=((ball.x<100?9:191)-ball.x)*.07; // ease into the side canal
       if(!ball.gut)pins.forEach(p=>hit(ball,p));
-      // blue and red: shockwave from the first pin the ball strikes
-      const first=!blasted&&col<2&&pins.find(p=>p.down&&p.x>-500);
-      if(first){blasted=true;const R=col===1?50:40,k=col===1?4.5:3;
-        pins.forEach(p=>{const dx=p.x-ball.x,dy=p.y-ball.y,d=Math.hypot(dx,dy);if(p.x>-500&&d&&d<R){p.vx+=dx/d*k;p.vy+=dy/d*k;p.down=true}})}
       pins.forEach((p,i)=>pins.slice(i+1).forEach(q=>hit(p,q)));
     }
     if(!ball.gut&&ball.y<80&&ball.vy>-1.8)ball.vy=-1.8; // never stalls among the pins: it rolls on and drops
     pins.forEach(p=>{
-      p.vx*=col===5?Math.max(drag,.975):drag;p.vy*=col===5?Math.max(drag,.975):drag; // pink keeps pins lively
+      p.vx*=drag;p.vy*=drag;
       if(p.x<-500)return; // pin removed before this ball
-      if(p.x<4||p.x>196){p.x=p.x<4?4:196;p.vx*=col===5?-1.15:-.45} // and they ricochet off the walls // side kickback walls
+      if(p.x<4||p.x>196){p.x=p.x<4?4:196;p.vx*=-.45} // side kickback walls
       if(p.y<-104){p.y=-104;p.vx=p.vy=0;p.down=true} // dropped into the pit
     });
     if(t%3===0)frames.push([ball,...pins].map(o=>[Math.round(o.x*10)/10,Math.round(o.y*10)/10,o.down?1:0]));
@@ -251,11 +243,10 @@ const api={
     const n=r.rounds;
     const[f,ball]=frameAt(u.rolls,n),fresh=!u.standing;
     const hook=Number.isFinite(spin)?Math.max(-1,Math.min(1,spin)):0;
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,u.col,hook);
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,hook);
     u.rolls.push(s.n);
     const cleared=!s.left.length;
     u.streak=cleared&&fresh?(u.streak||0)+1:0;
-    if(u.col===3&&cleared)u.coins=(u.coins||0)+(fresh?30:20); // orange: lucky jackpot coins
     const ev=cleared?(fresh?(u.streak>=3?'TURKEY!':'STRIKE!'):'SPARE!'):s.gut&&!s.n?'GUTTER':'';
     const now=frameAt(u.rolls,n)[0],over=now!==f;
     u.standing=cleared||over?null:s.left;
