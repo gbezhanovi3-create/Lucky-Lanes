@@ -485,6 +485,19 @@ const oldCrash=crash;crash=(pan,n,pw=1,own=false)=>{if(!own){oldCrash(pan,n,pw,o
     for(let i=0;i<n;i++)clack(.45+Math.random()*.7,330+Math.random()*300,.14,.03); // pins settling in the pit
     let max=1;for(let i=0;i<len;i++)max=Math.max(max,Math.abs(d[i]));for(let i=0;i<len;i++)d[i]/=max});
 };
+// rolling rumble: looped low noise that fades by itself if frames stop coming
+let rum=null;
+function rumble(on,x,y){
+  if(!live()||(!on&&!rum))return;
+  if(!rum){const sr=ac.sampleRate,buf=ac.createBuffer(1,sr*2,sr),d=buf.getChannelData(0);let v=0;
+    for(let i=0;i<d.length;i++){v=(v+(Math.random()*2-1)*.06)*.985;d[i]=v*(1+.4*Math.sin(6.283*7*i/sr))} // 7 thumps a second: finger holes turning
+    const src=ac.createBufferSource(),lp=ac.createBiquadFilter(),vol=ac.createGain(),pan=ac.createStereoPanner();
+    src.buffer=buf;src.loop=true;vol.gain.value=0;src.connect(lp).connect(vol).connect(pan).connect(ac.destination);src.start();rum={lp,vol,pan}}
+  const t=ac.currentTime,gut=x<18||x>182,near=Math.max(0,Math.min(1,(350-y)/400)),g_=rum.vol.gain;
+  g_.cancelScheduledValues(t);g_.setTargetAtTime(on?(gut?1:.7)-.25*near:0,t,.04);g_.setTargetAtTime(0,t+.2,.05);
+  rum.lp.frequency.setTargetAtTime(gut?900:380-150*near,t,.05);
+  rum.pan.pan.setTargetAtTime(Math.max(-1,Math.min(1,(x-100)/110)),t,.05);
+}
 const oldThud=thud;thud=k=>{oldThud(k);if(k==='gutter'){tone(300,.3,.15,'sawtooth',.1,200);tone(200,.6,.15,'sawtooth',.4,90)}};
 function cues(a,k){const at=n=>a<n&&k>=n;
   if(at(2)||at(176))tone(90,.45,.2,'square',0,150);
@@ -611,6 +624,7 @@ draw=function(){
   box(0,6,END-2.2,30,12,.1,TH.wall,3);
   for(const l of NBS){
     machine(l.o,l.k||0,l.keep||[],l.pins);
+    if(!l.k)l.pins.forEach(p=>{if(!p.gone)drawPin(l.o,p)});
     if(l.wait<=0){const y=l.b.y;if(y<-92)l.f=(l.f||0)+n;else l.f=0;drawBall(l.o,l.b.x,y,l.col,l.f,(350-y)*K3/.31)}
   }
   // your lane
@@ -654,6 +668,7 @@ draw=function(){
     returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them')}}
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
+  rumble(!!rolling&&!impact&&shown[0][0]>-500&&shown[0][1]>-92,shown[0][0],shown[0][1]);
   if(state&&!frames&&!hold&&state.turn!==turnWas){turnWas=state.turn;if(turnWas===me&&!state.over)notes([880,1175],.12,.2,.1,'sine')} // your turn
   // overlay: aim arrows, hand, scoreboard, celebration
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,C.width,C.height);g.setTransform(K,0,0,K,0,0);

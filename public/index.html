@@ -208,7 +208,8 @@ async function enter(opts){
   es.onerror=e=>{if(e.target===es&&es.readyState===2)recover()};
   es.onmessage=e=>{const old=state;state=JSON.parse(e.data);if(!state.frames&&frames){state.by=old.by;state.ev=old.ev;state.col=old.col;state.pw=old.pw;state.hook=old.hook} // a room update must not disturb a replay
     if(state.frames){emoteWait=0;reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
-    if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
+    if(pending&&launch&&state.by===me&&wind){offX=offY=0}
+    else if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
     else{wind=48;offX=offY=0}
     pending=false;launch=null;party=0;phase='idle'}showLanes();render()};
 }
@@ -329,8 +330,8 @@ function fire(){
   const push=clamp01(Math.log(drag.v/.0005)/Math.log(8)),total=.7*drag.p+.3*push,power=.6+.85*total,hook=drag.s||0;drag=null;
   meter(total,(hook?(hook<0?'↶ ':'↷ ')+'Hook '+Math.round(Math.abs(hook)*100)+'% · ':'')+'Speed ');meterT=setTimeout(()=>$('meter').hidden=true,2500);
   launch={s:hook,x,a,v:6*power*(col===0?1.3:1),n:0,bx:x,by:350};
-  phase='idle';pending=true;wind=0;drop=0;empty=true;[...$('balls').children].forEach(x=>x.setAttribute('aria-pressed',false));
-  api('throw',{x,a,p:power,col,s:hook}).catch(()=>{pending=false;launch=null;reset();render()});
+  phase='idle';pending=true;wind=48;follow=0;drop=0;empty=true;[...$('balls').children].forEach(x=>x.setAttribute('aria-pressed',false));
+  api('throw',{x,a,p:power,col,s:hook}).catch(()=>{pending=false;launch=null;wind=0;reset();render()});
   render();
 }
 $('c').onpointerdown=e=>{
@@ -431,7 +432,8 @@ function poseTick(){
 }
 function tick(){
   clock++;if(!frames)slowK*=.92;if(pickT)pickT--;const pk=bare()?-1:col;if(pk!==pickC){pickC=pk;pickT=pk<0?0:45}neighbourTick();poseTick();
-  if(pending&&launch){launch.n++;const d=Math.min(launch.v*3/ROLL*launch.n,295);launch.bx=Math.max(9,Math.min(191,launch.x+Math.sin(launch.a)*d+hookDrift(launch,launch.n*3/ROLL)));launch.by=350-Math.cos(launch.a)*d;shown[0]=[launch.bx,launch.by,0]}
+  if(pending&&launch&&wind){if(!--wind)follow=30}
+  else if(pending&&launch){launch.n++;const d=Math.min(launch.v*3/ROLL*launch.n,295);launch.bx=Math.max(9,Math.min(191,launch.x+Math.sin(launch.a)*d+hookDrift(launch,launch.n*3/ROLL)));launch.by=350-Math.cos(launch.a)*d;shown[0]=[launch.bx,launch.by,0]}
   const speed=1;
   if(phase==='pos'){t+=speed;x=100+Math.sin(t/28)*65;shown[0]=[x,350,0]}
   if(impact)impact.t++;
@@ -829,33 +831,39 @@ const bareHand=()=>bare()&&!away()&&phase==='idle'&&!frames&&!pending&&!hold&&!s
 let empty=false,wasAway=false;
 const bare=()=>empty&&state?.turn===me;
 const held=()=>state&&!away()&&!bare()&&$('style').value!=='ball'&&!hold&&(released()||(!pending&&(wind>0||(!frames&&!state.over))));
+let swingX=100;
 function swing(){
-  if(!held()&&!bareHand())return;
+  const rel=follow>0&&!wind&&!hold&&$('style').value!=='ball',back=wind>0&&$('style').value!=='ball';
+  if(!rel&&!back&&!held()&&!bareHand())return;
   const u=who();if(!u)return;
-  let X,Y,r;
-  if(released()){const p=P(launch.x,350);r=22*(1+launch.n/60);X=p[0];Y=p[1]-r-launch.n*3}
+  let X,Y,r,tilt=0,al=1;const side=u.lefty?-1:1;
+  if(back){ // backswing (down and toward the camera), then the arm comes forward
+    swingX=shown[0][0];const p=P(swingX,350),q=1-wind/48,s=q<.65?Math.sin(q/.65*Math.PI/2):Math.cos((q-.65)/.35*Math.PI/2);
+    r=22*(1+s*.45);X=p[0]+s*14*side;Y=p[1]-22+s*75;tilt=s*.3*side}
+  else if(rel){ // release: the empty hand follows through and fades
+    const n=30-follow,e=Math.sin(n/30*Math.PI/2),p=P(swingX,350);
+    r=22*(1-.15*e);X=p[0]-e*12*side;Y=p[1]-22-e*95;tilt=-e*.5*side;al=1-Math.max(0,(n-12)/18)}
   else if(!wind&&u.id!==me){const p=P(shown[0][0],350);r=27;X=p[0];Y=p[1]-r+Math.sin(clock/22)*2+pose.pull*34;
     if(pose.ph==='ang'){const keep=[x,a];x=pose.x;a=pose.a;aimArrows();[x,a]=keep}}
-  else if(phase==='idle'&&!wind){X=u.lefty?52:148;r=30;Y=322}
+  else if(phase==='idle'){X=u.lefty?52:148;r=30;Y=322}
   else{const p=P(shown[0][0],shown[0][1]);r=22;X=p[0];Y=p[1]-r;
-    if(drag&&phase==='ang')Y+=drag.p*30;
-    if(wind){const q=Math.sin((1-wind/48)*Math.PI);X+=q*14;Y+=q*40;r*=1+q*.2}}
-  if(pickT&&u.id===me&&phase==='idle'&&!wind&&!frames&&typeof V!=='undefined'&&V){ // the chosen ball rolls off the rack and drops into the hand
+    if(drag&&phase==='ang')Y+=drag.p*30}
+  if(pickT&&!rel&&u.id===me&&phase==='idle'&&!wind&&!frames&&typeof V!=='undefined'&&V){ // the chosen ball rolls off the rack and drops into the hand
     const i=[5,4,3,2,1,0].indexOf(col),w=[2.5,.55,-5.62-i*.45,1],c=k=>V[k]*w[0]+V[k+4]*w[1]+V[k+8]*w[2]+V[k+12],
       sx=(c(0)/c(3)+1)*100,sy=(1-c(1)/c(3))*190,q=1-pickT/45,e=q*q*(3-2*q),R=7+(r*.8-7)*e;
     returnBall(sx+(X-sx)*e,sy+(Y-sy)*e-Math.sin(q*Math.PI)*22,R,ballColor(u),q*16);return}
   const mine=u.id===me&&!state.local,key=(mine?$('gender').value:u.g||'m')+(mine?$('skin').value:u.skin??1);
   const k=r/295,img=IMG[key];
   if(!img?.complete||!img.naturalWidth)return;
-  if(bareHand()){ // same hand, ball taken out of the picture
+  if(rel||bareHand()){ // same hand, ball taken out of the picture
     if(!handCache[key+'e']){const w=Math.min(img.naturalWidth,1150*30/295*K),[c,q]=layer(w,w*1500/1150);q.drawImage(img,0,0,c.width,c.height);
       const z=c.width/690,S=Math.ceil(400*z),im=q.getImageData(0,0,S,S),p=im.data;
       cleanHand(p,S,z);
       q.putImageData(im,0,0);handCache[key+'e']=c}
-    g.save();g.translate(snap(X),snap(Y));if(u.lefty)g.scale(-1,1);g.drawImage(handCache[key+'e'],-333*k,-338*k,1150*k,1500*k);g.restore();return}
+    g.save();g.globalAlpha=al;g.translate(snap(X),snap(Y));g.rotate(tilt);if(u.lefty)g.scale(-1,1);g.drawImage(handCache[key+'e'],-333*k,-338*k,1150*k,1500*k);g.restore();return}
   if(!handCache[key+ballColor(u)]){const w=Math.min(img.naturalWidth,1150*30/295*K),[c,q]=layer(w,w*1500/1150);q.imageSmoothingQuality='high';q.drawImage(img,0,0,c.width,c.height);
     paintBall(q,c,ballColor(u));handCache[key+ballColor(u)]=c}
-  g.save();if(released())g.globalAlpha=1-launch.n/14;g.translate(snap(X),snap(Y));if(u.lefty)g.scale(-1,1);
+  g.save();g.translate(snap(X),snap(Y));g.rotate(tilt);if(u.lefty)g.scale(-1,1);
   {const R=295*k,c=GLOW[ballColor(u)],p=.75+.25*Math.sin(clock/12),h=g.createRadialGradient(0,0,R*.8,0,0,R*1.6);
     h.addColorStop(0,`rgba(${c},${.7*p})`);h.addColorStop(1,`rgba(${c},0)`);g.fillStyle=h;g.beginPath();g.arc(0,0,R*1.6,0,7);g.fill()}
   g.drawImage(handCache[key+ballColor(u)],-333*k,-338*k,1150*k,1500*k);g.restore();
