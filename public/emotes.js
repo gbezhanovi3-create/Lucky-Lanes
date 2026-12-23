@@ -16,10 +16,11 @@ function rig(k){ // split a picture into a body and its arms, once
 }
 for(const k in ART){IMG[k]=new Image();IMG[k].src=ART[k]}
 const cv=document.createElement('canvas'),g=cv.getContext('2d');
-cv.style.cssText='position:fixed;pointer-events:none;z-index:5;display:none';document.body.append(cv);
+cv.style.cssText='position:fixed;touch-action:none;z-index:5;display:none';document.body.append(cv);
 const WORDS={strike:['WOW!\nSTRIKE!','AMAZING!'],spare:['GREAT!','SUPER SPARE!'],good:['NICE!','GOOD SHOT!'],win:['YOU WIN!','CHAMPION!'],
   meh:['HMM…','NOT BAD…'],gutter:['OOPS…','OH NO…'],lose:['NEXT TIME!']};
-let cur=null,rolling=null,wasOver=false;
+let cur=null,rolling=null;
+cv.addEventListener('pointerdown',e=>{e.preventDefault();cur=null;emoteWait=0;cv.style.display='none'});
 function show(mood,u,ms){
   const mine=u.id===me,fem=(mine?$('gender').value:u.g)==='f',sad=/meh|gutter|lose/.test(mood),w=WORDS[mood];
   let word=w[Math.random()*w.length|0];if(mood==='gutter')word=fem?'OOPS…':'OH NO…';if(mood==='strike')word=fem?'AMAZING!':'WOW!\nSTRIKE!';
@@ -62,6 +63,7 @@ function draw(now){
   if(big)for(let i=0;i<14;i++){const q=(t*.8+i*.137)%1;g.fillStyle=`hsl(${i*47},95%,62%)`;g.save();g.translate((i*.618%1)*W,q*H);g.rotate(t*5+i);g.fillRect(-4,-6,8,12);g.restore()}
   // the word pops in above the head
   const lines=word.split('\n'),fs=Math.min(46,W/9),z=back(Math.min(1,Math.max(0,t-.15)/.4));
+  g.font='600 15px system-ui';g.textAlign='center';g.fillStyle='#fffa';g.fillText('TAP TO SKIP ›',W/2,H-22);
   g.save();g.translate(W/2,floor-h-h*.13-fs*.3);g.scale(z,z);g.textAlign='center';g.font=`900 ${fs}px Bungee,system-ui`;g.lineJoin='round';
   lines.forEach((s,i)=>{const y=(i-lines.length+1)*fs;g.lineWidth=9;g.strokeStyle=sad?'#3b1d3f':'#6b2a08';g.strokeText(s,0,y,W-20);
     g.fillStyle=sad?(fem?'#ff9ab0':'#fff0dc'):(fem?'#ff5fae':'#ffd23f');g.fillText(s,0,y,W-20)});
@@ -69,16 +71,16 @@ function draw(now){
 }
 function loop(now){
   requestAnimationFrame(loop);
-  if(!state||$('game').hidden){cur=rolling=null;wasOver=false}
+  if(!state||$('game').hidden){cur=rolling=null}
   else{
     const player=id=>state.players.find(p=>p.id===id);
     if(frames){rolling={u:player(state.by),ev:state.ev||'',last:frames[frames.length-1],start:frames[0]};cur=null}
     else if(rolling){
       const{u,ev,last,start}=rolling;rolling=null;
       const n=last.filter((p,i)=>i&&p[2]&&!start[i]?.[2]).length;
-      if(u)show(/STRIKE|TURKEY/.test(ev)?'strike':/SPARE/.test(ev)?'spare':/GUTTER/.test(ev)||!n?'gutter':n>=7?'good':'meh',u,3000);
+      const strike=/STRIKE|TURKEY/.test(ev),miss=!strike&&(/GUTTER/.test(ev)||!n);
+      if(u&&(strike||miss))show(strike?'strike':'gutter',u,3000);else emoteWait=0; // other throws go straight to the ball return
     }
-    if(state.over&&!wasOver&&!frames&&player(me)){wasOver=true;show(state.over.scores?.[0]?.id===me?'win':'lose',player(me),4000)}
     if(!state.over)wasOver=false;
   }
   if(cur&&now-cur.t0<cur.ms)draw(Math.max(now,cur.t0));else cv.style.display='none';
