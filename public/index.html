@@ -266,6 +266,12 @@ COLORS.forEach((c,n)=>{const b=Object.assign(document.createElement('button'),{a
 // tap to start, tap to lock, then pull down like a slingshot and let go
 let drag=null;
 const canAct=()=>state&&!state.over&&state.turn===me&&!frames&&!pending&&!emoteWait;
+// tap to skip the pinsetter and the ball return
+const skippable=()=>!!state&&!frames&&!pending&&!emoteWait&&(hold>0||(!!ret&&ret.t<270));
+function skipWait(){
+  if(hold){hold=0;reset();drop=0;if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}
+  ret=null;party=0;render();
+}
 // Swing like a real throw: slide left/right to aim, pull back, push forward.
 // Speed = how far you pulled (70%) + how fast you pushed (30%). The bar shows it.
 const clamp01=v=>Math.max(0,Math.min(1,v));
@@ -296,6 +302,7 @@ function fire(){
   render();
 }
 $('c').onpointerdown=e=>{
+  if(e.isPrimary&&skippable()){skipWait();return}
   if(!e.isPrimary||!canAct()||away()||bare())return;
   e.target.setPointerCapture(e.pointerId);
   drag={x:e.clientX,y:e.clientY,a0:a,p:0,deep:0,ok:false,aiming:phase==='ang'};
@@ -983,6 +990,7 @@ function draw(){
     if(clock%16<8){g.fillStyle='#ffffff18';g.fillRect(0,0,200,380)}
     bits.forEach((b,i)=>{if(low&&i%3)return;g.fillStyle=b.c;g.fillRect(b.x,b.y,3,5)});
   }
+  if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.lineWidth=2.5;g.strokeStyle='#000a';g.strokeText('TAP TO SKIP ›',100,372);g.fillStyle='#fffc';g.fillText('TAP TO SKIP ›',100,372)}
 }
 let last=0,acc=0;
 function label(){$('gfx').textContent='Graphics: '+(low?'Low':'High')+(fps&&!$('game').hidden?' ('+fps+' fps)':'')}
