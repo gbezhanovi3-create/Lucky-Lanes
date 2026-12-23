@@ -175,7 +175,7 @@ async function enter(opts){
   es.addEventListener('chat',onChat);
   es.addEventListener('aim',e=>{peer={...JSON.parse(e.data),at:clock}});
   es.onerror=e=>{if(e.target===es&&es.readyState===2)recover()};
-  es.onmessage=e=>{const old=state;state=JSON.parse(e.data);if(!state.frames&&frames){state.by=old.by;state.ev=old.ev;state.col=old.col} // a room update must not disturb a replay
+  es.onmessage=e=>{const old=state;state=JSON.parse(e.data);if(!state.frames&&frames){state.by=old.by;state.ev=old.ev;state.col=old.col;state.pw=old.pw} // a room update must not disturb a replay
     if(state.frames){reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
     if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
     else{wind=48;offX=offY=0}
@@ -398,14 +398,15 @@ function tick(){
     const i=Math.floor(f),k=f-i,p=frames[i],q=frames[i+1]||p;
     shown=p.map((o,n)=>[o[0]+(q[n][0]-o[0])*k,o[1]+(q[n][1]-o[1])*k,o[2]]);
     shown[0][0]+=offX;shown[0][1]+=offY;offX*=.85;offY*=.85;
-    const slow=/STRIKE|TURKEY/.test(state.ev)&&fall.length;
-    if(wind){if(!--wind)follow=30}else f+=slow?1/16:1/ROLL;
+    // only a soft throw eases off at the end; a hard one keeps its speed into the pins
+    const soft=(state.pw||1)<.9&&shown[0][1]<60;
+    if(wind){if(!--wind)follow=30}else f+=(soft?.6:1)/ROLL;
     if(f>=frames.length){ret={t:-50,col:ballColor(who())};sink=Math.max(sink,1);frames=null;hold=200;celebrate();render()}
   }else if(hold){
     if((hold-=2)===100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
     if(!hold){reset();drop=0;if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}
   }
-  const dt=frames&&!wind&&/STRIKE|TURKEY/.test(state.ev)&&fall.length?1/3:1; // pins slow down with the replay
+  const dt=(state?.pw||1)>1.15?1.6:(state?.pw||1)<.9?.55:1; // pins fall as hard as the throw
   shown.forEach((o,i)=>{
     if(!o[2])return;
     if(!i){if(!fall[0]){const[X,Y]=P(o[0],o[1]);burst(X,Y-12,6,'#fff4cf');fall[0]=1}return}
@@ -418,7 +419,7 @@ function tick(){
   if(follow)follow--;
   // the side canal advances on the game clock so it looks the same on every screen
   if((frames||pending)&&!wind&&(shown[0][0]<20||shown[0][0]>180)){if(!gutT++)thud('gutter')}
-  if((frames||pending)&&shown[0][1]<-100){if(!sink++)setTimeout(()=>thud('pit'),280)}else if(sink)sink++;
+  if((frames||pending)&&shown[0][1]<-100){if(!sink)setTimeout(()=>thud('pit'),280);sink+=(state?.pw||1)<.9?.5:1}else if(sink)sink+=(state?.pw||1)<.9?.5:1;
   if(ret&&++ret.t>230)ret=null;
   if(party&&party%22===0&&/STRIKE|TURKEY/.test(word))burst(30+Math.random()*140,50+Math.random()*120,35);
   sparks.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.08;s.life--});sparks=sparks.filter(s=>s.life>0);

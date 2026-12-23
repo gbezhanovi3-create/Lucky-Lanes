@@ -61,7 +61,7 @@ const mul=(a,b)=>{const o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[
 function R(x,z,t){const c=Math.cos(t),s=Math.sin(t),k=1-c;return[x*x*k+c,z*s,x*z*k,0,-z*s,c,x*s,0,x*z*k,-x*s,z*z*k+c,0,0,0,0,1]}
 function put(me,M,c,m=0){gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5126,false,24,0);gl.vertexAttribPointer(an,3,5126,false,24,12);gl.uniformMatrix4fv(uM,false,M);gl.uniform3fv(uc,c);gl.uniform1i(um,m);gl.drawArrays(4,0,me.n)}
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
-const K3=1/40,wx=x=>(x-100)*K3,EXTRA=20,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/270)),END=wz(-92);
+const K3=1/40,wx=x=>(x-100)*K3,EXTRA=20,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/322)),END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
 const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,yr:0,mark:null,hit:false,gone:!up});
 function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3;b.hit=true;b.dx=vx/v+(Math.random()-.5)*.5;b.dy=vy/v+(Math.random()-.5)*.5;b.w=.02+v*.03;b.rv=(Math.random()-.5)*(.12+v*.05);b.yr=(Math.random()-.5)*.09;b.vh=v>1.5?(v-1.5)*.011*(.5+Math.random()):0}
@@ -231,6 +231,7 @@ neighbourTick=function(){
   }
 };
 let mine=SPOTS.map((_,i)=>body(i)),last=0,fallT=0,roll=0,camZ=0,keep=null,leanX=0,shake=0,landed=false;
+const gutE={};
 function drawBall(o,x,y,col,fall,spin,rest){
   const r=.31,over=y<-92;let h=r,z=wz(y);
   // the ball leaves the hand in the air, drops onto the lane and takes one small bounce
@@ -238,7 +239,9 @@ function drawBall(o,x,y,col,fall,spin,rest){
   spin=(wz(350)-z)/r;
   if(!over&&x>=18&&x<=182)decal(o+wx(x),z,0,.38,.38,.6); // shadow
   if(over){z=Math.max(wz(-128),END-Math.min(fall,30)*.045);h=r-.0045*fall*fall}
-  if(x<18||x>182){x=x<100?9:191;h-=.14}
+  // slide over the edge and down into the side canal a little at a time
+  const inGut=x<20||x>180;gutE[o]=inGut?Math.min(1,(gutE[o]||0)+.05):0;
+  if(inGut){const e=gutE[o]*gutE[o]*(3-2*gutE[o]),chan=x<100?9:191;x+=(chan-x)*e;h-=.14*e}
   if(h<-2)return;
   const c=COLORS[col]?hex(COLORS[col]):[.17,.37,.78],M=mul(T(o+wx(x),h,z),R(.94,.34,-spin)); // tilted axis = hook spin
   put(BALL,mul(M,S(r,r,r)),c,10+(col||0));
@@ -315,7 +318,7 @@ function ballFx(on,col){
   waves=waves.filter(w=>w.t<28);
   g.shadowColor=c;g.shadowBlur=low?0:8;
   const pts=trail3.map(([tx,ty],i)=>{const[X,Y,s]=P(tx,ty);return[X,Y-12*s,s,i]}).filter(p=>p[2]>0&&p[2]<4);
-  if(col!==4)for(let i=1;i<pts.length;i++){g.globalAlpha=1-i/pts.length;line([pts[i-1],pts[i]].map(p=>[p[0],p[1]]),c,pts[i][2]*16*(1-i/pts.length));if(col===0)line([pts[i-1],pts[i]].map(p=>[p[0],p[1]]),'#fff',pts[i][2]*5)}
+  if(col!==4)for(let i=1;i<pts.length;i++){g.globalAlpha=1-i/pts.length;line([pts[i-1],pts[i]].map(p=>[p[0],p[1]]),c,pts[i][2]*9*(1-i/pts.length));if(col===0)line([pts[i-1],pts[i]].map(p=>[p[0],p[1]]),'#fff',pts[i][2]*5)}
   if(col===2)for(const q of[0,3.14])for(let i=1;i<pts.length;i++){g.globalAlpha=1-i/pts.length;line([i-1,i].map(k=>[pts[k][0]+Math.sin(k*.8-age*.4+q)*16*pts[k][2],pts[k][1]+Math.cos(k*.8-age*.4+q)*5*pts[k][2]]),'#b6ff6a',1.3)}
   if(live){const[X,Y0,s]=P(x,y),r=25*s,Y=Y0-r;
     if(col===0||col===2)for(let k=0;k<3;k++){let a=R()*7;g.globalAlpha=.9;line([0,1,2,3].map(j=>{a+=(R()-.5)*.7;const d=r*(1+j*.3);return[X+Math.cos(a)*d,Y+Math.sin(a)*d]}),col?'#c8ff8a':'#e8fdff',1)}
@@ -326,10 +329,12 @@ function ballFx(on,col){
     if(col===3){for(let i=0;i<8;i++){const d=i%2?p.s*.4:p.s*1.6;g.lineTo(p.x+Math.cos(i*.785)*d,p.y+Math.sin(i*.785)*d)}}
     else if(col===5)g.rect(p.x,p.y,p.s*1.3,p.s*.7);else g.arc(p.x,p.y,col===4?p.s*(3-p.life/15):p.s,0,7);g.fill()});
   parts=parts.filter(p=>p.life>0);
+  if(live){const[X,Y,s]=P(x,y);if(s>0&&s<4){const r=25*s,h=g.createRadialGradient(X,Y-r,r*.8,X,Y-r,r*1.25);h.addColorStop(0,'#000');h.addColorStop(1,'#0000');
+    g.globalCompositeOperation='destination-out';g.globalAlpha=1;g.shadowBlur=0;g.fillStyle=h;g.beginPath();g.arc(X,Y-r,r*1.25,0,7);g.fill();g.globalCompositeOperation='source-over'}}
   // two ability badges: fade in on release, gone before the pins
   const al=Math.min(1,age/12,(y-70)/60);
   if(live&&al>0){const[X,Y]=P(x,y);g.font='bold 6px Outfit,system-ui';g.textAlign='center';g.textBaseline='middle';
-    [FX[col][1],FX[col][2]].forEach((t,i)=>{const w=g.measureText(t).width+10,bx=Math.max(3+w/2,Math.min(197-w/2,X+(i?44:-44))),by=Math.max(100,Math.min(352,Y-(i?14:38)));
+    [FX[col][1],FX[col][2]].forEach((t,i)=>{const w=g.measureText(t).width+10,bx=Math.max(3+w/2,Math.min(197-w/2,X+(i?52:-52))),by=Math.max(100,Math.min(352,Y-(i?14:38)));
       g.globalAlpha=al;g.fillStyle='#0b0e1fe6';g.beginPath();g.rect(bx-w/2,by-6,w,12);g.fill();g.strokeStyle=c;g.lineWidth=1;g.stroke();g.fillStyle='#fff';g.fillText(t,bx,by+.5)})}
   g.restore();
 }
