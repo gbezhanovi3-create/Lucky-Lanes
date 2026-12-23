@@ -1,7 +1,24 @@
 // Lucky Lanes online server. No dependencies.
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const users=new Map(),rooms=new Map();
-const T=[[7,1.3],[9,2],[10,4]];
+// profiles (best score, coins, shop items) are kept in a JSON file so they survive a restart
+const DB=process.env.DATA_FILE||path.join(__dirname,'data.json'),profiles=new Map();
+try{for(const[k,v]of Object.entries(JSON.parse(fs.readFileSync(DB,'utf8'))))profiles.set(k,v)}catch(e){if(e.code!=='ENOENT'){console.error('Cannot read '+DB,e.message);process.exit(1)}}
+function saveDB(){try{fs.writeFileSync(DB+'.tmp',JSON.stringify(Object.fromEntries(profiles)));fs.renameSync(DB+'.tmp',DB)}catch(e){console.error('Save failed',e.message)}}
+function profile(u){let p=profiles.get(u.key);if(!p){p={name:u.name,best:null,coins:0,owned:[],trail:''};profiles.set(u.key,p)}return p}
+const SHOP={gold:30,ice:60,rainbow:100,fire:150};
+const wallet=p=>({coins:p.coins,owned:p.owned,trail:p.trail,best:p.best,prices:SHOP});
+// computer difficulty
+function botShot(r,p){
+  const R=(a,b)=>a+Math.random()*(b-a);
+  if(r.level==='easy')return{x:R(60,140),a:R(-.11,.11),p:R(.7,1.1),col:p.next};
+  if(r.level!=='hard')return{x:R(88,112),a:R(-.04,.04),p:1,col:p.next};
+  let best=null,top=-1;
+  for(let i=0;i<16;i++){const c={x:R(65,135),a:R(-.09,.09),p:R(.8,1.45),col:p.next};let n=0;
+    for(let k=0;k<3;k++)n+=simulate(c.x,c.a,false,p.standing,c.p,c.col).n;
+    if(n>top){top=n;best=c}}
+  return best;
+}
 
 const botPicks=[];
 function botLook(){
@@ -20,7 +37,7 @@ function result(players,n){
   const all=players.map(p=>[p.name,score(p.rolls,n)]),best=Math.max(...all.map(p=>p[1])),top=all.filter(p=>p[1]===best);
   return all.length<2?'FINAL '+best:top.length>1?'DRAW '+best:top[0][0]+' WINS '+best;
 }
-function simulate(x,a,hard,keep,power=1,col=0){
+function simulate(x,a,hard,keep,power=1,col=0,spin=0){
   if(col===0)power*=1.3; // blue: lightning boost
   let blasted=false;
   const raw=power,drag=raw>1.15?.972:raw<.9?.945:.96; // hard throws scatter pins further, soft ones topple them
@@ -28,7 +45,8 @@ function simulate(x,a,hard,keep,power=1,col=0){
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:28-r*28,vx:0,vy:0,r:7,m:1,down:false});
   pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
   a+=(Math.random()-.5)*(hard?.14:.03);
-  const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:col===4?14:4,gut:false},frames=[]; // black is heavy: it ploughs through
+  const ball={x,y:350,vx:Math.sin(a)*6*power,vy:-Math.cos(a)*6*power,r:13,m:col===4?14:4,gut:false},frames=[];
+  ball.vx-=spin*1.2*power; // black is heavy: it ploughs through
   const hit=(p,q)=>{
     let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=p.r+q.r-d;
     if(o<=0||!d)return;
@@ -40,6 +58,7 @@ function simulate(x,a,hard,keep,power=1,col=0){
   };
   for(let t=0;t<230;t++){
     if(!ball.gut){
+      if(spin&&ball.y<260&&ball.y>-60)ball.vx+=spin*.11*power*power; // hook: the ball bends the way the finger moved
       if(col===4&&ball.y<260&&ball.y>-60)ball.vx-=a*.04; // black: phantom curve
       if(col===2)pins.forEach(p=>{const dx=ball.x-p.x;if(!p.down&&p.x>-500&&Math.abs(p.y-ball.y)<70&&Math.abs(dx)<70)p.x+=Math.sign(dx)*Math.min(.6,Math.abs(dx))}); // green: magnet
     }
@@ -84,9 +103,9 @@ function agree(r){
 }
 
 const view=r=>({theme:r.theme,picking:!!r.picking,code:r.code,canChat:!r.open&&!r.solo,rounds:r.rounds,over:r.over||null,turn:r.players[r.turn]?.id,
-  players:r.players.map(u=>({id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,next:u.next,rolls:u.rolls,standing:u.standing,again:!!u.again,pick:u.pick||null})),
+  local:!!r.local,level:r.level,players:r.players.map(u=>({trail:u.trail||'',local:!!u.local,id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,next:u.next,rolls:u.rolls,standing:u.standing,again:!!u.again,pick:u.pick||null})),
   log:r.log,
-  top:[...users.values()].filter(u=>u.best!=null).sort((a,b)=>b.best-a.best).slice(0,10).map(u=>({name:u.name,best:u.best}))});
+  top:[...profiles.values()].filter(u=>u.best!=null).sort((a,b)=>b.best-a.best).slice(0,10).map(u=>({name:u.name,best:u.best}))});
 function send(r,extra){
   const msg=`data: ${JSON.stringify({...view(r),...extra})}\n\n`;
   r.players.forEach(u=>u.res?.write(msg));
@@ -97,6 +116,14 @@ function finish(r){
   if(r.over||!r.players.length||!r.players.every(p=>done(r,p)))return;
   const scores=r.players.map(p=>({id:p.id,name:p.name,score:score(p.rolls,r.rounds),coins:p.coins||0})).sort((a,b)=>b.score-a.score);
   r.over={text:result(r.players,r.rounds),scores};
+  r.players.forEach(p=>{
+    if(!p.key||p.bot)return;
+    const d=profile(p),mine=score(p.rolls,r.rounds),won=!r.local&&r.players.length>1&&scores[0].id===p.id&&scores[1].score<mine;
+    const earned=(p.coins||0)+Math.floor(mine/5)+(won?10:0);
+    d.coins+=earned;d.name=p.name;
+    scores.find(s=>s.id===p.id).coins=earned;
+  });
+  saveDB();
   r.players.forEach(p=>p.again=false);
 }
 // a new game starts once every person still in the room has tapped "Play again"
@@ -118,7 +145,7 @@ function arm(r){
   const p=r.players[r.turn];
   if(p?.bot)p.next=crypto.randomInt(6); // chosen now, so the aimed ball is the thrown ball
   if(p?.bot)r.timer=setTimeout(()=>{
-    try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,col:p.next},p)}
+    try{api.throw(botShot(r,p),p)}
     catch{next(r);send(r)}
   },22000); // leaves time to watch the computer get ready
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
@@ -127,6 +154,7 @@ function leave(u){
   const r=rooms.get(u.room);if(!r)return;
   const i=r.players.indexOf(u);if(i<0)return;
   r.players.splice(i,1);u.room=null;
+  for(let k=r.players.length-1;k>=0;k--)if(r.players[k].owner===u.id){r.players.splice(k,1);if(k<r.turn)r.turn--;}
   if(!r.players.some(p=>!p.bot)){clearTimeout(r.timer);rooms.delete(r.code);return}
   if(i<r.turn)r.turn--;
   r.turn%=r.players.length;
@@ -159,7 +187,7 @@ const api={
   again(d,u){
     const r=rooms.get(u.room);
     if(!r)throw'This room has closed.';
-    if(r.over){u.again=true;rematch(r);send(r)}
+    if(r.over){u.again=true;r.players.forEach(p=>{if(p.owner===u.id)p.again=true});rematch(r);send(r)}
     return{};
   },
   // live chat: private rooms only, so strangers from "Play with anyone" can't message you
@@ -175,10 +203,21 @@ const api={
     r.players.forEach(p=>p.res?.write(`event: chat\ndata: ${JSON.stringify({msg:m})}\n\n`));
     return{};
   },
-  login({name}){
+  shop({buy,equip},u){
+    const d=profile(u);
+    if(buy!==undefined){
+      if(!Object.hasOwn(SHOP,buy))throw'No such item.';
+      if(!d.owned.includes(buy)){if(d.coins<SHOP[buy])throw'Not enough coins.';d.coins-=SHOP[buy];d.owned.push(buy);d.trail=buy;saveDB()}
+    }
+    if(equip!==undefined){if(equip!==''&&!d.owned.includes(equip))throw'You do not own this.';d.trail=equip;saveDB()}
+    u.trail=d.trail;const r=rooms.get(u.room);if(r)send(r);
+    return wallet(d);
+  },
+  login({name,key}){
+    if(!/^[0-9a-f-]{36}$/.test(key||''))key=crypto.randomUUID();
     const token=crypto.randomUUID(),id=crypto.randomUUID().slice(0,8);
-    users.set(token,{id,name:String(name||'Player').slice(0,12),room:null});
-    return{token,id};
+    users.set(token,{id,key,name:String(name||'Player').slice(0,12),room:null,trail:profiles.get(key)?.trail||''});
+    return{token,id,key};
   },
   leave(d,u){leave(u);return{}},
   pick({theme},u){
@@ -189,15 +228,18 @@ const api={
     if(THEME_IDS.includes(theme))u.pick=theme;
     agree(r);send(r);return{};
   },
-  join({code,open,bot,g,skin,lefty,name,rounds,theme},u){
+  join({code,open,bot,local,name2,key2,level,g,skin,lefty,name,rounds,theme},u){
     if(name!==undefined)u.name=String(name).trim().slice(0,12)||'Player'; // the name can change between games
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0,coins:0,again:false});
-    const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot,[1,5].includes(rounds)?rounds:10); // whoever creates the room picks the length
+    const alone=!!bot||!!local;const r=join(u,alone?'':String(code||'').trim().toUpperCase(),!alone&&!!open,alone,[1,5].includes(rounds)?rounds:10); // whoever creates the room picks the length
     r.theme=r.theme||(THEME_IDS.includes(theme)?theme:'classic');u.pick=null;
     if(r.players.length===1)startPick(r); // a new table: ask for the lane
-    if(bot){r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
-  throw({x,a,col,p},u){
+    if(local){r.local=true;r.players.push({id:u.id+'b',owner:u.id,local:true,name:String(name2||'').trim().slice(0,12)||'Player 2',g:u.g==='m'?'f':'m',skin:u.skin,lefty:false,rolls:[],room:r.code});
+      const q=r.players[r.players.length-1];if(/^[0-9a-f-]{36}$/.test(key2||'')&&key2!==u.key){q.key=key2;q.trail=profiles.get(key2)?.trail||''}}
+    if(bot){r.level=['easy','medium','hard'].includes(level)?level:'medium';r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
+  throw({x,a,col,p,s:spin},u){
     const r=rooms.get(u.room);
+    if(r&&r.players[r.turn]?.owner===u.id)u=r.players[r.turn]; // second player on the same phone
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
     if(r.picking)throw'Choose the lane first.';
     if(Date.now()<r.busy)throw'Wait for the ball to stop.';
@@ -208,7 +250,8 @@ const api={
     const thrown=u.col;u.next=thrown;
     const n=r.rounds;
     const[f,ball]=frameAt(u.rolls,n),fresh=!u.standing;
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,u.col);
+    const hook=Number.isFinite(spin)?Math.max(-1,Math.min(1,spin)):0;
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,u.col,hook);
     u.rolls.push(s.n);
     const cleared=!s.left.length;
     u.streak=cleared&&fresh?(u.streak||0)+1:0;
@@ -217,8 +260,8 @@ const api={
     const now=frameAt(u.rolls,n)[0],over=now!==f;
     u.standing=cleared||over?null:s.left;
     r.log=[{name:u.name,n:s.n},...r.log].slice(0,10);
-    if(over&&n===10&&now>=n)u.best=Math.max(u.best||0,score(u.rolls));
-    r.busy=Date.now()+5000;if(over&&now>=n)finish(r);if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id,col:thrown,pw:Number.isFinite(p)?p:1});
+    if(over&&n===10&&now>=n&&u.key&&!u.bot){const d=profile(u);d.name=u.name;d.best=Math.max(d.best||0,score(u.rolls));saveDB()}
+    r.busy=Date.now()+5000;if(over&&now>=n)finish(r);if(over)next(r);else arm(r);send(r,{hook,frames:s.frames,ev,by:u.id,col:thrown,pw:Number.isFinite(p)?p:1});
     return{};
   }
 };
@@ -257,7 +300,7 @@ http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':fs.statSync(path.join(dir,name)).size});
     return fs.createReadStream(path.join(dir,name)).pipe(res);
   }
-  const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/emotes.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
+  const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/emotes.js':'text/javascript','/extras.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
