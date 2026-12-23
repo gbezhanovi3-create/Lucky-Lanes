@@ -71,8 +71,20 @@ function simulate(x,a,hard,keep,power=1,col=0){
     left:pins.map((p,i)=>i).filter(i=>!pins[i].down&&(!keep||keep.includes(i)))};
 }
 
-const view=r=>({code:r.code,canChat:!r.open&&!r.solo,rounds:r.rounds,over:r.over||null,turn:r.players[r.turn]?.id,
-  players:r.players.map(u=>({id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,next:u.next,rolls:u.rolls,standing:u.standing,again:!!u.again})),
+const THEME_IDS=['classic','winter','space','city'];
+// in a private room with a friend, only the host (the room's creator) chooses the lane
+function startPick(r){
+  r.players.forEach(p=>p.pick=null);r.picking=true;
+  clearTimeout(r.timer);r.timer=setTimeout(()=>{endPick(r);send(r)},60000); // no agreement: keep the lane
+}
+function endPick(r,theme){r.theme=theme||r.theme;r.picking=false;arm(r)}
+function agree(r){
+  const t=r.players[0]?.pick; // players[0] is the host
+  if(r.picking&&t)endPick(r,t);
+}
+
+const view=r=>({theme:r.theme,picking:!!r.picking,code:r.code,canChat:!r.open&&!r.solo,rounds:r.rounds,over:r.over||null,turn:r.players[r.turn]?.id,
+  players:r.players.map(u=>({id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,next:u.next,rolls:u.rolls,standing:u.standing,again:!!u.again,pick:u.pick||null})),
   log:r.log,
   top:[...users.values()].filter(u=>u.best!=null).sort((a,b)=>b.best-a.best).slice(0,10).map(u=>({name:u.name,best:u.best}))});
 function send(r,extra){
@@ -100,6 +112,7 @@ function next(r){
   arm(r);
 }
 function arm(r){
+  if(r.picking)return; // turns wait while the lane is being chosen
   clearTimeout(r.timer);
   if(r.over)return;
   const p=r.players[r.turn];
@@ -117,6 +130,7 @@ function leave(u){
   if(!r.players.some(p=>!p.bot)){clearTimeout(r.timer);rooms.delete(r.code);return}
   if(i<r.turn)r.turn--;
   r.turn%=r.players.length;
+  if(r.players.length<2)r.picking=false;else agree(r);
   if(r.over)rematch(r);else finish(r);
   arm(r);send(r);
 }
@@ -167,14 +181,25 @@ const api={
     return{token,id};
   },
   leave(d,u){leave(u);return{}},
-  join({code,open,bot,g,skin,lefty,name,rounds},u){
+  pick({theme},u){
+    const r=rooms.get(u.room);
+    if(!r||r.open||r.solo||r.players.length<2)throw'Invite a friend first.';
+    if(r.players[0]!==u)throw'Only the host chooses the lane.';
+    if(!r.picking)startPick(r);
+    if(THEME_IDS.includes(theme))u.pick=theme;
+    agree(r);send(r);return{};
+  },
+  join({code,open,bot,g,skin,lefty,name,rounds,theme},u){
     if(name!==undefined)u.name=String(name).trim().slice(0,12)||'Player'; // the name can change between games
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0,coins:0,again:false});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot,[1,5].includes(rounds)?rounds:10); // whoever creates the room picks the length
+    r.theme=r.theme||(THEME_IDS.includes(theme)?theme:'classic');u.pick=null;
+    if(!r.open&&!r.solo&&r.players.length>1)startPick(r);
     if(bot){r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,col,p},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u)throw'It is not your turn.';
+    if(r.picking)throw'Choose the lane first.';
     if(Date.now()<r.busy)throw'Wait for the ball to stop.';
     if(!Number.isFinite(x)||!Number.isFinite(a))throw'Bad throw.';
     if(r.over||done(r,u))throw'The game is over.';
