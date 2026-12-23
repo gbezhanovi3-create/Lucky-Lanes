@@ -7,7 +7,7 @@ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShade
 gl.attachShader(pr,sh(35633,`attribute vec3 p,n;uniform mat4 V,M;varying vec3 N,L,W;void main(){L=p;vec4 w=M*vec4(p,1.);W=w.xyz;N=mat3(M)*n;gl_Position=V*w;}`));
 gl.attachShader(pr,sh(35632,`#define END_Z -31.05
 #define LEN_Z 35.05
-precision mediump float;uniform vec3 c,E;uniform int m;uniform float al;uniform sampler2D tx;varying vec3 N,L,W;
+precision mediump float;uniform vec3 c,E,fg;uniform int m;uniform float al;uniform sampler2D tx;varying vec3 N,L,W;
 void main(){vec3 n=normalize(N),b=c,v=normalize(E-W),l=normalize(vec3(.3,1.,.4));float s=.15,q=40.;
 float lx=mod(W.x+2.6,5.2)-2.6,gloss=0.;
 if(m==1){b=texture2D(tx,vec2(lx/4.1+.5,(W.z-END_Z)/LEN_Z)).rgb;s=.12;q=60.;
@@ -40,7 +40,7 @@ if(m==7){float d=length(L.xz);o=c;a=al*smoothstep(.7,.8,d)*(1.-smoothstep(.9,1.,
 if(m==8){o=c;a=al*(.25+.75*L.y);}
 if(m==6){o=vec3(.09,.04,.01);a=al*(1.-smoothstep(.3,1.,length(L.xz)));}
 if(m==8)o=c; // neon: glows by itself
-gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(40.,62.,length(E-W))),a);}`));
+gl_FragColor=vec4(mix(o,fg,smoothstep(40.,62.,length(E-W))),a);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
 const U=k=>gl.getUniformLocation(pr,k),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
 gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
@@ -175,9 +175,71 @@ function laneTexture(){
   for(let k=0;k<2600;k++){q.fillStyle=rnd()<.5?'#ffffff14':'#3a1c0612';q.fillRect(rnd()*W,rnd()*H,1,1+rnd()*7)}
   return c;
 }
-{const t=gl.createTexture();gl.bindTexture(3553,t);gl.texImage2D(3553,0,6408,6408,5121,laneTexture());gl.generateMipmap(3553);
+const laneTex=gl.createTexture();{gl.bindTexture(3553,laneTex);gl.texImage2D(3553,0,6408,6408,5121,laneTexture());gl.generateMipmap(3553);
   gl.texParameteri(3553,10241,9987);gl.texParameteri(3553,10242,33071);gl.texParameteri(3553,10243,33071);
   const x=gl.getExtension('EXT_texture_filter_anisotropic');if(x)gl.texParameterf(3553,x.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
+// lane themes: wood tint, fog, sky, back wall, neon trim and falling particles
+const THEMES={
+  classic:{fog:[.03,.02,.07],sky:[.04,.02,.1],wall:[.09,.06,.18],trim:null},
+  winter:{tint:['#cfe8ff',.38],fog:[.05,.09,.18],sky:[.06,.11,.22],wall:[.07,.13,.27],trim:[[1,.2,.25],[.2,.9,.45]],flake:'#ffffff'},
+  space:{tint:['#0c0838',.78],fog:[.008,.005,.03],sky:[.008,.005,.03],wall:[.015,.01,.05],trim:[[.6,.3,1],[.2,.9,1]],flake:'#cfd8ff'},
+  city:{tint:['#35085a',.68],fog:[.09,.02,.1],sky:[.13,.03,.14],wall:[.16,.04,.17],trim:[[1,.2,.7],[.15,1,.95]]}};
+let themeId='classic',TH=THEMES.classic;
+function applyTheme(){
+  const v=$('theme').value;if(v===themeId||!THEMES[v])return;themeId=v;TH=THEMES[v];
+  const c=laneTexture(),q=c.getContext('2d'),W=c.width,H=c.height;
+  let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const X=x=>(x/4.1+.5)*W,Z=z=>(z-END)/LEN*H;
+  // each theme paints its own surface over the wood
+  const base=(cols,al)=>{const gr=q.createLinearGradient(0,0,W,0);cols.forEach((k,i)=>gr.addColorStop(i/(cols.length-1),k));q.globalAlpha=al;q.fillStyle=gr;q.fillRect(0,0,W,H);q.globalAlpha=1};
+  const blob=(x,y,r,col)=>{const gr=q.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,col);gr.addColorStop(1,col.slice(0,7)+'00');q.fillStyle=gr;q.fillRect(x-r,y-r,r*2,r*2)};
+  const star=(x,y,r,col,arms)=>{q.strokeStyle=col;q.lineWidth=Math.max(1,r/6);q.beginPath();for(let i=0;i<arms;i++){const t=i*Math.PI/arms,dx=Math.cos(t)*r,dy=Math.sin(t)*r;q.moveTo(x-dx,y-dy);q.lineTo(x+dx,y+dy)}q.stroke()};
+  const neon=(pts,col,w)=>{q.save();q.strokeStyle=col;q.shadowColor=col;q.shadowBlur=18;q.lineWidth=w;q.beginPath();pts.forEach(([x,y],i)=>i?q.lineTo(x,y):q.moveTo(x,y));q.stroke();q.restore()};
+  // aim marks are drawn again so they stay visible on the new surface
+  const marks=col=>{for(let j=-3;j<4;j++){const x=X(j*.5),z=-4.6+Math.abs(j)*.25;neon([[x,Z(z-.34)],[x+8,Z(z+.14)],[x-8,Z(z+.14)],[x,Z(z-.34)]],col,3)}neon([[0,Z(-.55)],[W,Z(-.55)]],col,5)};
+  if(v==='winter'){
+    base(['#1d5f9e','#8fd3f4','#d8f4ff','#8fd3f4','#1d5f9e'],.93);
+    for(let i=0;i<70;i++){let x=rnd()*W,y=rnd()*H;const pts=[[x,y]];for(let k=0;k<4;k++)pts.push([x+=rnd()*60-30,y+=rnd()*90]);q.strokeStyle='#ffffff66';q.lineWidth=1;q.beginPath();pts.forEach(([a,b])=>q.lineTo(a,b));q.stroke()}
+    for(let i=0;i<46;i++)star(rnd()*W,rnd()*H,7+rnd()*16,'#ffffffdd',3);
+    marks('#c8102e');
+  }
+  if(v==='space'){
+    base(['#02010a','#0b0830','#02010a'],1);
+    for(let i=0;i<34;i++)blob(rnd()*W,rnd()*H,60+rnd()*170,['#7b2ff766','#1e90ff55','#ff2d9555'][i%3]);
+    for(let i=0;i<1500;i++){q.fillStyle=rnd()<.8?'#ffffff':'#8fe8ff';q.fillRect(rnd()*W,rnd()*H,1+rnd()*2,2+rnd()*4)}
+    for(let i=0;i<30;i++)star(rnd()*W,rnd()*H,6+rnd()*10,'#ffffff',2);
+    marks('#5ce1ff');
+  }
+  if(v==='city'){
+    base(['#14041f','#2a0a45','#14041f'],1);
+    for(let i=0;i<=8;i++)neon([[i*W/8,0],[i*W/8,H]],'#b41cff88',2);
+    for(let y=0;y<H;y+=96)neon([[0,y],[W,y]],'#b41cff88',2);
+    for(const x of[14,W-14])neon([[x,0],[x,H]],'#00f0ff',8);
+    marks('#ff2fb0');
+  }
+  gl.bindTexture(3553,laneTex);gl.texImage2D(3553,0,6408,6408,5121,c);gl.generateMipmap(3553);
+}
+function decor(o,i){ // scenery on the back wall above each lane
+  const z=END+.5;
+  if(themeId==='winter')for(const d of[-1.9,1.9]){
+    for(let k=0;k<3;k++)put(CONE,mul(T(o+d,2+k*.36,z),S(.55-k*.13,.55,.2)),[.05,.45,.22],3);
+    glow(DISC,mul(T(o+d,3.3,z+.1),mul(R(1,0,Math.PI/2),S(.17,1,.17))),[1,.85,.2],7,.9);
+    for(let k=0;k<5;k++)box(o+d+Math.sin(k*2.4)*(.38-k*.06),2.1+k*.2,z+.22,.07,.07,.02,hue(k*1.7+Math.floor(clock/20)),3)}
+  if(themeId==='space'){
+    for(let k=0;k<14;k++)box(o-2.4+(k*1.37%4.8),2+(k*.83%1.4),z-.1,.045,.045,.02,[.8,.85,1],3);
+    const x=o+(i%2?1.7:-1.7),p=i%2?[1,.55,.25]:[.3,.7,1];
+    for(const[r,a]of[[.42,1],[.6,.35]])glow(DISC,mul(T(x,2.75,z+(1-a)*.1),mul(R(1,0,Math.PI/2),S(r,1,a<1?r*.22:r))),p,7,a)}
+  if(themeId==='city')for(let k=0;k<9;k++){const h=.45+(k*5+i*3+20)%7*.14,x=o-2.2+k*.55;
+    box(x,1.95+h/2,z,.42,h,.05,[.05,.02,.1],3);
+    for(let y=.12;y<h-.08;y+=.2)box(x+((k+y*10)%2<1?-.09:.09),1.95+y,z+.04,.08,.06,.02,k%3?[1,.8,.35]:[.25,.95,1],3)}
+}
+function weather(){ // snow drifts down, stars twinkle
+  if(!TH.flake||low)return;
+  g.fillStyle=TH.flake;
+  for(let i=0;i<36;i++){const snow=themeId==='winter',x=(i*53.7+(snow?Math.sin(clock/40+i)*6:0)+200)%200,y=snow?(i*91.3+clock*(.25+i%3*.12))%330:50+i*37.1%110;
+    g.globalAlpha=snow?.8:.25+.6*Math.abs(Math.sin(clock/30+i));g.beginPath();g.arc(x,y,snow?.8+i%3*.4:.6,0,7);g.fill()}
+  g.globalAlpha=1;
+}
 const floors=()=>{for(let i=-2;i<3;i++)box(i*5.2,-.25,(4+END)/2,4.1,.5,LEN,[.82,.58,.31],1)};
 // faint mirror image of pins and balls, clipped to the wood
 function reflections(mineBall){
@@ -390,14 +452,15 @@ draw=function(){
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
-  V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);gl.clearColor(.04,.02,.1,1);gl.clear(17664);
+  V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);applyTheme();gl.uniform3fv(U('fg'),TH.fog);gl.clearColor(...TH.sky,1);gl.clear(17664);
   {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   floors();
   const len=4-END,mid=(4+END)/2;
   for(let i=-2;i<3;i++){const o=i*5.2;
-    for(const e of[-1,1]){box(o+e*2.27,-.33,mid-.8,.44,.3,len+1.6,[.09,.1,.14]);box(o+e*2.55,-.08,mid,.14,.3,len,[.35,.2,.12]);box(o+e*2.06,.005,mid,.03,.02,len,[.2,.75,1],3);box(o+e*2.55,.6,END-1,.14,1.8,2,[.12,.1,.2])}
+    for(const e of[-1,1]){box(o+e*2.27,-.33,mid-.8,.44,.3,len+1.6,[.09,.1,.14]);box(o+e*2.55,-.08,mid,.14,.3,len,[.35,.2,.12]);box(o+e*2.06,.005,mid,TH.trim?.07:.03,.02,len,TH.trim?TH.trim[(e+1)/2]:[.2,.75,1],3);box(o+e*2.55,.6,END-1,.14,1.8,2,[.12,.1,.2])}
     box(o,-2.2,END-1,4.8,.1,2,[.02,.02,.03],3);box(o,-.4,END-2,5,3.6,.1,[.14,.03,.07]);
-    box(o,2.7,END+.2,5.1,1.5,.2,[.1,.07,.2]);box(o,1.96,END+.32,5.1,.07,.02,i%2?[1,.35,.65]:[.2,.75,1],3);
+    box(o,2.7,END+.2,5.1,1.5,.2,[.1,.07,.2]);box(o,1.96,END+.32,5.1,.07,.02,TH.trim?TH.trim[(i+2)%2]:i%2?[1,.35,.65]:[.2,.75,1],3);
+    decor(o,i);
     if(Math.abs(i)>1)SPOTS.forEach((_,k)=>drawPin(o,body(k)));
   }
   for(const o of[-5.2,0,5.2]){
@@ -405,7 +468,7 @@ draw=function(){
     for(const y of[1.99,3.4])box(o,y,END+.34,4.9,.05,.02,hue(clock*.04+o+y),3);
     for(const d of[-2.45,2.45])box(o+d,1.2,END+.34,.05,2.4,.02,hue(clock*.04+d),3);
   }
-  box(0,6,END-2.2,30,6,.1,[.09,.06,.18],3);
+  box(0,6,END-2.2,30,6,.1,TH.wall,3);
   for(const l of NBS){
     machine(l.o,l.k||0,l.keep||[],l.pins);
     if(l.wait<=0){const y=l.b.y;if(y<-92)l.f=(l.f||0)+n;else l.f=0;drawBall(l.o,l.b.x,y,l.col,l.f,(350-y)*K3/.31)}
@@ -454,7 +517,9 @@ draw=function(){
     if(cut){g.globalAlpha=cut;g.fillStyle='#05030c';g.fillRect(0,0,200,380);g.globalAlpha=1}
     g.fillStyle='#05030ce6';g.fillRect(0,0,200,48);g.fillRect(0,332,200,48);
     g.font='900 12px Bungee,system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#bae6fd';
-    g.fillText(fill?'BACK IN THE RACK':'BALL RETURN',100,30);drawParty();return}
+    g.fillText(fill?'BACK IN THE RACK':'BALL RETURN',100,30);drawParty();if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';g.fillText('TAP TO SKIP ›',100,356)}return}
+  weather();
+  if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';g.fillText('TAP TO SKIP ›',100,356)}
   if(phase==='ang')aimArrows();
   try{ballFx(!!rolling,ballColor(who())||0)}catch(e){console.error(e);g.restore()}
   swing();

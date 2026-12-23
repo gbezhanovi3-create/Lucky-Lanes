@@ -95,6 +95,9 @@ body{font-family:Outfit,system-ui,sans-serif}
   <select id="hand"><option value="">Right hand</option><option value="1">Left hand</option></select>
   <select id="style"><option value="glove">Hand: Glove</option><option value="ball">Ball only</option></select>
   <select id="rounds"><option value="10" selected>10 rounds</option><option value="5">5 rounds</option><option value="1">1 round (quick game)</option></select>
+  <select id="theme" aria-label="Lane theme"><option value="classic" selected>Classic</option><option value="winter">New Year</option><option value="space">Space</option><option value="city">Neon city</option></select>
+  <script>{const s=document.getElementById('theme');try{const v=localStorage.getItem('theme');if(v)for(const o of s.options)o.defaultSelected=o.value===v}catch{}
+    s.parentNode.addEventListener('click',()=>{try{localStorage.setItem('theme',s.value)}catch{}})}</script>
   <button class="big" id="solo">Play with computer</button>
   <button class="big" id="friends">Play with friends</button>
   <div id="online" hidden>
@@ -118,7 +121,7 @@ try{$('name').value=localStorage.getItem('name')||''}catch{}
   <div class="row"><button id="back">‹ Menu</button><span>Room: <b id="room"></b></span><button id="invite">Invite</button><button id="chatbtn" hidden>Chat</button><button id="statsbtn">Stats</button></div>
   <div id="wrap"><canvas id="c" width="800" height="1520"></canvas><div id="balls"></div></div>
   <div id="hint">Waiting</div>
-  <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
+  <div id="panel" hidden><h3>Players</h3><div id="players"></div><h3>Last throws</h3><div id="log"></div><h3>Top players</h3><div id="top"></div><button id="lanebtn" type="button">Change lane</button><button id="gfx">Graphics</button><button id="snd">Sound: On</button></div>
   <div id="chat" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform"><input id="chattext" maxlength="120" placeholder="Message your friend" autocomplete="off" enterkeyhint="send"><button>Send</button></form></div>
   <div id="toast" role="status" hidden></div>
   <div id="over" role="dialog" aria-labelledby="overtitle" hidden><h3 id="overtitle"></h3><div id="overscores"></div><div id="overnote"></div><button id="again">Play again</button><button id="exit">Exit to main menu</button></div>
@@ -994,6 +997,9 @@ function draw(){
 }
 let last=0,acc=0;
 function label(){$('gfx').textContent='Graphics: '+(low?'Low':'High')+(fps&&!$('game').hidden?' ('+fps+' fps)':'')}
+$('lanebtn').onclick=()=>{const s=$('theme');s.selectedIndex=(s.selectedIndex+1)%s.options.length;$('lanebtn').textContent='Lane: '+s.options[s.selectedIndex].text;
+  try{localStorage.setItem('theme',s.value)}catch{}
+  s.previousElementSibling?.querySelectorAll?.('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===s.selectedIndex))};
 $('gfx').onclick=()=>{low=!low;try{localStorage.setItem('gfx',low?'low':'high')}catch{}fit();label()};
 new ResizeObserver(fit).observe(g.canvas);fit();label();
 function loop(now){
