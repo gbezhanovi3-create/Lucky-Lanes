@@ -158,7 +158,8 @@ let wind=0,follow=0,zoom=1,trail=[],sparks=[],coins=[],bank=500;
 function hookDrift(l,n){const p=l.v/6;let vx=-(l.s||0)*1.2*p,x=0,y=350;for(let i=0;i<n;i++){if(y<260&&y>-60)vx+=(l.s||0)*.11*p*p;x+=vx;y-=Math.cos(l.a)*l.v}return x}
 // the moment the first pin is hit: a short slow motion, shake and flash of the spotlight
 let impact=null;
-const timeScale=()=>{if(!impact)return 1;const t=impact.t;return t<26?.3:t<50?.3+.7*(t-26)/24:1};
+const timeScale=()=>{if(!impact||(state?.pw||1)>1.15)return 1; // no slow motion for a hard throw
+  const t=impact.t;return t<26?.3:t<50?.3+.7*(t-26)/24:1};
 const hookNow=()=>(pending?launch?.s:frames?state?.hook:0)||0;
 function who(){return state?.players.find(p=>p.id===(frames?state.by:state.turn))}
 function reset(){impact=null;sink=0;gutT=0;crashed=false;const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=rack().map((o,i)=>i&&st&&!st.includes(i-1)?[-999,-999,0]:o);fall=[];drop=1;trail=[]}
@@ -464,7 +465,7 @@ function tick(){
     shown[0][0]+=offX;shown[0][1]+=offY;offX*=.85;offY*=.85;
     // only a soft throw eases off at the end; a hard one keeps its speed into the pins
     const soft=(state.pw||1)<.9&&shown[0][1]<60;
-    if(wind){if(!--wind)follow=30}else{const slow=/STRIKE|TURKEY/.test(state.ev||'')&&shown[0][1]<90&&shown[0][1]>-60;f+=(soft?.6:1)*Math.min(slow?.35:1,timeScale())/ROLL;slowK+=((slow?1:0)-slowK)*.08}
+    if(wind){if(!--wind)follow=30}else{const slow=(state.pw||1)<=1.15&&/STRIKE|TURKEY/.test(state.ev||'')&&shown[0][1]<90&&shown[0][1]>-60;f+=(soft?.6:1)*Math.min(slow?.35:1,timeScale())/ROLL;slowK+=((slow?1:0)-slowK)*.08}
     if(f>=frames.length){ret={t:-20,col:ballColor(who()),mine:state.by===me};sink=Math.max(sink,1);frames=null;hold=200;emoteWait=180;celebrate();render()}
   }else if(emoteWait){emoteWait--; // the character has its own shot; the ball comes back after it
   }else if(hold){
@@ -870,7 +871,7 @@ function swing(){
   else{const p=P(shown[0][0],shown[0][1]);r=22;X=p[0];Y=p[1]-r;
     if(drag&&phase==='ang')Y+=drag.p*30}
   if(pickT&&!rel&&u.id===me&&phase==='idle'&&!wind&&!frames&&typeof V!=='undefined'&&V){ // the chosen ball rolls off the rack and drops into the hand
-    const i=[5,4,3,2,1,0].indexOf(col),w=[2.5,.55,-5.62-i*.45,1],c=k=>V[k]*w[0]+V[k+4]*w[1]+V[k+8]*w[2]+V[k+12],
+    const i=[5,4,3,2,1,0].indexOf(col),w=[3.1,.55,-5.62-i*.45,1],c=k=>V[k]*w[0]+V[k+4]*w[1]+V[k+8]*w[2]+V[k+12],
       sx=(c(0)/c(3)+1)*100,sy=(1-c(1)/c(3))*190,q=1-pickT/45,e=q*q*(3-2*q),R=7+(r*.8-7)*e;
     returnBall(sx+(X-sx)*e,sy+(Y-sy)*e-Math.sin(q*Math.PI)*22,R,ballColor(u),q*16);return}
   const mine=u.id===me&&!state.local,key=(mine?$('gender').value:u.g||'m')+(mine?$('skin').value:u.skin??1);

@@ -5,7 +5,7 @@ const cv=document.createElement('canvas'),gl=cv.getContext('webgl',{antialias:tr
 const C=$('c');C.parentNode.insertBefore(cv,C);cv.style.cssText='position:absolute;border-radius:14px;pointer-events:none';
 C.style.position='relative';C.style.zIndex=1;$('balls').style.zIndex=2;
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
-gl.attachShader(pr,sh(35633,`attribute vec3 p,n;uniform mat4 V,M;uniform float sway,tm;varying vec3 N,L,W;void main(){L=p;vec3 q=p;q.z+=sway*sin(p.x*2.3+tm)*clamp((2.2-p.y)/2.8,0.,1.);vec4 w=M*vec4(q,1.);W=w.xyz;N=mat3(M)*n;gl_Position=V*w;}`));
+gl.attachShader(pr,sh(35633,`attribute vec3 p,n;uniform mat4 V,M;uniform float sway,tm;uniform vec2 poke;varying vec3 N,L,W;void main(){L=p;vec3 q=p;q.z+=sway*sin(p.x*2.3+tm)*clamp((2.2-p.y)/2.8,0.,1.);float dx=p.x-poke.x,dent=poke.y*exp(-dx*dx*1.8)*clamp((2.2-p.y)/2.2,0.,1.);q.z-=dent;q.x+=sway*.7*sin(p.x*2.3+tm)*clamp((2.2-p.y)/2.8,0.,1.)-dx*dent*.9;vec4 w=M*vec4(q,1.);vec3 nn=n;nn.x-=8.*dx*dent;W=w.xyz;N=mat3(M)*nn;gl_Position=V*w;}`));
 gl.attachShader(pr,sh(35632,`#define END_Z -31.05
 #define LEN_Z 35.05
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -25,7 +25,7 @@ vec3 env(vec3 r){
   return e;}
 void main(){vec3 n=normalize(N);if(refl>.5)n.y=-n.y;
 vec3 b=c,v=normalize(E-W),l=normalize(vec3(.3,1.,.4));float s=.15,q=40.;
-float lx=mod(W.x+2.6,5.2)-2.6,gloss=0.;
+float lx=mod(W.x+3.1,6.2)-3.1,gloss=0.;
 // spotlight over the pin deck: a warm pool of light, a little stronger at the moment of impact
 float spot=exp(-lx*lx*.22-pow((W.z+29.)*.36,2.)),lit=.86+spot*(.3+.22*imp)-.12*imp*(1.-spot);
 vec3 o;float a=al;
@@ -34,7 +34,7 @@ if(m==1){
   float ex=abs(lx);b*=1.-.35*smoothstep(1.86,2.05,ex);
   float ndv=max(v.y,0.),fr=.045+.955*pow(1.-ndv,4.);
   vec3 r=reflect(-v,n);vec3 h=W+r*(3.2/max(r.y,.08));
-  float hx=mod(h.x+2.6,5.2)-2.6;
+  float hx=mod(h.x+3.1,6.2)-3.1;
   // long soft lamp streaks, broken up by the grain
   float grain=.82+.36*texture2D(tx,vec2(lx/4.1+.5,(W.z-END_Z)/LEN_Z*3.)).g;
   float lamp=(exp(-hx*hx*14.)+.35*exp(-pow(abs(hx)-1.25,2.)*22.))*(.45+.55*pow(.5+.5*cos(h.z*.9),3.));
@@ -93,7 +93,7 @@ em+=rc*rim*.9;}
 if(refl>.5)a*=clamp(1.+W.y*.8,0.,1.)*(.55+1.6*pow(1.-max(v.y,0.),3.));
 gl_FragColor=vec4(mix(o,fg,smoothstep(40.,62.,length(E-W))),a);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
-const U=k=>gl.getUniformLocation(pr,k),uRefl=U('refl'),uImp=U('imp'),uSway=U('sway'),uTm=U('tm'),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
+const U=k=>gl.getUniformLocation(pr,k),uRefl=U('refl'),uImp=U('imp'),uSway=U('sway'),uPoke=U('poke'),uTm=U('tm'),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
 gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
 function mesh(a){const b=gl.createBuffer();gl.bindBuffer(34962,b);gl.bufferData(34962,new Float32Array(a),35044);return{b,n:a.length/6}}
 function lathe(pts,seg=20){const a=[],v=(i,j)=>{const[r,y]=pts[i],A=pts[Math.max(0,i-1)],B=pts[Math.min(pts.length-1,i+1)],dr=B[0]-A[0],dy=B[1]-A[1],h=Math.hypot(dr,dy)||1,t=j/seg*6.2832,c=Math.cos(t),s=Math.sin(t);a.push(r*c,y,r*s,c*dy/h,-dr/h,s*dy/h)};
@@ -252,27 +252,29 @@ function machine(o,k,keep,pins){
   });
 }
 // ---- the back of the lane: pit, velvet curtain, side kickbacks and the masking panel ----
-const CURTAIN=(()=>{const a=[],N=150,W=5.22,z=x=>Math.sin(x*13)*.085+Math.sin(x*29+1.7)*.018+Math.sin(x*4.7)*.05,
+const CURTAIN=(()=>{const a=[],N=150,W=6.22,z=x=>Math.sin(x*13)*.085+Math.sin(x*29+1.7)*.018+Math.sin(x*4.7)*.05,
   v=(x,y)=>{const dz=(z(x+.002)-z(x-.002))/.004,h=Math.hypot(dz,1);a.push(x,y,z(x),-dz/h,0,1/h)};
   for(let i=0;i<N;i++){const x=-W/2+i*W/N,x2=x+W/N;v(x,-.6);v(x2,-.6);v(x2,2.2);v(x,-.6);v(x2,2.2);v(x,2.2)}return mesh(a)})();
-const GUTTER=(()=>{const a=[],N=14,v=(j,z)=>{const t=j/N*Math.PI,c=Math.cos(t),s=Math.sin(t),nx=c/.22,ny=s/.17,h=Math.hypot(nx,ny);a.push(-.22*c,-.17*s,z,nx/h,ny/h,0)};
+const GUTTER=(()=>{const a=[],N=14,v=(j,z)=>{const t=j/N*Math.PI,c=Math.cos(t),s=Math.sin(t),nx=c/.3,ny=s/.21,h=Math.hypot(nx,ny);a.push(-.3*c,-.21*s,z,nx/h,ny/h,0)};
   for(let j=0;j<N;j++){v(j,-.5);v(j+1,-.5);v(j+1,.5);v(j,-.5);v(j+1,.5);v(j,.5)}return mesh(a)})();
+let curT=-1,curX=0; // time since a hard ball flew off the back, and where
 function backWall(o,i){
   const velvet=themeId==='classic'?[.23,.018,.038]:TH.wall.map(v=>Math.min(1,v*1.25));
-  box(o,-1.25,END-.9,5,.1,1.9,[.012,.01,.012],3); // pit floor
-  gl.uniform1f(uSway,impact&&!low?.07*Math.exp(-impact.t/26)*Math.sin(impact.t*.22):0);
-  put(CURTAIN,T(o,0,END-1.25),velvet,-1);gl.uniform1f(uSway,0);
-  for(const d of[-2.53,2.53]){ // kickback plates give the pit its depth
-    box(o+d,.42,(END-1.25+MASK_Z)/2,.11,1.55,MASK_Z-END+1.25,[.17,.115,.085],0);
-    box(o+d,.3,(END-1.25+MASK_Z)/2,.125,.05,MASK_Z-END+1.25,[.34,.36,.39],9);
-    box(o+d,1.21,(END-1.25+MASK_Z)/2,.13,.035,MASK_Z-END+1.25,[.45,.47,.5],9);
-    box(o+d,.42,MASK_Z+.02,.13,1.58,.05,[.45,.47,.5],9);
+  box(o,-1.25,END-.9,6,.1,1.9,[.012,.01,.012],3); // pit floor
+  gl.uniform1f(uSway,(impact&&!low?.07*Math.exp(-impact.t/26)*Math.sin(impact.t*.22):0)+(!i&&curT>=9?.24*Math.exp(-(curT-9)/32)*Math.sin((curT-9)*.3):0));
+  if(!i&&curT>=9){const t=curT-14;gl.uniform2f(uPoke,curX,t<0?.13*(curT-9):Math.max(-.12,.65*Math.exp(-t/24)*Math.cos(t*.22)))}
+  put(CURTAIN,T(o,0,END-1.25),velvet,-1);gl.uniform1f(uSway,0);gl.uniform2f(uPoke,0,0);
+  for(const d of[-2.6,2.6]){ // kickback plates give the pit its depth
+    box(o+d,.42,(END-1.25+MASK_Z)/2,.012,1.55,MASK_Z-END+1.25,[.17,.115,.085],0);
+    box(o+d,.3,(END-1.25+MASK_Z)/2,.016,.05,MASK_Z-END+1.25,[.34,.36,.39],9);
+    box(o+d,1.21,(END-1.25+MASK_Z)/2,.018,.035,MASK_Z-END+1.25,[.45,.47,.5],9);
+    box(o+d,.42,MASK_Z+.02,.018,1.58,.05,[.45,.47,.5],9);
   }
-  box(o,2.64,MASK_Z,5.2,1.76,.1,TH.wall.map(v=>v*.75+.018),-3);
+  box(o,2.64,MASK_Z,6.2,1.76,.1,TH.wall.map(v=>v*.75+.018),-3);
   box(o,2.66,MASK_Z+.07,2.3,1.5,.03,TH.wall.map(v=>v*.95+.035),-3); // raised centre plate
   for(const d of[-1.72,1.72])box(o+d,2.64,MASK_Z+.055,.014,1.76,.01,[.02,.018,.025],3); // panel joints
-  box(o,1.775,MASK_Z+.06,5.2,.045,.03,[.55,.57,.6],9);
-  box(o,1.745,MASK_Z-.01,4.7,.02,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3); // hidden downlight
+  box(o,1.775,MASK_Z+.06,6.2,.045,.03,[.55,.57,.6],9);
+  box(o,1.745,MASK_Z-.01,5.7,.02,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3); // hidden downlight
 }
 const shuffled=()=>[0,1,2,3,4,5].map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]),myRack=shuffled();
 // lane surface: painted once, then reused every frame
@@ -376,7 +378,7 @@ function weather(){ // snow drifts down, stars twinkle
     g.globalAlpha=snow?.8:.25+.6*Math.abs(Math.sin(clock/30+i));g.beginPath();g.arc(x,y,snow?.8+i%3*.4:.6,0,7);g.fill()}
   g.globalAlpha=1;
 }
-const floors=()=>{for(let i=-2;i<3;i++)box(i*5.2,-.25,(4+END)/2,4.1,.5,LEN,[.82,.58,.31],1)};
+const floors=()=>{for(let i=-2;i<3;i++)box(i*6.2,-.25,(4+END)/2,4,.5,LEN,[.82,.58,.31],1)};
 // mirror image of pins, balls and the lit edge of the masking panel, clipped to the wood
 function reflections(mineBall){
   gl.enable(2960);gl.stencilFunc(519,1,255);gl.stencilOp(7680,7680,7681);floors();
@@ -384,7 +386,7 @@ function reflections(mineBall){
   gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.uniform1f(uRefl,1);
   const M1=S(1,-1,1),ball=(x,y,z,c)=>put(BALL,mul(T(x,-.31,z),S(.31,.31,.31)),c,4);
   gl.uniform1f(uAl,.2);
-  for(let i=-1;i<2;i++)box(i*5.2,-1.745,MASK_Z,4.7,.04,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3);
+  for(let i=-1;i<2;i++)box(i*6.2,-1.745,MASK_Z,5.7,.04,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3);
   // two slightly shifted copies soften the image, as worn lacquer does
   for(const dx of low?[0]:[-.014,.014]){
     gl.depthMask(false);gl.uniform1f(uAl,low?.26:.155);
@@ -411,7 +413,7 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
   for(let z=-12;z>END;z-=2.5)box(x,.1,z,.42,.04,.08,shell);
   // machine: plinth with neon trim, rounded glossy hood, chrome hoops and a glowing mouth
   box(x,.16,-9,.95,.32,1.5,dark);for(const d of[-.48,.48])box(x+d,.29,-9,.02,.04,1.5,d<0?pink:cyan,8);
-  box(x,.05,-9,1.05,.03,1.62,pink,8);
+  box(x,.05,-9,.98,.03,1.62,pink,8);
   rod(x,.55,-9,.45,1.15,shell);
   put(BALL,mul(T(x,.55,-9.57),S(.45,.45,.28)),shell,4);
   for(const z of[-9.5,-9,-8.46])rod(x,.55,z,.47,.07,chrome);
@@ -448,7 +450,7 @@ function collide(p,q){let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=(p.m?p.r:7
   p.x-=dx*o/2;p.y-=dy*o/2;q.x+=dx*o/2;q.y+=dy*o/2;const v=(p.vx-q.vx)*dx+(p.vy-q.vy)*dy;if(v<=0)return false;
   const a=p.m||1,b=q.m||1,j=1.85*v/(1/a+1/b);p.vx-=j*dx/a;p.vy-=j*dy/a;q.vx+=j*dx/b;q.vy+=j*dy/b;
   for(const n of[p,q])if(!n.m&&!n.hit)hitPin(n,n.vx,n.vy);return true}
-const NBS=[newLane(-5.2),newLane(5.2)];
+const NBS=[newLane(-6.2),newLane(6.2)];
 neighbourTick=function(){
   if($('game').hidden)return;
   for(const l of NBS){
@@ -474,9 +476,12 @@ function drawBall(o,x,y,col,fall,spin,rest){
   spin=(wz(350)-z)/r;
   if(!over&&x>=18&&x<=182)decal(o+wx(x),z,0,.38,.38,.6); // shadow
   if(over){z=Math.max(wz(-128),END-Math.min(fall,30)*.045);h=r-.0045*fall*fall}
+  if(over&&o===0&&curT>=0){z=END-(curT<14?curT*.085:1.19-Math.min(.35,(curT-14)*.02));h=Math.max(-.89,r-.0018*fall*fall)}
   // slide over the edge and down into the side canal a little at a time
   const inGut=x<20||x>180;gutE[o]=inGut?Math.min(1,(gutE[o]||0)+.05):0;
-  if(inGut){const e=gutE[o]*gutE[o]*(3-2*gutE[o]),chan=x<100?9:191;x+=(chan-x)*e;h-=.14*e}
+  if(inGut){const e=gutE[o]*gutE[o]*(3-2*gutE[o]),chan=x<100?8.6:191.4;x+=(chan-x)*e}
+  // past the lane edge (2.0 from the middle) the ball rolls over the edge and sinks until it sits inside the gutter
+  const past=Math.min(r,Math.abs(wx(x))-2);if(past>0)h+=Math.max(.115,Math.sqrt(r*r-past*past))-r;
   if(h<-2)return;
   if(o===0&&!rest&&!over){const X=wx(x),at=Y=>{const w=V[3]*X+V[7]*Y+V[11]*z+V[15];return[100+100*(V[0]*X+V[4]*Y+V[8]*z+V[12])/w,190-190*(V[1]*X+V[5]*Y+V[9]*z+V[13])/w]},c0=at(h),top=at(h+r);
     ballScreen=[c0[0],c0[1],Math.hypot(top[0]-c0[0],top[1]-c0[1])]}
@@ -606,9 +611,9 @@ draw=function(){
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.012,-1,0,0,-.604,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   // separate shots: follow the ball home, then watch it fill the gap from the side
   let look=view;
-  if(cine()){const side=ret.mine?1:-1,x=side*2.5,fill=ret.t>=150;
+  if(cine()){const side=ret.mine?1:-1,x=side*3.1,fill=ret.t>=150;
     const bz=END+(-9.7-END)*Math.min(130,Math.max(0,ret.t))/130;
-    const eye=fill?[x-side*(5.1-.5*ramp(ret.t,185,270)),2.1,-6.9]:[x-side*1.5,2.7,-5.2],to=fill?[x,.45,-7]:[x,.4,Math.min(-9,bz)];
+    const eye=fill?[x-side*(5.7-.5*ramp(ret.t,185,270)),2.1,-6.9]:[x-side*1.5,2.7,-5.2],to=fill?[x,.45,-7]:[x,.4,Math.min(-9,bz)];
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
@@ -616,17 +621,17 @@ draw=function(){
   {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   floors();
   const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55];
-  for(let i=-2;i<3;i++){const o=i*5.2;
+  for(let i=-2;i<3;i++){const o=i*6.2;
     for(const e of[-1,1]){
-      put(GUTTER,mul(T(o+e*2.27,0,mid-.8),S(1,1,len+1.6)),steel,9);
-      box(o+e*2.055,-.004,mid,.02,.016,len,steel,9);box(o+e*2.495,-.004,mid,.02,.016,len,steel,9);
-      box(o+e*2.6,-.06,mid,.19,.2,len,[.085,.055,.042],0);
-      if(TH.trim)box(o+e*2.055,.008,mid,.028,.012,len,TH.trim[(e+1)/2],3);
+      put(GUTTER,mul(T(o+e*2.29,0,mid-.8),S(1,1,len+1.6)),steel,9);
+      box(o+e*1.99,-.004,mid,.02,.016,len,steel,9);box(o+e*2.585,-.004,mid,.02,.016,len,steel,9);
+      box(o+e*3.1,-.11,mid,1.03,.22,len,[.085,.055,.042],0);
+      if(TH.trim)box(o+e*1.985,.006,mid,.024,.012,len,TH.trim[(e+1)/2],3);
     }
     backWall(o,i);decor(o,i);
     if(Math.abs(i)>1)SPOTS.forEach((_,k)=>{ring(o,k);drawPin(o,body(k))});
   }
-  if(party)for(const o of[-5.2,0,5.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
+  if(party)for(const o of[-6.2,0,6.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
   box(0,6,END-2.2,30,12,.1,TH.wall,3);
   for(const l of NBS){
     machine(l.o,l.k||0,l.keep||[],l.pins);
@@ -666,13 +671,15 @@ draw=function(){
   chipsDraw(n*timeScale());
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
+  if(curT>=0){curT+=n;if(curT>110||(rolling&&y>0))curT=-1}
+  else if(rolling&&fallT&&bx>=20&&bx<=180&&hardness()){curT=0;curX=wx(bx);tone(60,.4,.3,'sine',.15,30)}
   if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);}
   {const thrower=frames?state?.by:pending?me:!hold&&!state?.over&&!away()&&!bare()?state?.turn:null,
     rival=state?.players.find(p=>p.id===state.turn&&p.id!==me)||state?.players.find(p=>p.id!==me);
   // the colour buttons follow my rack: newest returned ball first (left)
   if(PARK.me)[...$('balls').children].forEach((b,c)=>{const n=String(5-PARK.me.order.indexOf(c));if(b.style.order!==n)b.style.order=n});
   // mine stands on the right, the opponent's on the left
-  for(const[x,mine]of[[2.5,true],[-2.5,false]]){const u=mine?{id:me}:rival,out=[];
+  for(const[x,mine]of[[3.1,true],[-3.1,false]]){const u=mine?{id:me}:rival,out=[];
     if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);
     returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them')}}
   if(party&&!cheered)party_(word);cheered=party>0;
