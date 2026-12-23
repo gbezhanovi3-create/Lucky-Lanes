@@ -107,8 +107,10 @@ body{font-family:Outfit,system-ui,sans-serif}
 </div>
 <script>
 {const $=id=>document.getElementById(id);
+// the lane is chosen with photos at the table, not in the menu
+$('theme').style.display='none';
 // show each dropdown as a row of tap buttons; the hidden select still holds the value
-for(const s of document.querySelectorAll('#lobby select')){
+for(const s of document.querySelectorAll('#lobby select:not(#theme)')){
   const row=Object.assign(document.createElement('div'),{className:'chips'});row.setAttribute('role','group');
   for(const o of s.options){const b=Object.assign(document.createElement('button'),{type:'button',textContent:o.text.replace(/^Hand: | skin$/g,'')});
     b.setAttribute('aria-pressed',o.selected);b.onclick=()=>{s.value=o.value;[...row.children].forEach(c=>c.setAttribute('aria-pressed',c===b))};row.append(b)}
@@ -1016,7 +1018,7 @@ function draw(){
 let last=0,acc=0;
 function label(){$('gfx').textContent='Graphics: '+(low?'Low':'High')+(fps&&!$('game').hidden?' ('+fps+' fps)':'')}
 $('lanebtn').onclick=()=>{const s=$('theme');
-  if(state&&state.canChat&&state.players.length>1){if(state.players[0].id===me)api('pick').catch(()=>{});return} // with a friend: only the host changes it
+  if(state){if(state.players[0].id===me)api('pick').catch(()=>{});return} // the host changes it with the photos
   s.selectedIndex=(s.selectedIndex+1)%s.options.length;$('lanebtn').textContent='Lane: '+s.options[s.selectedIndex].text;
   try{localStorage.setItem('theme',s.value)}catch{}
   s.previousElementSibling?.querySelectorAll?.('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===s.selectedIndex))};
