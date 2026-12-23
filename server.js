@@ -106,7 +106,7 @@ function arm(r){
   if(p?.bot)r.timer=setTimeout(()=>{
     try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,col:p.next},p)}
     catch{next(r);send(r)}
-  },13500); // leaves time to watch the computer get ready
+  },17000); // leaves time to watch the computer get ready
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
 }
 function leave(u){
