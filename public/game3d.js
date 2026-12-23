@@ -489,6 +489,7 @@ let V,pk=0,cheered=false,chase=0;
 const live=()=>sound&&ac&&ac.state==='running';
 function tone(f,d,v=.1,type='sine',at=0,to=f){if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.setValueAtTime(f,t);q.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);q.connect(a).connect(ac.destination);q.start(t);q.stop(t+d)}
 const oldCrash=crash;crash=(pan,n,pw=1,own=false)=>{if(!own){oldCrash(pan,n,pw,own);return}
+  const k=hardness();if(k){tone(75,.55,.5*k,'triangle',0,32);tone(150,.18,.22*k,'square',0,55)}
   noiseSound(1.5,7500,Math.min(.9,.55+pw*.2),pan,(d,len)=>{const sr=ac.sampleRate;
     const clack=(t,f,v,k)=>{const at=t*sr|0;for(let i=0;i<sr*k*6&&at+i<len;i++){const s=i/sr,e=Math.exp(-s/k);
       d[at+i]+=v*e*(Math.sin(6.283*f*s)*.6+Math.sin(6.283*f*2.76*s)*.3*Math.exp(-s/(k*.4))+(Math.random()*2-1)*.7*Math.exp(-s/.004))}};
@@ -506,7 +507,7 @@ function rumble(on,x,y){
     const src=ac.createBufferSource(),lp=ac.createBiquadFilter(),vol=ac.createGain(),pan=ac.createStereoPanner();
     src.buffer=buf;src.loop=true;vol.gain.value=0;src.connect(lp).connect(vol).connect(pan).connect(ac.destination);src.start();rum={lp,vol,pan}}
   const t=ac.currentTime,gut=x<18||x>182,near=Math.max(0,Math.min(1,(350-y)/400)),g_=rum.vol.gain;
-  g_.cancelScheduledValues(t);g_.setTargetAtTime(on?(gut?1:.7)-.25*near:0,t,.04);g_.setTargetAtTime(0,t+.2,.05);
+  g_.cancelScheduledValues(t);g_.setTargetAtTime(on?((gut?1:.7)-.25*near)*(1+1.1*hardness()):0,t,.04);g_.setTargetAtTime(0,t+.2,.05);
   rum.lp.frequency.setTargetAtTime(gut?900:380-150*near,t,.05);
   rum.pan.pan.setTargetAtTime(Math.max(-1,Math.min(1,(x-100)/110)),t,.05);
 }
@@ -555,38 +556,31 @@ setInterval(()=>{if(songs.length||!music||$('game').hidden||!live())return;const
   if(m){soft(m,.6,.035);soft(m,.5,.01,'sine',.02,.25)} // note and a quiet echo
 },250);
 P=(x,y)=>{const X=wx(x),Y=.3,Z=wz(y),w=V[3]*X+V[7]*Y+V[11]*Z+V[15];return[100+100*(V[0]*X+V[4]*Y+V[8]*Z+V[12])/w,190-190*(V[1]*X+V[5]*Y+V[9]*Z+V[13])/w,3.4/w]};
-const FX=[['#38e1ff','SUPERNOVA BLAST x2','LIGHTNING BOOST'],['#ff6a14','INFERNO BLAST x2','MAGMA SHOCKWAVE'],['#6dff3a','VORTEX MAGNET','EMERALD SURGE x2'],
-  ['#ffb81f','LUCKY JACKPOT x3','SOLAR FLARE'],['#a743ff','PHANTOM CURVE','SHADOW PIERCE'],['#ff3db5','LASER RICOCHET','NEON CHAIN x2']];
-let trail3=[],parts=[],waves=[],age=0;
-function ballFx(on,col){
-  const[x,y]=shown[0],live=on&&x>-500&&y>-92;
-  if(!on){trail3=[];parts=[];waves=[];age=0;return}
-  const c=FX[col][0],R=Math.random,line=(pts,color,w)=>{g.strokeStyle=color;g.lineWidth=w;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke()};
-  const calmAt=Math.max(0,Math.min(1,(y-90)/70));
-  if(!calmAt){trail3=[];parts=[];waves=[];return}
-  if(live){age++;trail3.unshift([x,y]);if(trail3.length>18)trail3.pop();if(age%9===1)waves.push({x,y,t:0})}else trail3.pop();
-  g.save();g.lineCap=g.lineJoin='round';
-  waves.forEach(w=>{const[X,Y,s]=P(w.x,w.y),r=(12+w.t*1.4)*s;w.t++;if(!(s>0&&s<4))return;g.globalAlpha=(1-w.t/28)*calmAt;g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();g.ellipse(X,Y,r*1.5,r*.45,0,0,7);g.stroke()});
-  waves=waves.filter(w=>w.t<28);
-  g.shadowColor=c;g.shadowBlur=low?0:8;
-  const pts=trail3.map(([tx,ty],i)=>{const[X,Y,s]=P(tx,ty);return[X,Y-12*s,s,i]}).filter(p=>p[2]>0&&p[2]<4);
-  if(col!==4)for(let i=1;i<pts.length;i++){g.globalAlpha=1-i/pts.length;line([pts[i-1],pts[i]].map(p=>[p[0],p[1]]),c,pts[i][2]*9*(1-i/pts.length));if(col===0)line([pts[i-1],pts[i]].map(p=>[p[0],p[1]]),'#fff',pts[i][2]*5)}
-  if(col===2)for(const q of[0,3.14])for(let i=1;i<pts.length;i++){g.globalAlpha=1-i/pts.length;line([i-1,i].map(k=>[pts[k][0]+Math.sin(k*.8-age*.4+q)*16*pts[k][2],pts[k][1]+Math.cos(k*.8-age*.4+q)*5*pts[k][2]]),'#b6ff6a',1.3)}
-  if(live){const[X,Y0,s]=P(x,y),r=25*s,Y=Y0-r;
-    if(col===0||col===2)for(let k=0;k<3;k++){let a=R()*7;g.globalAlpha=.9;line([0,1,2,3].map(j=>{a+=(R()-.5)*.7;const d=r*(1+j*.3);return[X+Math.cos(a)*d,Y+Math.sin(a)*d]}),col?'#c8ff8a':'#e8fdff',1)}
-    if(col===5)for(let k=0;k<4;k++){const a=R()*6.28;g.globalAlpha=.8;line([[X,Y],[X+Math.cos(a)*r*3.5,Y+Math.sin(a)*r*3.5]],k%2?'#3df0ff':'#ff3db5',.8)}
-    const n=col===4||col===1?3:2;for(let k=0;k<n;k++)parts.push({x:X+(R()-.5)*r*1.6,y:Y+R()*r,vx:(R()-.5)*.7,vy:col===1?-R()*1.4:col===4?-R()*.5:R()-.4,s:r*(.12+R()*.2),life:30,c:col===1?(R()<.5?'#ff3b00':'#ffc21a'):col===4?'#3b1466':col===5?`hsl(${R()*360},95%,65%)`:col===3?'#ffe27a':c});
+// hard throws only (power above 1.15, about 65% on the speed bar): motion blur, louder roll, heavier hit
+const throwPower=()=>frames?state?.pw||1:pending&&launch?launch.v/6:state?.pw||1;
+const hardness=()=>{const pw=throwPower();return pw>1.15?.55+.45*clamp01((pw-1.15)/.25):0};
+let blur=0,blurLast=null,blurSlope=0;
+const proj3=(X,Y,Z)=>{const w=V[3]*X+V[7]*Y+V[11]*Z+V[15];return[100+100*(V[0]*X+V[4]*Y+V[8]*Z+V[12])/w,190-190*(V[1]*X+V[5]*Y+V[9]*Z+V[13])/w,w]};
+// faint copies of the ball's own picture along the path it has just covered, like a fast object on camera
+function motionBlur(rolling){
+  const[x,y]=shown[0],k=rolling?hardness():0;
+  if(!k){blur=0;blurLast=null;return}
+  blur+=((!impact&&x>=20&&x<=180&&y>30?k*clamp01((y-30)/80):0)-blur)*.2;
+  if(!ballScreen||blur<.03){blurLast=null;return}
+  const r=.31,q=(350-y)/70,h=r+(q<1?1.3*(1-q*q):q<1.6?.22*Math.sin((q-1)/.6*Math.PI):0),bx=wx(x),bz=wz(y);
+  if(blurLast){const dz=bz-blurLast[1];if(dz<-.005)blurSlope+=(Math.max(-.6,Math.min(.6,(bx-blurLast[0])/dz))-blurSlope)*.2}else blurSlope=0;
+  blurLast=[bx,bz];
+  const[X,Y,R]=ballScreen,now=proj3(bx,h,bz),n=low?14:44,len=2.8*blur,K_=cv.width/200;
+  g.save();
+  for(let i=n;i>0;i--){ // farthest and faintest first
+    const u=len*i/n,p=proj3(bx+blurSlope*u,h,bz+u);if(p[2]<1)continue;
+    const size=R*(now[2]/p[2])*(1-.3*i/n),px=X+p[0]-now[0],py=Y+p[1]-now[1];
+    g.save();g.globalAlpha=(low?.4:.24)*blur*Math.pow(1-(i-1)/n,1.1);g.beginPath();g.arc(px,py,size,0,7);g.clip();
+    g.drawImage(cv,(X-R*.93)*K_,(Y-R*.93)*K_,R*1.86*K_,R*1.86*K_,px-size,py-size,size*2,size*2);g.restore();
   }
-  parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.life--;g.globalAlpha=Math.max(0,p.life/30)*(col===4?.65:1);g.fillStyle=p.c;g.beginPath();
-    g.arc(p.x,p.y,col===4?p.s*(3-p.life/15):p.s,0,7);g.fill()});
-  parts=parts.filter(p=>p.life>0);
-  if(live){const[X,Y,s]=P(x,y);if(s>0&&s<4){const r=25*s,h=g.createRadialGradient(X,Y-r,r*.8,X,Y-r,r*1.25);h.addColorStop(0,'#000');h.addColorStop(1,'#0000');
-    g.globalCompositeOperation='destination-out';g.globalAlpha=1;g.shadowBlur=0;g.fillStyle=h;g.beginPath();g.arc(X,Y-r,r*1.25,0,7);g.fill();g.globalCompositeOperation='source-over'}}
-  // two ability badges: fade in on release, gone before the pins
-  const al=Math.min(1,age/12,(y-70)/60);
-  if(live&&al>0){const[X,Y]=P(x,y);g.font='bold 6px Outfit,system-ui';g.textAlign='center';g.textBaseline='middle';
-    [FX[col][1],FX[col][2]].forEach((t,i)=>{const w=g.measureText(t).width+10,bx=Math.max(3+w/2,Math.min(197-w/2,X+(i?52:-52))),by=Math.max(100,Math.min(352,Y-(i?14:38)));
-      g.globalAlpha=al;g.fillStyle='#0b0e1fe6';g.beginPath();g.rect(bx-w/2,by-6,w,12);g.fill();g.strokeStyle=c;g.lineWidth=1;g.stroke();g.fillStyle='#fff';g.fillText(t,bx,by+.5)})}
+  // the ball itself stays sharp
+  const hole=g.createRadialGradient(X,Y,R*.8,X,Y,R*1.05);hole.addColorStop(0,'#000');hole.addColorStop(1,'#0000');
+  g.globalCompositeOperation='destination-out';g.globalAlpha=1;g.fillStyle=hole;g.beginPath();g.arc(X,Y,R*1.05,0,7);g.fill();
   g.restore();
 }
 draw=function(){
@@ -658,7 +652,7 @@ draw=function(){
       if(o[0]<=-500){b.gone=true;return}
       const vx=o[0]-b.x,vy=o[1]-b.y;b.x=o[0];b.y=o[1];
       const ts=timeScale();
-      if(o[2]&&!b.hit){hitPin(b,vx*2/ts,vy*2/ts);chip(b,vx/ts,vy/ts)}
+      if(o[2]&&!b.hit){const punch=1+.4*hardness();hitPin(b,vx*2*punch/ts,vy*2*punch/ts);chip(b,vx*punch/ts,vy*punch/ts)}
       step(b,n*ts);
       // a pin that stays up still shivers from the blow
       const rock=impact&&!b.hit?.05*Math.exp(-impact.t/22)*Math.sin(impact.t*.6):0;
@@ -696,7 +690,7 @@ draw=function(){
   weather();
   if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';g.fillText('TAP TO SKIP ›',100,356)}
   if(phase==='ang')aimArrows();
-  try{ballFx(!!rolling,ballColor(who())||0)}catch(e){console.error(e);g.restore()}
+  motionBlur(!!rolling);
   swing();
   g.save();g.translate(0,20);g.scale(1,.9);g.translate(0,-20);board();g.restore();
   rackHud();

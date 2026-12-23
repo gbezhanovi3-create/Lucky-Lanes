@@ -108,13 +108,14 @@ function sprite(rgb){
   return sprites[rgb];
 }
 const blob=(rgb,x,y,r,a)=>{g.globalAlpha=Math.max(0,Math.min(1,a));g.drawImage(sprite(rgb),x-r,y-r,r*2,r*2)};
-let lanePath=[],bits2=[],kind='',hooked=0,was=0;
+let lanePath=[],bits2=[],kind='',was=0;
 const R2=()=>Math.random()-.5;
 const plain=draw;
 draw=function(){
   plain();
   const moving=(frames||pending)&&!wind,[x,y]=shown[0],steps=Math.min(4,clock-was);was=clock;
-  if(moving){kind=who()?.trail||'';hooked=Math.abs(hookNow())}
+  if(moving)kind=who()?.trail||'';
+  if(!STYLE[kind]){lanePath=[];bits2=[];return} // no bought trail: nothing extra around the ball
   if(moving&&x>-500&&y>-92){
     lanePath.push({x,y,t:clock});
     const[X,Y,s]=P(x,y),z=Math.min(1.6,Math.max(.8,s));
@@ -129,13 +130,13 @@ draw=function(){
   }
   lanePath=lanePath.filter(p=>clock-p.t<70);
   if(!lanePath.length&&!bits2.length){spotlight(moving);return}
-  const st=STYLE[kind]||(hooked>.05?{core:'255,255,255',glow:'120,200,255'}:null);
+  const st=STYLE[kind];
   g.save();g.globalCompositeOperation='lighter';g.lineCap=g.lineJoin='round';
-  if(st)for(let i=1;i<lanePath.length;i++){ // the light stays on the lane, so the curve of a hook is easy to follow
+  for(let i=1;i<lanePath.length;i++){ // the light stays on the lane, so the curve of a hook is easy to follow
     const a=lanePath[i-1],b=lanePath[i],[X1,Y1]=P(a.x,a.y),[X2,Y2,s]=P(b.x,b.y),k=1-(clock-b.t)/70,w=Math.min(1.2,Math.max(.8,s)),s1=P(a.x,a.y)[2];
     if(!(s>0&&s<2.5&&s1>0&&s1<2.5))continue; // points beside the camera would project as huge beams
     const glow=st.glow?`rgb(${st.glow})`:`hsl(${(b.t*7)%360},100%,55%)`;
-    for(const[width,color,al]of[[13,glow,.12],[6,glow,.3],[1.8,`rgb(${st.core})`,.8]]){g.globalAlpha=al*k*(kind?1:.6);g.strokeStyle=color;g.lineWidth=width*w*(.35+.65*k);g.beginPath();g.moveTo(X1,Y1);g.lineTo(X2,Y2);g.stroke()}
+    for(const[width,color,al]of[[13,glow,.12],[6,glow,.3],[1.8,`rgb(${st.core})`,.8]]){g.globalAlpha=al*k;g.strokeStyle=color;g.lineWidth=width*w*(.35+.65*k);g.beginPath();g.moveTo(X1,Y1);g.lineTo(X2,Y2);g.stroke()}
   }
   bits2.forEach(b=>{
     for(let i=0;i<steps;i++){b.t++;b.vy+=b.g;b.x+=b.vx;b.y+=b.vy}
