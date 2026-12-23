@@ -70,7 +70,7 @@ if(m==1){
   o*=(.35+.65*smoothstep(-.5,.55,L.y))*(1.-.45*smoothstep(1.35,2.2,L.y))*(.7+.55*spot+.3*imp*spot);
   o*=1.+.08*(hash(floor(W.x*90.)+floor(W.y*90.)*57.)-.5);
 }else if(m==-3){ // satin masking panel, washed from below by its own downlight
-  float low=exp(-(W.y-1.75)*2.6);
+  float low=exp(-(W.y-2.36)*2.6);
   o=c*(.75+.25*max(dot(n,l),0.))+vec3(.16,.12,.075)*low*(.55+.45*exp(-lx*lx*.45));
   o*=1.+.05*(hash(floor(W.x*70.)+floor(W.y*70.)*31.)-.5);
 }else{
@@ -208,53 +208,116 @@ function drawPin(o,b,lift=0){
     if(flat<.3){decal(x-.03,z-.17,1.45,.34,.16,.34*fade);decal(x,z,0,.135,.135,.72*fade);}} // cast by the spotlight, plus contact
   put(PINM,pinM(o,b,lift),[1,1,1],b.hit?5:2);
 }
-// spotting rod with a padded collar; h is where the collar grips the neck of the pin
-function hookAt(x,z,h,top){
-  const dark=[.1,.1,.12],steel=[.5,.52,.56],cyl=(y,r,l,c,m)=>put(CYL,mul(T(x,y,z),S(r,l,r)),c,m);
-  cyl(h+.03,.082,.07,dark,0);cyl(h+.09,.055,.06,steel,9);
-  if(top>h+.12)cyl((h+.12+top)/2,.026,top-h-.12,steel,9);
+// ---- pinsetter: always in view under the masking panel; it only moves while it works ----
+const seq=(k,a,b)=>ramp(k,a,b),ease=(k,a,b)=>{const t=ramp(k,a,b);return t*t*(3-2*t)};
+const MASK_Z=wz(-14)+1.5,MASK_Y=2.36; // the panel's front face and lower edge
+const LIFT=.6,NECK=.66,ROW=i=>i<1?0:i<3?1:i<6?2:3;
+const STEEL=[.6,.63,.68],DARK=[.05,.05,.065],ROPE=[.78,.8,.84],YELLOW=[.95,.68,.08];
+// a straight round bar, cable or link between two points
+function bar(a,b,r,c,m=9){
+  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz);if(l<1e-4)return;
+  const x=dx/l,y=dy/l,z=dz/l,h=Math.hypot(x,z),tilt=h>1e-4?R(z/h,-x/h,Math.acos(Math.max(-1,Math.min(1,y)))):S(1,1,1);
+  put(CYL,mul(T((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2),mul(tilt,S(r,l,r))),c,m);
 }
-// Pinsetter cycle: guard down, lift standing pins, sweep deadwood, set pins back, lift.
-const seq=(k,a,b)=>ramp(k,a,b);
-const MASK_Z=wz(-14)+1.5;
-function machine(o,k,keep,pins){
-  const tab=k<100?seq(k,20,42)-seq(k,48,70):seq(k,118,142)-seq(k,150,172);
-  const up=.75*(1-tab),guard=seq(k,0,18)-seq(k,176,198),rake=seq(k,72,98)-seq(k,102,118);
-  const sy=2.3-2.02*guard,sz=wz(62)+(wz(-110)-wz(62))*rake;
-  const DECK=2.1,PH=.8; // overhead unit height, pin height
-  if(guard>0){ // sweep bar on two arms, tucked away behind the masking panel when idle
-    const steel=[.6,.62,.66],dark=[.035,.035,.045],rod=(y,z,r,len,c,m,x=0)=>put(CYL,mul(T(o+x,y,z),mul(R(0,1,1.5708),S(r,len,r))),c,m);
-    box(o,sy,sz,3.9,.2,.09,dark,0);rod(sy+.12,sz,.05,3.96,steel,9);box(o,sy-.125,sz,3.86,.05,.11,[.02,.02,.025],0);
-    for(const d of[-1.98,1.98]){
-      box(o+d,sy,sz,.09,.34,.2,dark,0);
-      const py=2.25,pz=wz(-14)-.2,dy=sy+.1-py,dz=sz-pz,L=Math.hypot(dy,dz);
-      put(CYL,mul(T(o+d,py+dy/2,pz+dz/2),mul(R(1,0,Math.atan2(dz,dy)),S(.05,L,.05))),steel,9);
-    }
+// grooved pulley facing the player; its spokes show it turning
+function pulley(x,y,z,r,a){
+  const face=(rad,d,c,m)=>put(CYL,mul(T(x,y,z),mul(R(1,0,Math.PI/2),S(rad,d,rad))),c,m);
+  face(r,.05,DARK,3);face(r*.78,.065,STEEL,9);
+  for(const k of[0,1,2])put(BOX,mul(T(x,y,z+.036),mul(R(0,1,a+k*1.047),S(r*1.45,.014,.006))),DARK,3);
+  face(r*.2,.085,YELLOW,3);
+}
+// rope from the carriage down to a claw; grip 0 = fingers open, 1 = closed round the neck of the pin
+function claw(x,z,h,top,grip){
+  const hub=h+.41,open=1-grip;
+  bar([x,top,z],[x,hub,z],.016,ROPE,3);
+  box(x,hub,z,.17,.065,.1,STEEL,9);box(x,hub+.045,z,.065,.04,.065,YELLOW,3);
+  for(const e of[-1,1]){
+    const p=(r,y)=>[x+e*r,y,z],a=p(.055,hub),b=p(.135+.06*open,h+.27),c=p(.13+.065*open,h+.04),d=p(.062+.11*open,h-.01);
+    bar(a,b,.022,STEEL);bar(b,c,.022,STEEL);bar(c,d,.027,YELLOW,3);
   }
-  if(!(k>0&&pins.length))return;
-  const grab=(b,l)=>hookAt(o+wx(b.x),wz(b.y),PH+l-.14,DECK);
-  pins.forEach((b,i)=>{
-    const full=!keep||!keep.length,stays=!full&&keep.includes(i);
-    if(k<100){
-      if(stays){const e=seq(k,28,44),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=44)Object.assign(b,h);drawPin(o,b,k>=48?up:0);if(k>18)grab(b,up);return}
-      if(k<72)b.sw=null;
-      else if(!b.gone&&(b.sw||wz(b.y)>sz-.2&&rake>0&&k<=100)){ // a pin moves only once the bar touches it
-        const s=b.sw||(b.sw={k,t:b.t,r:b.r,x:b.x,h:b.h,d:(b.x<100?-1:1)*(.3+Math.random()*.7),spin:(Math.random()-.5)*.5}),n=k-s.k;
-        b.hit=true;b.y=Math.min(b.y,(sz+EXTRA)/K3+350-8);
-        const flat=Math.round((s.t-1.571)/Math.PI)*Math.PI+1.571;
-        b.x=Math.max(8,Math.min(192,s.x+s.d*Math.min(n,18)));b.t=s.t+(flat-s.t)*Math.min(1,n/6);b.r=s.r+s.spin*Math.min(n,20);
-        b.h=s.h+Math.max(0,.045*n-.004*n*n); // hops off the bar
-        if(b.y<-92)b.h=-(k-s.k)*.08; // over the edge into the pit
+}
+// k runs 0..200 while pins are being set and is 0 at rest
+// Cycle: guard down, lift standing pins, sweep deadwood, set pins back, everything parks again.
+function machine(o,k,keep,pins){
+  const run=k>0&&pins.length>0;if(!run)k=0;
+  const tab=k<100?ease(k,18,42)-ease(k,48,70):ease(k,118,142)-ease(k,152,174);
+  const guard=ease(k,0,18)-ease(k,176,198),rake=ease(k,72,98)-ease(k,102,118);
+  const up=LIFT*(1-tab),cy=2.05-.45*tab,BEAM=2.29,front=MASK_Z+.16,back=wz(-84);
+  const sy=2.14-1.86*guard,sz=wz(62)+(wz(-110)-wz(62))*rake; // sweep bar
+  // ---- fixed frame: two posts, the top beam and a rail down each side ----
+  for(const e of[-1,1]){
+    const x=o+e*2.42;
+    box(x,MASK_Y/2,front,.13,MASK_Y,.13,DARK,0);box(x,MASK_Y/2,front+.07,.05,MASK_Y,.012,STEEL,9);
+    for(let j=0;j<4;j++)box(x,.12+j*.11,front+.08,.135,.05,.012,j%2?DARK:YELLOW,3);
+    box(x,.03,front,.26,.06,.22,STEEL,9);
+    box(o+e*2.14,BEAM,(front+back)/2,.07,.07,front-back,STEEL,9);
+    box(o+e*2.28,BEAM,front,.3,.09,.09,DARK,0);
+  }
+  box(o,BEAM,front-.1,4.9,.09,.1,DARK,0);box(o,BEAM+.052,front-.1,4.9,.016,.11,STEEL,9);
+  // winch: motor, shaft and pulleys that turn as rope pays out
+  const spin=(tab*.45+run*guard*.3)/.12;
+  box(o,BEAM-.015,front,.46,.17,.12,[.16,.17,.2],0);
+  box(o+.15,BEAM,front+.066,.055,.055,.012,run?(k%16<8?[1,.62,.05]:[.45,.25,.02]):[.1,.85,.35],3);
+  bar([o-1.55,BEAM,front-.02],[o+1.55,BEAM,front-.02],.028,STEEL);
+  for(const x of[-1.5,-.55,.55,1.5])pulley(o+x,BEAM,front+.03,.115,x<0?spin:-spin);
+  // ---- carriage: hangs on four ropes and carries one claw over every spot ----
+  const rows=[0,1,2,3].map(r=>wz(SPOTS[r*(r+1)/2][1])),z0=rows[0],z3=rows[3];
+  for(const e of[-1,1]){
+    bar([o+e*1.5,BEAM,front-.02],[o+e*1.5,cy,z0],.014,ROPE,3);
+    bar([o+e*.55,BEAM,front-.02],[o+e*.55,cy,z3],.012,ROPE,3);
+    box(o+e*1.5,cy,(z0+z3)/2,.09,.075,z0-z3+.16,STEEL,9);
+    for(const z of[z0,z3])box(o+e*1.5,cy+.055,z,.13,.07,.11,YELLOW,3);
+  }
+  rows.forEach(z=>box(o,cy,z,3.0,.05,.055,[.2,.22,.27],0));
+  const full=!keep||!keep.length;
+  SPOTS.forEach((sp,i)=>{
+    const stays=!full&&keep.includes(i),set=full||stays,row=ROW(i),x=o+wx(sp[0]),z=wz(sp[1]);
+    let l=up,grip=0;
+    if(run){
+      const b=pins[i],loose=1-ease(k,144,151); // the claws let go once the pins are on the deck
+      if(k<100){
+        if(stays){
+          const e=seq(k,26,42),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=42)Object.assign(b,h);
+          grip=ease(k,41,47);drawPin(o,b,k>=48?up:0);
+        }else{
+          if(k<72)b.sw=null;
+          else if(!b.gone&&(b.sw||wz(b.y)>sz-.2&&rake>0&&k<=100)){ // a pin moves only once the bar touches it
+            const s=b.sw||(b.sw={k,t:b.t,r:b.r,x:b.x,h:b.h,d:(b.x<100?-1:1)*(.3+Math.random()*.7),spin:(Math.random()-.5)*.5}),n=k-s.k;
+            b.hit=true;b.y=Math.min(b.y,(sz+EXTRA)/K3+350-8);
+            const flat=Math.round((s.t-1.571)/Math.PI)*Math.PI+1.571;
+            b.x=Math.max(8,Math.min(192,s.x+s.d*Math.min(n,18)));b.t=s.t+(flat-s.t)*Math.min(1,n/6);b.r=s.r+s.spin*Math.min(n,20);
+            b.h=s.h+Math.max(0,.045*n-.004*n*n); // hops off the bar
+            if(b.y<-92)b.h=-(k-s.k)*.08; // over the edge into the pit
+          }
+          drawPin(o,b);
+        }
+      }else{
+        Object.assign(b,body(i,set));
+        // fresh pins come down out of the magazine behind the panel, into the open claws
+        const feed=stays?0:2.1*(1-ease(k,100+row*2,112+row*2));
+        if(set)grip=(stays?1:ease(k,112+row*2,118))*loose;
+        drawPin(o,b,k<142?up+feed:0);
       }
-      drawPin(o,b)
-    }else{const row=i<1?0:i<3?1:i<6?2:3;Object.assign(b,body(i,full||keep.includes(i)));const l=k<142?up+.25*(1-seq(k,100+row*6,118+row*6)):0;drawPin(o,b,l);
-      if((full||keep.includes(i))&&k<178)grab(b,k<142?l:up)} // front row lands first; the collars let go and rise
+    }
+    claw(x,z,NECK+l,cy,grip);
   });
+  // ---- sweep: a padded bar on two ropes, run along the side rails by its trolleys ----
+  box(o,sy,sz,3.96,.19,.09,DARK,0);box(o,sy-.11,sz,3.9,.045,.12,[.02,.02,.025],0);
+  box(o,sy+.015,sz+.05,3.8,.05,.012,YELLOW,3);
+  bar([o-2.06,sy+.11,sz],[o+2.06,sy+.11,sz],.045,STEEL);
+  for(const e of[-1,1]){
+    const x=o+e*2.04;
+    box(x,sy,sz,.11,.3,.17,STEEL,9);
+    const rz=Math.max(back,Math.min(front,sz));
+    box(o+e*2.14,BEAM,rz,.16,.14,.24,YELLOW,3);pulley(x,BEAM-.11,rz,.07,(e*(sz+sy))/.07);
+    bar([x,BEAM-.11,rz],[x,sy+.12,sz],.016,ROPE,3);
+    bar([o+e*2.3,BEAM-.05,front],[x+e*.06,sy,sz],.026,STEEL); // stay arm from the post
+  }
 }
 // ---- the back of the lane: pit, velvet curtain, side kickbacks and the masking panel ----
 const CURTAIN=(()=>{const a=[],N=150,W=6.22,z=x=>Math.sin(x*13)*.085+Math.sin(x*29+1.7)*.018+Math.sin(x*4.7)*.05,
   v=(x,y)=>{const dz=(z(x+.002)-z(x-.002))/.004,h=Math.hypot(dz,1);a.push(x,y,z(x),-dz/h,0,1/h)};
-  for(let i=0;i<N;i++){const x=-W/2+i*W/N,x2=x+W/N;v(x,-.6);v(x2,-.6);v(x2,2.2);v(x,-.6);v(x2,2.2);v(x,2.2)}return mesh(a)})();
+  for(let i=0;i<N;i++){const x=-W/2+i*W/N,x2=x+W/N;v(x,-.6);v(x2,-.6);v(x2,2.6);v(x,-.6);v(x2,2.6);v(x,2.6)}return mesh(a)})();
 const GUTTER=(()=>{const a=[],N=14,v=(j,z)=>{const t=j/N*Math.PI,c=Math.cos(t),s=Math.sin(t),nx=c/.3,ny=s/.21,h=Math.hypot(nx,ny);a.push(-.3*c,-.21*s,z,nx/h,ny/h,0)};
   for(let j=0;j<N;j++){v(j,-.5);v(j+1,-.5);v(j+1,.5);v(j,-.5);v(j+1,.5);v(j,.5)}return mesh(a)})();
 let curT=-1,curX=0; // time since a hard ball flew off the back, and where
@@ -270,11 +333,11 @@ function backWall(o,i){
     box(o+d,1.21,(END-1.25+MASK_Z)/2,.018,.035,MASK_Z-END+1.25,[.45,.47,.5],9);
     box(o+d,.42,MASK_Z+.02,.018,1.58,.05,[.45,.47,.5],9);
   }
-  box(o,2.64,MASK_Z,6.2,1.76,.1,TH.wall.map(v=>v*.75+.018),-3);
-  box(o,2.66,MASK_Z+.07,2.3,1.5,.03,TH.wall.map(v=>v*.95+.035),-3); // raised centre plate
-  for(const d of[-1.72,1.72])box(o+d,2.64,MASK_Z+.055,.014,1.76,.01,[.02,.018,.025],3); // panel joints
-  box(o,1.775,MASK_Z+.06,6.2,.045,.03,[.55,.57,.6],9);
-  box(o,1.745,MASK_Z-.01,5.7,.02,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3); // hidden downlight
+  box(o,MASK_Y+.68,MASK_Z,6.2,1.36,.1,TH.wall.map(v=>v*.75+.018),-3);
+  box(o,MASK_Y+.7,MASK_Z+.07,2.3,1.16,.03,TH.wall.map(v=>v*.95+.035),-3); // raised centre plate
+  for(const d of[-1.72,1.72])box(o+d,MASK_Y+.68,MASK_Z+.055,.014,1.36,.01,[.02,.018,.025],3); // panel joints
+  box(o,MASK_Y+.015,MASK_Z+.06,6.2,.045,.03,[.55,.57,.6],9);
+  box(o,MASK_Y-.015,MASK_Z-.01,5.7,.02,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3); // hidden downlight
 }
 const shuffled=()=>[0,1,2,3,4,5].map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]),myRack=shuffled();
 // lane surface: painted once, then reused every frame
@@ -360,16 +423,16 @@ function applyTheme(){
 function decor(o,i){ // scenery on the masking panel above each lane
   const z=MASK_Z+.14;
   if(themeId==='winter')for(const d of[-1.9,1.9]){
-    for(let k=0;k<3;k++)put(CONE,mul(T(o+d,2+k*.36,z),S(.55-k*.13,.55,.2)),[.05,.45,.22],3);
-    glow(DISC,mul(T(o+d,3.3,z+.1),mul(R(1,0,Math.PI/2),S(.17,1,.17))),[1,.85,.2],7,.9);
-    for(let k=0;k<5;k++)box(o+d+Math.sin(k*2.4)*(.38-k*.06),2.1+k*.2,z+.22,.07,.07,.02,hue(k*1.7+Math.floor(clock/20)),3)}
+    for(let k=0;k<3;k++)put(CONE,mul(T(o+d,2.45+k*.36,z),S(.55-k*.13,.55,.2)),[.05,.45,.22],3);
+    glow(DISC,mul(T(o+d,3.62,z+.1),mul(R(1,0,Math.PI/2),S(.17,1,.17))),[1,.85,.2],7,.9);
+    for(let k=0;k<5;k++)box(o+d+Math.sin(k*2.4)*(.38-k*.06),2.5+k*.2,z+.22,.07,.07,.02,hue(k*1.7+Math.floor(clock/20)),3)}
   if(themeId==='space'){
-    for(let k=0;k<14;k++)box(o-2.4+(k*1.37%4.8),2+(k*.83%1.4),z-.1,.045,.045,.02,[.8,.85,1],3);
+    for(let k=0;k<14;k++)box(o-2.4+(k*1.37%4.8),2.45+(k*.83%1.2),z-.1,.045,.045,.02,[.8,.85,1],3);
     const x=o+(i%2?1.7:-1.7),p=i%2?[1,.55,.25]:[.3,.7,1];
-    for(const[r,a]of[[.42,1],[.6,.35]])glow(DISC,mul(T(x,2.75,z+(1-a)*.1),mul(R(1,0,Math.PI/2),S(r,1,a<1?r*.22:r))),p,7,a)}
+    for(const[r,a]of[[.42,1],[.6,.35]])glow(DISC,mul(T(x,3.02,z+(1-a)*.1),mul(R(1,0,Math.PI/2),S(r,1,a<1?r*.22:r))),p,7,a)}
   if(themeId==='city')for(let k=0;k<9;k++){const h=.45+(k*5+i*3+20)%7*.14,x=o-2.2+k*.55;
-    box(x,1.95+h/2,z,.42,h,.05,[.05,.02,.1],3);
-    for(let y=.12;y<h-.08;y+=.2)box(x+((k+y*10)%2<1?-.09:.09),1.95+y,z+.04,.08,.06,.02,k%3?[1,.8,.35]:[.25,.95,1],3)}
+    box(x,2.45+h/2,z,.42,h,.05,[.05,.02,.1],3);
+    for(let y=.12;y<h-.08;y+=.2)box(x+((k+y*10)%2<1?-.09:.09),2.45+y,z+.04,.08,.06,.02,k%3?[1,.8,.35]:[.25,.95,1],3)}
 }
 function weather(){ // snow drifts down, stars twinkle
   if(!TH.flake||low)return;
@@ -386,7 +449,7 @@ function reflections(mineBall){
   gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.uniform1f(uRefl,1);
   const M1=S(1,-1,1),ball=(x,y,z,c)=>put(BALL,mul(T(x,-.31,z),S(.31,.31,.31)),c,4);
   gl.uniform1f(uAl,.2);
-  for(let i=-1;i<2;i++)box(i*6.2,-1.745,MASK_Z,5.7,.04,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3);
+  for(let i=-1;i<2;i++)box(i*6.2,.015-MASK_Y,MASK_Z,5.7,.04,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3);
   // two slightly shifted copies soften the image, as worn lacquer does
   for(const dx of low?[0]:[-.014,.014]){
     gl.depthMask(false);gl.uniform1f(uAl,low?.26:.155);
@@ -629,7 +692,7 @@ draw=function(){
       if(TH.trim)box(o+e*1.985,.006,mid,.024,.012,len,TH.trim[(e+1)/2],3);
     }
     backWall(o,i);decor(o,i);
-    if(Math.abs(i)>1)SPOTS.forEach((_,k)=>{ring(o,k);drawPin(o,body(k))});
+    if(Math.abs(i)>1){SPOTS.forEach((_,k)=>{ring(o,k);drawPin(o,body(k))});machine(o,0,[],[])}
   }
   if(party)for(const o of[-6.2,0,6.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
   box(0,6,END-2.2,30,12,.1,TH.wall,3);
@@ -647,9 +710,8 @@ draw=function(){
     rackSet(k<100?'SWEEP':k<172?'RACKING':'IDLE_READY',m);
     if(k<44)mine.forEach(b=>step(b,n));
     for(let i=0;i<10;i++)if((k<100?keep.includes(i):m>>i&1))ring(0,i);
-    if(!k)mine.forEach(b=>drawPin(0,b));else machine(0,k,keep,mine);
-    const beam=ramp(k,100,118)*(1-ramp(k,160,175));
-    if(beam)for(let i=0;i<10;i++)if(m>>i&1)glow(CONE,mul(T(wx(SPOTS[i][0]),.01,wz(SPOTS[i][1])),S(.2,1.9,.2)),[1,.93,.7],8,.2*beam);
+    if(!k)mine.forEach(b=>drawPin(0,b));
+    machine(0,k,keep,k?mine:[]);
   }else{
     keep=null;pk=0;machine(0,0,[],[]);
     mine.forEach((b,i)=>{const o=shown[i+1];
