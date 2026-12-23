@@ -61,12 +61,16 @@ function simulate(x,a,hard,keep,power=1,col=0){
     });
     if(t%3===0)frames.push([ball,...pins].map(o=>[Math.round(o.x*10)/10,Math.round(o.y*10)/10,o.down?1:0]));
   }
+  // stop the replay shortly after everything has come to rest
+  let end=frames.length-1;
+  while(end>0&&frames[end-1][0][1]<-120&&frames[end].every((o,i)=>!i||Math.abs(o[0]-frames[end-1][i][0])+Math.abs(o[1]-frames[end-1][i][1])<.6))end--;
+  frames.length=Math.min(frames.length,end+10);
   return{frames,n:pins.filter(p=>p.down).length,gut:ball.gut,
     left:pins.map((p,i)=>i).filter(i=>!pins[i].down&&(!keep||keep.includes(i)))};
 }
 
 const view=r=>({code:r.code,canChat:!r.open&&!r.solo,rounds:r.rounds,over:r.over||null,turn:r.players[r.turn]?.id,
-  players:r.players.map(u=>({id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,rolls:u.rolls,standing:u.standing,again:!!u.again})),
+  players:r.players.map(u=>({id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,next:u.next,rolls:u.rolls,standing:u.standing,again:!!u.again})),
   log:r.log,
   top:[...users.values()].filter(u=>u.best!=null).sort((a,b)=>b.best-a.best).slice(0,10).map(u=>({name:u.name,best:u.best}))});
 function send(r,extra){
@@ -97,10 +101,11 @@ function arm(r){
   clearTimeout(r.timer);
   if(r.over)return;
   const p=r.players[r.turn];
+  if(p?.bot)p.next=crypto.randomInt(6); // chosen now, so the aimed ball is the thrown ball
   if(p?.bot)r.timer=setTimeout(()=>{
-    try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,col:crypto.randomInt(6)},p)}
+    try{api.throw({x:100+Math.random()*24-12,a:(Math.random()-.5)*.08,col:p.next},p)}
     catch{next(r);send(r)}
-  },19000); // leaves time to watch the computer get ready
+  },13500); // leaves time to watch the computer get ready
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
 }
 function leave(u){
@@ -128,10 +133,11 @@ function join(u,code,open,solo,rounds){
 }
 const api={
   // live aim: pass the shooter's position to everyone else in the room
-  aim({x,a,pull,ph},u){
+  aim({x,a,pull,ph,col},u){
     const r=rooms.get(u.room);
     if(!r||r.players[r.turn]!==u||![x,a,pull].every(Number.isFinite))return{};
-    const msg=`event: aim\ndata: ${JSON.stringify({by:u.id,x:Math.max(35,Math.min(165,x)),a:Math.max(-.3,Math.min(.3,a)),pull:Math.max(0,Math.min(1,pull)),ph:ph==='ang'?'ang':'pos'})}\n\n`;
+    u.next=[0,1,2,3,4,5].includes(col)?col:0;
+    const msg=`event: aim\ndata: ${JSON.stringify({by:u.id,x:Math.max(35,Math.min(165,x)),a:Math.max(-.3,Math.min(.3,a)),pull:Math.max(0,Math.min(1,pull)),col:u.next,ph:ph==='ang'||ph==='pos'?ph:'idle'})}\n\n`;
     r.players.forEach(p=>{if(p!==u)p.res?.write(msg)});return{};
   },
   again(d,u){
@@ -172,6 +178,7 @@ const api={
     if(r.over||done(r,u))throw'The game is over.';
     u.rolls=u.rolls||[];
     u.col=[0,1,2,3,4,5].includes(col)?col:0;
+    const thrown=u.col;u.next=thrown;
     const n=r.rounds;
     const[f,ball]=frameAt(u.rolls,n),fresh=!u.standing;
     const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,u.col);
@@ -184,7 +191,7 @@ const api={
     u.standing=cleared||over?null:s.left;
     r.log=[{name:u.name,n:s.n},...r.log].slice(0,10);
     if(over&&n===10&&now>=n)u.best=Math.max(u.best||0,score(u.rolls));
-    r.busy=Date.now()+5000;if(over&&now>=n)finish(r);if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id});
+    r.busy=Date.now()+5000;if(over&&now>=n)finish(r);if(over)next(r);else arm(r);send(r,{frames:s.frames,ev,by:u.id,col:thrown});
     return{};
   }
 };
