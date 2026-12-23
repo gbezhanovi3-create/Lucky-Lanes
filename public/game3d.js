@@ -380,7 +380,7 @@ draw=function(){
   // the ball landing gives the view a short bump
   if(!rolling)landed=false;else if(!landed&&by<280){landed=true;shake=1;tone(80,.25,.25,'triangle',0,40)}
   shake*=Math.pow(.88,n);
-  const E=[leanX*.35*chase,3.3-1.6*chase+Math.sin(clock*1.9)*.07*shake,3+camZ],t=-.33+.08*chase,c=Math.cos(t),s=Math.sin(t),f=cine()?1.48:1.48-.2*chase,
+  const E=[leanX*.35*chase,3.3-1.6*chase+Math.sin(clock*1.9)*.07*shake,3+camZ],t=-.33+.08*chase,c=Math.cos(t),s=Math.sin(t),f=cine()?1.48:1.48+.35*slowK-.2*chase,
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.012,-1,0,0,-.604,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   // separate shots: follow the ball home, then watch it fill the gap from the side
   let look=view;
