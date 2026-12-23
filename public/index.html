@@ -760,6 +760,22 @@ function paintBall(q,c,col){
   }
   q.putImageData(im,0,0);
 }
+// remove the ball from the hand picture, including its rim and the dark-blue edge around the fingers
+function cleanHand(p,S,z){const d=new Float32Array(S*S),gone=new Uint8Array(S*S);
+  for(let j=0;j<S;j++)for(let i=0;i<S;i++){const n=j*S+i,o=n*4;d[n]=Math.hypot(i/z-200,j/z-203);
+    if(d[n]<222&&!(p[o]>p[o+2]+22&&p[o]>70)){p[o+3]=0;gone[n]=1}}
+  const R=Math.max(2,Math.round(4*z));
+  for(let j=R;j<S-R;j++)for(let i=R;i<S-R;i++){const n=j*S+i,o=n*4;if(gone[n]||d[n]>=226)continue;
+    if(gone[n-R]||gone[n+R]||gone[n-R*S]||gone[n+R*S]){ // edge pixel: drop it if murky, warm it if not
+      if(p[o]<p[o+2]+40||p[o]<95)p[o+3]=0;else{p[o+2]=Math.min(p[o+2],p[o+1]*.82);p[o+3]*=.8}}}
+  // keep only what is solidly joined to the arm, so no thin arc of the ball's outline is left
+  const r=Math.max(2,Math.round(4*z)),core=new Uint8Array(S*S),seen=new Uint8Array(S*S),on=n=>p[n*4+3]>60,todo=[];
+  for(let j=r;j<S-r;j++)for(let i=r;i<S-r;i++){const n=j*S+i;core[n]=on(n)&&on(n-r)&&on(n+r)&&on(n-r*S)&&on(n+r*S)&&on(n-r*S-r)&&on(n+r*S+r)&&on(n-r*S+r)&&on(n+r*S-r)?1:0;
+    if(core[n]&&d[n]>240){seen[n]=1;todo.push(n)}}
+  while(todo.length){const n=todo.pop();for(const m of[n-1,n+1,n-S,n+S])if(core[m]&&!seen[m]){seen[m]=1;todo.push(m)}}
+  for(let j=0;j<S;j++)for(let i=0;i<S;i++){const n=j*S+i;if(d[n]>=240)continue;let keep=false;
+    for(let y=-r;y<=r&&!keep;y+=r)for(let x=-r;x<=r;x+=r)if(seen[n+y*S+x]){keep=true;break}
+    if(!keep)p[n*4+3]=0}}
 const released=()=>pending&&launch&&launch.n<14;
 // the thrower's ball is still on its way back: nothing to hold or throw yet
 const away=()=>!!ret&&!!ret.mine===(state?.turn===me)&&ret.t<270;
@@ -787,7 +803,7 @@ function swing(){
   if(bareHand()){ // same hand, ball taken out of the picture
     if(!handCache[key+'e']){const w=Math.min(img.naturalWidth,1150*30/295*K),[c,q]=layer(w,w*1500/1150);q.drawImage(img,0,0,c.width,c.height);
       const z=c.width/690,S=Math.ceil(400*z),im=q.getImageData(0,0,S,S),p=im.data;
-      for(let j=0;j<S;j++)for(let i=0;i<S;i++){const o=(j*S+i)*4;if(Math.hypot(i/z-200,j/z-203)<192&&!(p[o]>p[o+2]+8&&p[o]>55))p[o+3]=0}
+      cleanHand(p,S,z);
       q.putImageData(im,0,0);handCache[key+'e']=c}
     g.save();g.translate(snap(X),snap(Y));if(u.lefty)g.scale(-1,1);g.drawImage(handCache[key+'e'],-333*k,-338*k,1150*k,1500*k);g.restore();return}
   if(!handCache[key+ballColor(u)]){const w=Math.min(img.naturalWidth,1150*30/295*K),[c,q]=layer(w,w*1500/1150);q.imageSmoothingQuality='high';q.drawImage(img,0,0,c.width,c.height);

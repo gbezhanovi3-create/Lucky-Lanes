@@ -391,7 +391,7 @@ draw=function(){
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
   V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);gl.clearColor(.04,.02,.1,1);gl.clear(17664);
-  {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(!held()&&!away()&&!bare()||pending)&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
+  {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   floors();
   const len=4-END,mid=(4+END)/2;
   for(let i=-2;i<3;i++){const o=i*5.2;
@@ -435,7 +435,7 @@ draw=function(){
   }
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
-  if(!wind&&!hold&&(!held()&&!away()&&!bare()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);}
+  if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);}
   {const thrower=frames?state?.by:pending?me:!hold&&!state?.over&&!away()&&!bare()?state?.turn:null,
     rival=state?.players.find(p=>p.id===state.turn&&p.id!==me)||state?.players.find(p=>p.id!==me);
   // the colour buttons follow my rack: newest returned ball first (left)
