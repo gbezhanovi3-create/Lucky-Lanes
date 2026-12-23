@@ -54,6 +54,7 @@ function simulate(x,a,hard,keep,power=1,col=0){
         pins.forEach(p=>{const dx=p.x-ball.x,dy=p.y-ball.y,d=Math.hypot(dx,dy);if(p.x>-500&&d&&d<R){p.vx+=dx/d*k;p.vy+=dy/d*k;p.down=true}})}
       pins.forEach((p,i)=>pins.slice(i+1).forEach(q=>hit(p,q)));
     }
+    if(!ball.gut&&ball.y<80&&ball.vy>-1.8)ball.vy=-1.8; // never stalls among the pins: it rolls on and drops
     pins.forEach(p=>{
       p.vx*=col===5?Math.max(drag,.975):drag;p.vy*=col===5?Math.max(drag,.975):drag; // pink keeps pins lively
       if(p.x<-500)return; // pin removed before this ball
