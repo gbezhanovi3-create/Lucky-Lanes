@@ -190,7 +190,7 @@ const api={
     const r=rooms.get(u.room);
     if(!r)throw'No room.';
     const t=r.players[r.turn];if(r.local&&t?.owner===u.id)u=t; // same phone: whoever's turn it is gives
-    const q=r.players.find(p=>p.id===to&&p!==u);
+    const q=r.players.find(p=>p.id===to&&(p!==u||r.players.length===1));
     if(!q||!['rose','kiss','food','cocktail','present'].includes(kind))throw'Bad gift.';
     if(Date.now()-(u.gifted||0)<3000)throw'Wait a moment before the next gift.';
     u.gifted=Date.now();
