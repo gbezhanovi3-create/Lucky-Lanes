@@ -72,7 +72,7 @@ function simulate(x,a,hard,keep,power=1,col=0){
 }
 
 const THEME_IDS=['classic','winter','space','city'];
-// in a private room with a friend, only the host (the room's creator) chooses the lane
+// the host (the room's creator) chooses the lane on entering the table
 function startPick(r){
   r.players.forEach(p=>p.pick=null);r.picking=true;
   clearTimeout(r.timer);r.timer=setTimeout(()=>{endPick(r);send(r)},60000); // no agreement: keep the lane
@@ -130,7 +130,7 @@ function leave(u){
   if(!r.players.some(p=>!p.bot)){clearTimeout(r.timer);rooms.delete(r.code);return}
   if(i<r.turn)r.turn--;
   r.turn%=r.players.length;
-  if(r.players.length<2)r.picking=false;else agree(r);
+  agree(r);
   if(r.over)rematch(r);else finish(r);
   arm(r);send(r);
 }
@@ -183,7 +183,7 @@ const api={
   leave(d,u){leave(u);return{}},
   pick({theme},u){
     const r=rooms.get(u.room);
-    if(!r||r.open||r.solo||r.players.length<2)throw'Invite a friend first.';
+    if(!r||(r.open&&!r.picking))throw'The lane cannot be changed now.';
     if(r.players[0]!==u)throw'Only the host chooses the lane.';
     if(!r.picking)startPick(r);
     if(THEME_IDS.includes(theme))u.pick=theme;
@@ -194,7 +194,7 @@ const api={
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0,coins:0,again:false});
     const r=join(u,bot?'':String(code||'').trim().toUpperCase(),!bot&&!!open,!!bot,[1,5].includes(rounds)?rounds:10); // whoever creates the room picks the length
     r.theme=r.theme||(THEME_IDS.includes(theme)?theme:'classic');u.pick=null;
-    if(!r.open&&!r.solo&&r.players.length>1)startPick(r);
+    if(r.players.length===1)startPick(r); // a new table: ask for the lane
     if(bot){r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,col,p},u){
     const r=rooms.get(u.room);
