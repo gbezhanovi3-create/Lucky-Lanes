@@ -401,7 +401,7 @@ function tick(){
     // only a soft throw eases off at the end; a hard one keeps its speed into the pins
     const soft=(state.pw||1)<.9&&shown[0][1]<60;
     if(wind){if(!--wind)follow=30}else f+=(soft?.6:1)/ROLL;
-    if(f>=frames.length){ret={t:-50,col:ballColor(who())};sink=Math.max(sink,1);frames=null;hold=200;celebrate();render()}
+    if(f>=frames.length){ret={t:-50,col:ballColor(who()),mine:state.by===me};sink=Math.max(sink,1);frames=null;hold=200;celebrate();render()}
   }else if(hold){
     if((hold-=2)===100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
     if(!hold){reset();drop=0;if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}

@@ -193,10 +193,12 @@ function reflections(mineBall){
 }
 // ball return machine: lit track, spinning lift wheel, hood
 const hue=h=>[0,4.2,2.1].map(d=>.55+.45*Math.cos(h+d));
-function returner(o,t,col,rack=myRack){const x=o-2.5,chrome=[.8,.83,.9],dark=[.07,.07,.13],shell=[.2,.13,.42],cyan=[.25,.9,1],pink=[1,.25,.7],
+// x: where the machine stands; out: colours that are away (in a hand or on the lane); inc: the ball on its way back
+const PARK={};
+function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.07,.07,.13],shell=[.2,.13,.42],cyan=[.25,.9,1],pink=[1,.25,.7],
   col3=c=>COLORS[c]?hex(COLORS[c]):[.17,.37,.78],
   rod=(px,y,z,r,l,c,m=4,ax=1,az=0)=>put(CYL,mul(T(px,y,z),mul(R(ax,az,1.5708),S(r,l,r))),c,m),
-  ball=(y,z,c,a,r=.24)=>put(BALL,mul(T(x,y,z),mul(R(1,0,a),S(r,r,r))),c,4);
+  ball=(y,z,c,a,r=.22)=>put(BALL,mul(T(x,y,z),mul(R(1,0,a),S(r,r,r))),col3(c),10+c);
   // open track from the pit: the whole return trip stays in view, so the ball grows as it gets nearer
   const far=-9.6-END,mid=(END-9.6)/2;
   for(const d of[-.15,.15])rod(x+d,.14,mid,.03,far,chrome);
@@ -211,18 +213,29 @@ function returner(o,t,col,rack=myRack){const x=o-2.5,chrome=[.8,.83,.9],dark=[.0
   rod(x,.55,-8.41,.38,.04,t>130&&t<175?pink:cyan,8);rod(x,.55,-8.385,.32,.04,[.01,.01,.02],8);
   // hand dryer on top
   rod(x,1.05,-9,.17,.14,chrome,4,0,0);rod(x,1.13,-9,.12,.03,cyan,8,0,0);
-  // ball rack reaching toward the player
+  // rack for all six balls
   for(const d of[-.17,.17]){rod(x+d,.4,-6.9,.04,3,chrome);
     for(const z of[-7.9,-6.6,-5.55]){box(x+d,.2,z,.05,.4,.05,chrome);box(x+d,.02,z,.13,.04,.13,dark)}}
   box(x,.2,-6.9,.3,.03,2.95,shell);box(x,.225,-6.9,.05,.02,2.95,cyan,8);
   rod(x,.55,-5.36,.08,.5,dark,4,0,1);rod(x,.55,-5.29,.025,.44,pink,8,0,1);
-  if(t>=215)rack[2]=col; // the returned ball takes the last place in the row
-  ball(.62,-5.62,col3(rack[0]),0);ball(.62,-6.11,col3(rack[1]),1);
-  if(!(t>0)||t>=215)ball(.62,-6.6,col3(rack[2]),2);
-  if(t>0&&t<215){const c=col3(col);
-    if(t<130)ball(.36,END+(-9.7-END)*t/130,c,t*.35,.22); // steady speed, so perspective does the growing
-    else if(t>=160){const q=(t-160)/55,e=1-(1-q)*(1-q),bump=q>.85?Math.sin((q-.85)/.15*3.14)*.04:0;
-      ball(.62,-8.35+(1.75)*e-bump,c,e*6,.2+.04*e)}}}
+  // the row starts in the colour buttons' order; a ball that is picked up leaves its own gap behind
+  const st=PARK[key]||(PARK[key]={order:[0,1,2,3,4,5],z:[],v:[],wait:[],flash:0}),slot=i=>-5.62-i*.45,c0=inc?inc.col:-1;
+  if(inc&&t>=185&&!inc.hit){inc.hit=true; // impact: the returned ball joins at the back and shoves the row into the gap
+    const gap=st.order.indexOf(c0);st.order.splice(gap,1);st.order.push(c0);st.z[c0]=-8.31;st.v[c0]=0;st.wait[c0]=12;
+    for(let k=gap;k<5;k++){st.wait[st.order[k]]=(4-k)*4;st.v[st.order[k]]=.035}
+    st.flash=10;tone(520,.07,.2,'triangle',0,190);tone(880,.05,.1,'square',.05,300);tone(130,.2,.2,'sine',.08,60)}
+  st.order.forEach((c,i)=>{const to=slot(i);
+    if(out.includes(c)||(c===c0&&t<185)){delete st.z[c];return} // away: its place stays empty
+    if(st.z[c]===undefined){st.z[c]=to;st.v[c]=0;st.wait[c]=0}
+    if(st.wait[c]>0)st.wait[c]--;
+    else{st.v[c]=(st.v[c]+(to-st.z[c])*.03)*.84;st.z[c]+=st.v[c];
+      if(st.z[c]>to){st.z[c]=to;st.v[c]*=-.35}} // little bounce off the ball in front
+    ball(.6,st.z[c],c,st.z[c]*4.5)});
+  if(inc&&t>=160&&t<185&&!out.includes(c0)){const q=(t-160)/25;ball(.6,-8.75+.44*q*q,c0,q*q*5)} // rolls out, gathering speed
+  if(st.flash>0){st.flash--;const r=.03+(10-st.flash)*.012;
+    for(let k=0;k<6;k++)put(BALL,mul(T(x+Math.cos(k*1.05)*r*2.6,.66+Math.sin(k*1.05)*r*2.2,-8.08),S(.025,.025,.025)),[1,.92,.55],8)}
+  if(inc&&t>0&&t<130)ball(.36,END+(-9.7-END)*t/130,inc.col,t*.35); // steady speed, so perspective does the growing
+}
 // neighbouring lanes: same collision physics as the server
 function newLane(o){const l={o,rack:shuffled(),pins:SPOTS.map((_,i)=>body(i)),wait:Math.random()*240};newBall(l);return l}
 function newBall(l){l.col=((l.col??(Math.random()*6|0))+1+(Math.random()*5|0))%6;l.rt=l.col;const v=3.6+Math.random()*3.4,a=(Math.random()-.5)*.09;l.b={x:100+Math.random()*50-25,y:350,vx:Math.sin(a)*v,vy:-Math.cos(a)*v,r:13,m:4};l.pace=.45+Math.random()*.55;l.t=0;l.out=0;l.k=null;l.loud=false} // every throw has its own speed
@@ -387,7 +400,6 @@ draw=function(){
   box(0,6,END-2.2,30,6,.1,[.09,.06,.18],3);
   for(const l of NBS){
     machine(l.o,l.k||0,l.keep||[],l.pins);
-    returner(l.o,l.k===null?0:l.k-20,l.rt,l.rack);
     if(l.wait<=0){const y=l.b.y;if(y<-92)l.f=(l.f||0)+n;else l.f=0;drawBall(l.o,l.b.x,y,l.col,l.f,(350-y)*K3/.31)}
   }
   // your lane
@@ -416,8 +428,12 @@ draw=function(){
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
   if(!wind&&!hold&&(!held()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);}
-  if(ret&&ret.t===215)tone(150,.2,.16,'triangle',0,70); // soft clunk as it arrives
-  returner(0,ret?ret.t:0,ret?ret.col:0);
+  {const thrower=frames?state?.by:pending?me:!hold&&!state?.over?state?.turn:null,
+    rival=state?.players.find(p=>p.id===state.turn&&p.id!==me)||state?.players.find(p=>p.id!==me);
+  // mine stands on the right, the opponent's on the left
+  for(const[x,mine]of[[2.5,true],[-2.5,false]]){const u=mine?{id:me}:rival,out=[];
+    if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);
+    returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them')}}
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
   if(state&&!frames&&!hold&&state.turn!==turnWas){turnWas=state.turn;if(turnWas===me&&!state.over)notes([880,1175],.12,.2,.1,'sine')} // your turn
