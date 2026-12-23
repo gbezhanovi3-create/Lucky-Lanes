@@ -22,7 +22,7 @@ const WORDS={strike:['WOW!\nSTRIKE!','AMAZING!'],spare:['GREAT!','SUPER SPARE!']
 let cur=null,rolling=null;
 cv.addEventListener('pointerdown',e=>{e.preventDefault();cur=null;emoteWait=0;cv.style.display='none'});
 function show(mood,u,ms){
-  const mine=u.id===me,fem=(mine?$('gender').value:u.g)==='f',sad=/meh|gutter|lose/.test(mood),w=WORDS[mood];
+  const mine=u.id===me&&!state?.local,fem=(mine?$('gender').value:u.g)==='f',sad=/meh|gutter|lose/.test(mood),w=WORDS[mood];
   let word=w[Math.random()*w.length|0];if(mood==='gutter')word=fem?'OOPS…':'OH NO…';if(mood==='strike')word=fem?'AMAZING!':'WOW!\nSTRIKE!';
   const key=(fem?'f':'m')+(sad?'s':'h');cur={mood,fem,sad,word,key,img:IMG[key],t0:performance.now(),ms};
 }

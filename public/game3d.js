@@ -1,4 +1,5 @@
 // Real 3D lane (plain WebGL). Keeps game rules, input, hand and scoreboard from index.html.
+let ballScreen=null; // where your rolling ball is on screen: [x, y, radius]
 (()=>{
 const cv=document.createElement('canvas'),gl=cv.getContext('webgl',{antialias:true,stencil:true});if(!gl)return;
 const C=$('c');C.parentNode.insertBefore(cv,C);cv.style.cssText='position:absolute;border-radius:14px;pointer-events:none';
@@ -363,7 +364,9 @@ function drawBall(o,x,y,col,fall,spin,rest){
   const inGut=x<20||x>180;gutE[o]=inGut?Math.min(1,(gutE[o]||0)+.05):0;
   if(inGut){const e=gutE[o]*gutE[o]*(3-2*gutE[o]),chan=x<100?9:191;x+=(chan-x)*e;h-=.14*e}
   if(h<-2)return;
-  const c=COLORS[col]?hex(COLORS[col]):[.17,.37,.78],M=mul(T(o+wx(x),h,z),R(.94,.34,-spin)); // tilted axis = hook spin
+  if(o===0&&!rest&&!over){const X=wx(x),at=Y=>{const w=V[3]*X+V[7]*Y+V[11]*z+V[15];return[100+100*(V[0]*X+V[4]*Y+V[8]*z+V[12])/w,190-190*(V[1]*X+V[5]*Y+V[9]*z+V[13])/w]},c0=at(h),top=at(h+r);
+    ballScreen=[c0[0],c0[1],Math.hypot(top[0]-c0[0],top[1]-c0[1])]}
+  const c=COLORS[col]?hex(COLORS[col]):[.17,.37,.78],hk=o===0&&!rest?hookNow():0,M=mul(T(o+wx(x),h,z),mul(RY(clock*.2*hk),R(.94,.34,-spin))); // tilted axis = hook spin
   put(BALL,mul(M,S(r,r,r)),c,10+(col||0));
   for(const[a,b]of[[-.2,.95],[.2,.95],[0,.7]])put(BALL,mul(M,mul(T(a*r,b*r*.93,(1-b)*r*1.5),S(.04,.04,.04))),[.02,.02,.03],3);
 }
@@ -392,7 +395,7 @@ const notes=(list,gap,d=.22,v=.14,type='square',at=0)=>list.forEach((f,i)=>tone(
 const cheer=(len,v)=>noiseSound(len,2600,v,0,(d,n)=>{let p=0;for(let i=0;i<n;i++){const w=Math.random()*2-1,env=Math.min(1,i/(n*.15))*(1-i/n);d[i]=((w-p)*.5+(Math.random()<.002?w*3:0))*env;p=w}}); // crowd and claps
 const whoosh=()=>{noiseSound(.45,1400,.5,0,(d,n)=>{for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n)**2});tone(420,.35,.08,'sine',0,110);tone(110,.18,.25,'sine',.32,50)};
 function party_(w){
-  if(/WINS|FINAL|DRAW/.test(w)){const lost=/WINS/.test(w)&&state?.over&&state.over.scores[0].id!==me;
+  if(/WINS|FINAL|DRAW/.test(w)){const lost=/WINS/.test(w)&&state?.over&&!state.local&&state.over.scores[0].id!==me;
     if(lost){notes([392,370,349],.28,.3,.14,'sawtooth');tone(330,.9,.14,'sawtooth',.84,247)}
     else{notes([523,523,523,659,784,659,784,1047],.13,.24);notes([262,330,392,523],.26,.4,.1,'triangle');cheer(3,.55)}}
   else if(/TURKEY/.test(w)){notes([523,659,784,1047,1319,1568],.08);[0,.16,.32].forEach(t=>tone(600,.12,.16,'sawtooth',.6+t,300));cheer(2.5,.5)}
@@ -446,8 +449,7 @@ function ballFx(on,col){
     const n=col===4||col===1?3:2;for(let k=0;k<n;k++)parts.push({x:X+(R()-.5)*r*1.6,y:Y+R()*r,vx:(R()-.5)*.7,vy:col===1?-R()*1.4:col===4?-R()*.5:R()-.4,s:r*(.12+R()*.2),life:30,c:col===1?(R()<.5?'#ff3b00':'#ffc21a'):col===4?'#3b1466':col===5?`hsl(${R()*360},95%,65%)`:col===3?'#ffe27a':c});
   }
   parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.life--;g.globalAlpha=Math.max(0,p.life/30)*(col===4?.65:1);g.fillStyle=p.c;g.beginPath();
-    if(col===3){for(let i=0;i<8;i++){const d=i%2?p.s*.4:p.s*1.6;g.lineTo(p.x+Math.cos(i*.785)*d,p.y+Math.sin(i*.785)*d)}}
-    else if(col===5)g.rect(p.x,p.y,p.s*1.3,p.s*.7);else g.arc(p.x,p.y,col===4?p.s*(3-p.life/15):p.s,0,7);g.fill()});
+    g.arc(p.x,p.y,col===4?p.s*(3-p.life/15):p.s,0,7);g.fill()});
   parts=parts.filter(p=>p.life>0);
   if(live){const[X,Y,s]=P(x,y);if(s>0&&s<4){const r=25*s,h=g.createRadialGradient(X,Y-r,r*.8,X,Y-r,r*1.25);h.addColorStop(0,'#000');h.addColorStop(1,'#0000');
     g.globalCompositeOperation='destination-out';g.globalAlpha=1;g.shadowBlur=0;g.fillStyle=h;g.beginPath();g.arc(X,Y-r,r*1.25,0,7);g.fill();g.globalCompositeOperation='source-over'}}
@@ -459,7 +461,7 @@ function ballFx(on,col){
   g.restore();
 }
 draw=function(){
-  const n=Math.min(4,clock-last);last=clock;
+  const n=Math.min(4,clock-last);last=clock;ballScreen=null;
   Object.assign(cv.style,{left:C.offsetLeft+'px',top:C.offsetTop+'px',width:C.clientWidth+'px',height:C.clientHeight+'px'});
   if(cv.width!==C.width||cv.height!==C.height){cv.width=C.width;cv.height=C.height;gl.viewport(0,0,cv.width,cv.height)}
   const rolling=(frames||pending)&&!wind,by=shown[0][1];
@@ -471,7 +473,7 @@ draw=function(){
   // the ball landing gives the view a short bump
   if(!rolling)landed=false;else if(!landed&&by<280){landed=true;shake=1;tone(80,.25,.25,'triangle',0,40)}
   shake*=Math.pow(.88,n);
-  const E=[leanX*.35*chase,3.3-1.6*chase+Math.sin(clock*1.9)*.07*shake,3+camZ],t=-.33+.08*chase,c=Math.cos(t),s=Math.sin(t),f=cine()?1.48:1.48+.35*slowK-.2*chase,
+  const E=[leanX*.35*chase*(1-Math.abs(hookNow())),3.3-1.6*chase+Math.sin(clock*1.9)*.07*shake,3+camZ],t=-.33+.08*chase,c=Math.cos(t),s=Math.sin(t),f=cine()?1.48:1.48+.35*slowK-.2*chase,
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.012,-1,0,0,-.604,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   // separate shots: follow the ball home, then watch it fill the gap from the side
   let look=view;
