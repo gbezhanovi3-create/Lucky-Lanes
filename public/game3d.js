@@ -39,6 +39,7 @@ o+=vec3(.25,.3,.5)*pow(1.-side,3.)*.35;}
 if(m==7){float d=length(L.xz);o=c;a=al*smoothstep(.7,.8,d)*(1.-smoothstep(.9,1.,d));}
 if(m==8){o=c;a=al*(.25+.75*L.y);}
 if(m==6){o=vec3(.09,.04,.01);a=al*(1.-smoothstep(.3,1.,length(L.xz)));}
+if(m==8)o=c; // neon: glows by itself
 gl_FragColor=vec4(mix(o,vec3(.03,.02,.07),smoothstep(40.,62.,length(E-W))),a);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
 const U=k=>gl.getUniformLocation(pr,k),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
@@ -192,21 +193,36 @@ function reflections(mineBall){
 }
 // ball return machine: lit track, spinning lift wheel, hood
 const hue=h=>[0,4.2,2.1].map(d=>.55+.45*Math.cos(h+d));
-function returner(o,t,col,rack=myRack){const x=o-2.5,chrome=[.78,.8,.86],shell=[.16,.17,.22],
+function returner(o,t,col,rack=myRack){const x=o-2.5,chrome=[.8,.83,.9],dark=[.07,.07,.13],shell=[.2,.13,.42],cyan=[.25,.9,1],pink=[1,.25,.7],
   col3=c=>COLORS[c]?hex(COLORS[c]):[.17,.37,.78],
-  rod=(px,y,z,r,l,c,ax=1,az=0)=>put(CYL,mul(T(px,y,z),mul(R(ax,az,1.5708),S(r,l,r))),c,4),
-  ball=(y,z,c,a)=>put(BALL,mul(T(x,y,z),mul(R(1,0,a),S(.21,.21,.21))),c,4);
-  for(const d of[-.13,.13]){rod(x+d,.5,-4.65,.035,2.1,chrome);rod(x+d,.12,(END-6.4)/2,.025,-6.4-END,chrome);
-    for(const z of[-5.3,-4.4,-3.65])box(x+d,.25,z,.05,.5,.05,[.35,.37,.45])}
-  box(x,.04,-4.65,.5,.08,2.2,shell);rod(x,.55,-3.55,.07,.5,[.08,.08,.1],0,1);
-  box(x,.35,-6.15,.62,.7,.9,shell);rod(x,.7,-6.15,.45,.62,shell,0,1);
-  for(const d of[-.32,.32]){rod(x+d,.7,-6.15,.3,.03,chrome,0,1);for(const r of[0,1.05,2.1])put(BOX,mul(T(x+d*1.08,.7,-6.15),mul(R(1,0,(t>90&&t<140?t*.22:0)+r),S(.02,.5,.05))),shell)}
-  rod(x,.68,-5.71,.25,.06,chrome);rod(x,.68,-5.69,.2,.06,[.01,.01,.02]);
-  for(let i=0;i<3;i++)ball(.69,-3.82-i*.43,col3(rack[i]),i);
-  if(t>0){const c=col3(col);
-    if(t<100)ball(.3,END+(-6.3-END)*t/100,c,t*.4);
-    else if(t>=120){const q=Math.min(1,(t-120)/60),e=q*q,bump=t>180&&t<200?Math.sin((t-180)/20*3.14)*.05:0;
-      ball(.69,-5.62+.51*e-bump,c,e*5)}}}
+  rod=(px,y,z,r,l,c,m=4,ax=1,az=0)=>put(CYL,mul(T(px,y,z),mul(R(ax,az,1.5708),S(r,l,r))),c,m),
+  ball=(y,z,c,a,r=.24)=>put(BALL,mul(T(x,y,z),mul(R(1,0,a),S(r,r,r))),c,4);
+  // open track from the pit: the whole return trip stays in view, so the ball grows as it gets nearer
+  const far=-9.6-END,mid=(END-9.6)/2;
+  for(const d of[-.15,.15])rod(x+d,.14,mid,.03,far,chrome);
+  box(x,.03,mid,.4,.04,far,dark);box(x,.06,mid,.05,.02,far,cyan,8);
+  for(let z=-12;z>END;z-=2.5)box(x,.1,z,.42,.04,.08,shell);
+  // machine: plinth with neon trim, rounded glossy hood, chrome hoops and a glowing mouth
+  box(x,.16,-9,.95,.32,1.5,dark);for(const d of[-.48,.48])box(x+d,.29,-9,.02,.04,1.5,d<0?pink:cyan,8);
+  box(x,.05,-9,1.05,.03,1.62,pink,8);
+  rod(x,.55,-9,.45,1.15,shell);
+  put(BALL,mul(T(x,.55,-9.57),S(.45,.45,.28)),shell,4);
+  for(const z of[-9.5,-9,-8.46])rod(x,.55,z,.47,.07,chrome);
+  rod(x,.55,-8.41,.38,.04,t>130&&t<175?pink:cyan,8);rod(x,.55,-8.385,.32,.04,[.01,.01,.02],8);
+  // hand dryer on top
+  rod(x,1.05,-9,.17,.14,chrome,4,0,0);rod(x,1.13,-9,.12,.03,cyan,8,0,0);
+  // ball rack reaching toward the player
+  for(const d of[-.17,.17]){rod(x+d,.4,-6.9,.04,3,chrome);
+    for(const z of[-7.9,-6.6,-5.55]){box(x+d,.2,z,.05,.4,.05,chrome);box(x+d,.02,z,.13,.04,.13,dark)}}
+  box(x,.2,-6.9,.3,.03,2.95,shell);box(x,.225,-6.9,.05,.02,2.95,cyan,8);
+  rod(x,.55,-5.36,.08,.5,dark,4,0,1);rod(x,.55,-5.29,.025,.44,pink,8,0,1);
+  if(t>=215)rack[2]=col; // the returned ball takes the last place in the row
+  ball(.62,-5.62,col3(rack[0]),0);ball(.62,-6.11,col3(rack[1]),1);
+  if(!(t>0)||t>=215)ball(.62,-6.6,col3(rack[2]),2);
+  if(t>0&&t<215){const c=col3(col);
+    if(t<130)ball(.36,END+(-9.7-END)*t/130,c,t*.35,.22); // steady speed, so perspective does the growing
+    else if(t>=160){const q=(t-160)/55,e=1-(1-q)*(1-q),bump=q>.85?Math.sin((q-.85)/.15*3.14)*.04:0;
+      ball(.62,-8.35+(1.75)*e-bump,c,e*6,.2+.04*e)}}}
 // neighbouring lanes: same collision physics as the server
 function newLane(o){const l={o,rack:shuffled(),pins:SPOTS.map((_,i)=>body(i)),wait:Math.random()*240};newBall(l);return l}
 function newBall(l){l.col=((l.col??(Math.random()*6|0))+1+(Math.random()*5|0))%6;l.rt=l.col;const v=3.6+Math.random()*3.4,a=(Math.random()-.5)*.09;l.b={x:100+Math.random()*50-25,y:350,vx:Math.sin(a)*v,vy:-Math.cos(a)*v,r:13,m:4};l.pace=.45+Math.random()*.55;l.t=0;l.out=0;l.k=null;l.loud=false} // every throw has its own speed
@@ -400,6 +416,7 @@ draw=function(){
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
   if(!wind&&!hold&&(!held()||pending)&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);}
+  if(ret&&ret.t===215)tone(150,.2,.16,'triangle',0,70); // soft clunk as it arrives
   returner(0,ret?ret.t:0,ret?ret.col:0);
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
