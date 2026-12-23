@@ -127,7 +127,8 @@ try{$('name').value=localStorage.getItem('name')||''}catch{}
   <div id="chat" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform"><input id="chattext" maxlength="120" placeholder="Message your friend" autocomplete="off" enterkeyhint="send"><button>Send</button></form></div>
   <div id="toast" role="status" hidden></div>
   <div id="lanepick" role="dialog" aria-label="Choose the lane" hidden style="position:fixed;inset:0;z-index:50;background:rgba(10,13,30,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;color:#fff;text-align:center">
-    <h3>Choose the lane</h3><p id="lanehint"></p><div id="lanelist" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(340px,100%)"></div></div>
+    <h3>Choose the lane</h3><p id="lanehint"></p><div id="lanelist" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(340px,100%)"></div>
+    <button type="button" onclick="document.getElementById('lanepick').style.display='none';document.getElementById('back').click()" style="width:min(340px,100%);margin:6px 0 0;padding:12px">‹ Back to menu</button></div>
   <div id="over" role="dialog" aria-labelledby="overtitle" hidden><h3 id="overtitle"></h3><div id="overscores"></div><div id="overnote"></div><button id="again">Play again</button><button id="exit">Exit to main menu</button></div>
   <div id="meter" hidden><div id="meterbar"><div id="meterfill"></div></div><span id="metertext"></span></div>
 </div>
