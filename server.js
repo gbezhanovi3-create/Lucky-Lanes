@@ -71,6 +71,7 @@ function simulate(x,a,hard,keep,power=1,spin=0,wt=1){
     if(!ball.gut&&ball.y<80&&ball.vy>-1.8)ball.vy=-1.8; // never stalls among the pins: it rolls on and drops
     pins.forEach(p=>{
       p.vx*=drag;p.vy*=drag;
+      if(p.vy>0){p.vy*=-.35;p.vx*=1.15} // sweeper reaches only the back: never travel towards the bowler
       if(p.x<-500)return; // pin removed before this ball
       if(p.x<4||p.x>196){p.x=p.x<4?4:196;p.vx*=-.45} // side kickback walls
       if(p.y<-104){p.y=-104;p.vx=p.vy=0;p.down=true} // dropped into the pit
