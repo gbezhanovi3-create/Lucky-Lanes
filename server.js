@@ -306,6 +306,12 @@ http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':fs.statSync(path.join(dir,name)).size});
     return fs.createReadStream(path.join(dir,name)).pipe(res);
   }
+  const pic=/^\/((?:lane|hand)-\w+\.(jpg|webp))$/.exec(url.pathname); // pictures, cached by the browser for a week
+  if(pic){
+    const file=path.join(__dirname,'public',pic[1]);
+    if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
+    res.writeHead(200,{'Content-Type':pic[2]==='jpg'?'image/jpeg':'image/webp','Cache-Control':'public, max-age=604800'});return fs.createReadStream(file).pipe(res);
+  }
   const files={'/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/emotes.js':'text/javascript','/extras.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
