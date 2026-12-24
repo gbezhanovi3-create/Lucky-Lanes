@@ -608,8 +608,8 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
   if(!bch&&inc&&t>=160&&t<185&&!out.includes(c0)){const q=(t-160)/25;ball(.6,-8.75+.44*q*q,c0,q*q*5)} // rolls out, gathering speed
   if(st.flash>0){st.flash--;const r=.03+(10-st.flash)*.012;
     for(let k=0;k<6;k++)put(BALL,mul(T(x+Math.cos(k*1.05)*r*2.6,.66+Math.sin(k*1.05)*r*2.2,-8.08),S(.025,.025,.025)),[1,.92,.55],8)}
-  if(bch){ // the otter holds it until it is set down at the end of the row
-    BX.otterRun(x,inc,clock);return}
+  if(bch){ // the cat holds it until it is set down at the end of the row
+    BX.catRun(x,inc,(bx,y,z,a)=>put(BALL,mul(T(bx,y,z),mul(R(1,0,a),S(.2,.2,.2))),col3(c0),10+c0));return}
   if(inc&&t>0&&t<130)ball(.36,END+(-9.7-END)*t/130,inc.col,t*.35); // steady speed, so perspective does the growing
 }
 // neighbouring lanes: same collision physics as the server

@@ -4,7 +4,7 @@
 //   SWEEP    (k 0..100 of the 200-tick pinsetter)  raccoon sweeps the sand off the deck
 //   RACKING  (k 100..172)                           monkeys bring exactly the missing sand pins
 //   IDLE     (k 172+)                               everybody is hidden again
-//   RETURN   (ret.t 0..185, the game's ball return) otter rolls the coconut back to the stand
+//   RETURN   (ret.t 0..185, the game's ball return) the 3D cat (cat.js) carries the coconut back
 // Nothing here has a timer of its own that the game waits for, so it can never block a turn.
 (()=>{
 const SAND=[.86,.69,.43],SAND_D=[.66,.49,.28],BAMBOO=[.76,.58,.24],BAMBOO_D=[.46,.32,.12],ROPE=[.36,.24,.11],
@@ -243,19 +243,27 @@ window.BeachMap=A=>{
     }
   }
 
-  // ---- the otter brings the coconut back by hand, puts it down and runs home ----
-  const CHUTE=-2.7,FAR=END+1.5,DROP=-10.2;
-  function otterRun(x,inc,clock){
+  // ---- the cat runs the coconut back, puts it down and runs home ----
+  const CHUTE=-2.7,FAR=END+1.5,DROP=-10.2,CAT=1.55;
+  let cat=null;
+  function catRun(x,inc,coco){
     if(!inc)return;const t=inc.t;if(t<0)return;
-    const home=t>=185,u=home?clamp((t-188)/90):clamp(t/150),
-      z=home?lerp(DROP,FAR,u*u):lerp(FAR,DROP,u*(2-u)),moving=home?t>188:t<150;
+    const home=t>=185,u=home?clamp((t-188)/90):clamp(t/150),z=home?lerp(DROP,FAR,u*u):lerp(FAR,DROP,u*(2-u));
     if(home&&u>=1)return;
-    const px=x+.5,py=-.3+(moving?Math.abs(Math.sin(t*.31))*.12:0);
-    decal(px,z,0,.5,.3,.35);
-    stand(home?OTTER_BACK:OTTER_FRONT,px,py,z,1.95,moving?Math.sin(t*.31)*.09:0);
+    const run=home?clamp((t-188)/14):1-clamp((t-132)/20),crouch=Math.sin(Math.PI*clamp((t-150)/34)),
+      give=clamp((t-150)/20),hold=1-clamp((t-168)/16),ph=t*.36,px=x+.5,bob=Math.abs(Math.cos(ph))*.11*run,
+      yaw=Math.PI*ease(t,185,198); // turns round before heading home
+    decal(px,z,0,.45-bob,.32,.35);
+    cat=cat||window.CatRunner(gl);
+    cat(mul(T(px,-.3+CAT*.5+bob,z),mul(RY(yaw),S(CAT,CAT,CAT))),ph,run,hold,crouch);
+    if(home)return;
+    // coconut: in the paws while running, then set down and rolled to the rack
+    const a=.17*run+.55*crouch,dy=.14,dz=.27,hy=-.3+CAT*(.25+dy*Math.cos(a)-dz*Math.sin(a))+bob,hz=z+CAT*(.14+dy*Math.sin(a)+dz*Math.cos(a));
+    const roll=clamp((t-170)/15);
+    coco(lerp(px,x,give),lerp(hy,-.08,give),lerp(lerp(hz,-9.4,give),-8.31,roll),roll*5);
   }
 
-  return{scenery,hut,gorillaBoard,pinsetter,otterRun,burst,drawSand,heap,CHUTE,clear:()=>{grains=[]}};
+  return{scenery,hut,gorillaBoard,pinsetter,catRun,burst,drawSand,heap,CHUTE,clear:()=>{grains=[]}};
 };
 
 // ---- the flat (2D) coconut: the ball in the hand and the little ball sprite ----
