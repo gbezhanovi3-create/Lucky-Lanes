@@ -132,6 +132,11 @@ window.BeachMap=A=>{
     if(cells[k]){gl.bindTexture(3553,cells[k]);return true}
     if(!atlas.complete||!atlas.naturalWidth)return false;
     const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(atlas,(k%3)*512,(k/3|0)*512,512,512,0,0,512,512);
+    if(k===RACCOON){const q=c.getContext('2d');q.clearRect(0,0,512,512);
+      const o=(x,y,rx,ry,col)=>{q.beginPath();q.ellipse(x,y,rx,ry,0,0,7);q.fillStyle=col;q.fill();q.lineWidth=8;q.strokeStyle='#3b2a22';q.stroke()};
+      o(170,470,55,26,'#4b4850');o(285,470,55,26,'#4b4850');o(228,360,108,118,'#8f8b92');o(228,378,70,84,'#d9d4cf');
+      o(128,350,30,62,'#8f8b92');o(328,350,30,62,'#8f8b92');o(130,402,27,25,'#4b4850');o(326,402,27,25,'#4b4850');
+      q.save();q.beginPath();q.ellipse(222,150,150,140,0,0,7);q.clip();q.drawImage(atlas,1024,0,512,512,0,0,512,512);q.restore()}
     const t=cells[k]=gl.createTexture();gl.bindTexture(3553,t);gl.pixelStorei(37441,true);gl.texImage2D(3553,0,6408,6408,5121,c);gl.pixelStorei(37441,false);
     gl.generateMipmap(3553);gl.texParameteri(3553,10241,9987);gl.texParameteri(3553,10242,33071);gl.texParameteri(3553,10243,33071);return true}
   // w = size in the world; (x,y,z) is the point under the feet
@@ -214,6 +219,9 @@ window.BeachMap=A=>{
       const come=ease(k,30,54),go=ease(k,100,124),x=o+lerp(4.6,1.45,come-go),z=lerp(DECK_F-.1,DECK_B+.35,sweep);
       const sw=Math.sin((k-54)*.33),bob=Math.abs(Math.sin(k*.45))*.06,rx=x+sw*.5*(ease(k,44,56)-ease(k,96,104));
       stand(RACCOON,rx,bob,z+.1,2.25,sw*.09);
+      // its striped tail does the sweeping
+      for(let n=0;n<=18;n++){const t=n/18,r=.1+.09*Math.sin(Math.PI*Math.min(1,t*.9+.1));
+        ell(rx-.2-t*2.1+sw*.7*t*t,.12+.45*(1-t)*(1-t)+bob,z-.35*Math.min(1,t*2),r,r,r,(n/3|0)%2?[.22,.2,.23]:[.56,.54,.57])}
     }
     if(k<100)return;
     // monkeys: hop out from behind the bamboo, set the missing pins and hop back
