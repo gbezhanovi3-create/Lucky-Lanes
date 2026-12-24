@@ -9,8 +9,8 @@
 (()=>{
 const SAND=[.86,.69,.43],SAND_D=[.66,.49,.28],BAMBOO=[.76,.58,.24],BAMBOO_D=[.46,.32,.12],ROPE=[.36,.24,.11],
   WOOD=[.40,.24,.12],LEAF=[.13,.50,.17],LEAF_D=[.06,.32,.13],LEAF_L=[.34,.63,.16],
-  FUR=[.40,.22,.10],FACE=[.90,.68,.47],GREY=[.19,.18,.20],GREY_L=[.36,.34,.35],INK=[.04,.025,.02],WHITE=[.97,.95,.90],
-  RAC=[.50,.36,.23],RAC_D=[.24,.15,.09],RAC_L=[.92,.82,.63],OTTER=[.34,.23,.15],OTTER_L=[.76,.62,.45];
+  FUR=[.56,.28,.09],FACE=[1,.80,.55],GREY=[.21,.21,.26],GREY_L=[.50,.47,.48],INK=[.04,.025,.02],WHITE=[.97,.95,.90],
+  RAC=[.52,.50,.52],RAC_D=[.13,.11,.12],RAC_L=[.98,.95,.88],OTTER=[.46,.25,.11],OTTER_L=[.98,.83,.58];
 
 window.BeachMap=A=>{
   const{gl,put,box,bar,mesh,decal,BALL,CYL,CONE,DISC,BOX,PINM,mul,T,S,R,RY,wx,wz,END,SPOTS,body,drawPin,ease,low,sandTex}=A;
@@ -21,6 +21,25 @@ window.BeachMap=A=>{
   const lerp=(a,b,t)=>a+(b-a)*t,clamp=v=>Math.max(0,Math.min(1,v));
   const chain=(pts,r,cols)=>{for(let i=1;i<pts.length;i++){const c=cols[i%cols.length],rr=typeof r==='function'?r(i/pts.length):r;
     rod(pts[i-1],pts[i],rr,c);ell(...pts[i],rr,rr,rr,c)}};
+
+  // ---- beach things ----
+  function starfish(x,y,z,r,c,flat){for(let k=0;k<5;k++){const t=k*1.2566+1.5708,dx=Math.cos(t),dy=Math.sin(t);
+    for(let i=0;i<4;i++){const u=i/4*r,w=r*(.3-i*.055);ell(x+dx*u,flat?y:y+dy*u,flat?z-dy*u:z,w,flat?w*.45:w,flat?w:w*.5,c)}}}
+  function shellUp(x,y,z,r){for(let k=-2;k<=2;k++)ell(x+Math.sin(k*.45)*r*.75,y+Math.cos(k*.45)*r*.55,z,r*.2,r*.62,r*.16,k%2?[1,.72,.66]:[1,.92,.86],20,R(0,1,k*.45))}
+  function umbrella(x,z,c1,c2){rod([x,-.3,z],[x+.25,2.5,z],.06,WHITE);
+    for(let k=0;k<10;k++){const t=k*.6283;ell(x+.25+Math.cos(t)*.62,2.42,z+Math.sin(t)*.62,.56,.2,.56,k%2?c1:c2)}
+    ell(x+.25,2.6,z,.8,.3,.8,c1);ell(x+.25,2.93,z,.1,.12,.1,c2)}
+  function beachBall(x,z,r){const cols=[[.95,.2,.2],WHITE,[.1,.5,.95],[1,.8,.1],WHITE,[.1,.7,.45]];
+    ell(x,r-.06,z,r,r,r,WHITE);for(let k=0;k<6;k++){const t=k*1.047;ell(x+Math.cos(t)*r*.14,r-.06,z+Math.sin(t)*r*.14,r*.9,r*.9,r*.9,cols[k])}
+    ell(x,r*1.92,z,r*.2,r*.08,r*.2,WHITE)}
+  function castle(x,z,s){const c=[.93,.73,.42],d=[.78,.57,.30];
+    box(x,.18*s,z,1.0*s,.42*s,.6*s,c,21);
+    for(const[dx,h]of[[-.5,.75],[0,1.05],[.5,.75]]){rod([x+dx*s,-.05,z+.12],[x+dx*s,h*s,z+.12],.19*s,c,24);
+      put(CONE,mul(T(x+dx*s,h*s,z+.12),S(.25*s,.38*s,.25*s)),d,24)}
+    ell(x,.12*s,z+.43*s,.11*s,.2*s,.04,[.3,.18,.08]);rod([x,1.4*s,z+.12],[x,1.72*s,z+.12],.015,WOOD);box(x+.13*s,1.66*s,z+.12,.26*s,.14*s,.02,[.95,.2,.25],20)}
+  function sailboat(x,z,clock){const b=Math.sin(clock/40+x)*.06;
+    ell(x,.0+b,z,.75,.17,.25,[.85,.18,.2]);rod([x,b,z],[x,1.9+b,z],.035,WOOD);
+    for(let i=0;i<8;i++){const w=.72*(1-i/8);ell(x+.04+w/2,.35+i*.19+b,z,w/2+.03,.11,.03,WHITE);ell(x-.04-w*.3,.35+i*.17+b,z,w*.3+.02,.1,.03,[1,.45,.3])}}
 
   // ---- plants ----
   // one palm frond: a drooping, ragged blade from x=0 to x=1
@@ -34,6 +53,7 @@ window.BeachMap=A=>{
     for(let i=1;i<=8;i++){rod(pts[i-1],pts[i],.26*size*(1-i*.045),i%2?WOOD:[.5,.32,.16],24);ell(...pts[i],.28*size*(1-i*.045),.07,.28*size*(1-i*.045),ROPE)}
     const[tx,ty,tz]=pts[8],sway=Math.sin(clock/55+x)*.05;
     for(let k=0;k<9;k++)frond(tx,ty,tz,k*.698+.3,(2.6+(k%3)*.45)*size,[LEAF,LEAF_D,LEAF_L][k%3],sway+(k%2?.12:-.05));
+    if(!low)for(let k=0;k<7;k++)frond(tx,ty+.06,tz,k*.897+.75,(1.9+(k%2)*.4)*size,[LEAF_L,LEAF][k%2],sway+.42);
     for(let k=0;k<3;k++)ell(tx+(k-1)*.24*size,ty-.22,tz+.15,.17*size,.2*size,.17*size,[.32,.18,.08],22);
   }
   function bush(x,y,z,s,seed=0){
@@ -62,8 +82,7 @@ window.BeachMap=A=>{
     // shallow sandy gutters with driftwood and bamboo edges
     for(const e of[-1,1]){
       put(A.GUTTER,mul(T(e*2.29,0,mid-.22),S(1,1,len+.44)),SAND_D,20);
-      if(e<0)bamboo([-2.6,.04,4],[-2.6,.04,END],.085);
-      else for(let z=4,k=0;z>END;z-=4.2,k++){const z2=Math.max(END,z-3.9),x=2.66+(k%2)*.05;
+      if(e>0)for(let z=4,k=0;z>END;z-=4.2,k++){const z2=Math.max(END,z-3.9),x=2.66+(k%2)*.05;
         rod([x,.05,z],[x+(k%2?-.06:.06),.05,z2],.17,WOOD,24);ell(x,.05,z+.02,.13,.13,.03,[.66,.46,.25]);ell(x,.05,z+.05,.07,.07,.02,[.2,.11,.05])}
     }
     // shells, pebbles and fallen leaves along the sides
@@ -71,6 +90,14 @@ window.BeachMap=A=>{
       if(k%4<2)shell(x,z,.13+(k%3)*.04,k,k%3?[.98,.66,.55]:WHITE);
       else if(k%4===2)ell(x,.0,z,.13,.07,.1,[.62,.56,.5]);
       else frond(x,.06,z,k*2.1,.9,LEAF,-.1)}
+    // things to find on a beach: sun, boats, a far island, umbrella, ball, castle, starfish
+    ell(-6.4,9.4,far+.4,1.15,1.15,.1,[1,.93,.45],3);ell(-6.4,9.4,far+.55,.85,.85,.1,[1,.98,.75],3);
+    ell(-12.5,.1,far+1.2,4.2,1.25,.6,[.07,.42,.27]);ell(-12.5,-.35,far+1.9,4.6,.62,.4,[.93,.77,.46]);
+    sailboat(-8.6,END-6,clock);sailboat(-12.8,-15,clock+90);
+    umbrella(5.6,-14.5,[.95,.24,.24],WHITE);umbrella(-4.3,-27.5,[1,.72,.08],[.05,.66,.78]);
+    box(4.9,.02,-14,.9,.04,1.7,[.08,.68,.78],20);box(4.9,.045,-14,.22,.04,1.7,WHITE,20);
+    castle(3.75,-4.6,.85);beachBall(3.7,-1.9,.34);
+    for(const[x,z,r,c]of[[3.3,-.3,.27,[1,.42,.2]],[-3.75,-2.2,.22,[.95,.3,.45]],[3.2,-9,.2,[1,.62,.15]],[3.15,-17,.24,[.95,.3,.3]]])starfish(x,.04,z,r,c,true);
     // palms and undergrowth
     palm(-5.6,END+2,7,-.9,clock,1.05);palm(-6.6,-17,7.4,.7,clock,1.1);palm(6.9,-20,7.2,-.6,clock,1.1);
     palm(7.8,END-1,8,-1,clock,1.15);palm(-4.9,-9.5,5.8,-.5,clock,.85);
@@ -98,64 +125,35 @@ window.BeachMap=A=>{
       chain([[e*1.1,3.75,MZ+.16],[e*1.18,3.35,MZ+.22],[e*(1.14+s),3.02,MZ+.23],[e*(1.3+s),2.9,MZ+.23],[e*(1.4+s),3.05,MZ+.23]],.045,[FUR])}
   }
 
-  // ---- characters (all face the player) ----
-  function eyes(x,y,z,gap,r,blink){for(const e of[-1,1]){ell(x+e*gap,y,z,r,r*blink,r*.6,WHITE);ell(x+e*gap,y,z+r*.55,r*.55,r*.6*blink,r*.35,INK,3)}}
-  function monkey(x,y,z,s,clock,arms){
-    const p=(a,b,c=0)=>[x+a*s,y+b*s,z+c*s],e=(a,b,c,rx,ry,rz,col)=>ell(...p(a,b,c),rx*s,ry*s,rz*s,col);
-    e(0,.34,0,.24,.31,.2,FUR);e(0,.3,.14,.15,.21,.09,FACE);
-    e(0,.82,.06,.3,.28,.25,FUR);
-    for(const k of[-1,1]){e(k*.31,.86,.04,.12,.13,.07,FUR);e(k*.32,.86,.1,.07,.08,.04,FACE);e(k*.1,.86,.26,.13,.13,.07,FACE);
-      rod(p(k*.14,.14),p(k*.25,-.06,.1),.075*s,FUR);e(k*.27,-.08,.16,.11,.06,.13,FACE);
-      rod(p(k*.2,.52),p(k*.36,arms?.62:.22,.2),.065*s,FUR);rod(p(k*.36,arms?.62:.22,.2),p(k*.12,arms?.62:.04,.34),.058*s,FUR);e(k*.12,arms?.62:.04,.35,.085,.075,.07,FACE)}
-    e(0,.73,.25,.17,.12,.09,FACE);eyes(...p(0,.88,.33),.095*s,.072*s,Math.sin(clock/23+x)>.985?.15:1);
-    e(0,.77,.34,.035,.025,.02,INK);e(0,.69,.33,.085,.02,.02,INK);e(0,1.1,.08,.09,.1,.08,FUR);
-    chain([p(.05,.16,-.18),p(.36,.08,-.22),p(.55,.34,-.2),p(.5,.66,-.18),p(.33,.66,-.18),p(.34,.5,-.18)],.045*s,[FUR]);
-  }
-  // raccoon with a big striped tail and a straw broom; hx,hz is where the broom head is
-  function raccoon(x,z,hx,hz,clock){
-    const bob=Math.abs(Math.sin(clock*.28))*.05,p=(a,b,c=0)=>[x+a,b+bob,z+c],e=(a,b,c,rx,ry,rz,col,rot)=>ell(...p(a,b,c),rx,ry,rz,col,20,rot);
-    const tail=[];for(let i=0;i<=9;i++){const u=i/9,w=Math.sin(clock*.13+u*3)*.09*u;tail.push(p(.22+Math.sin(u*2.5)*.62+w,.45+u*1.75,-.25))}
-    chain(tail,u=>.13+Math.sin(u*2.9)*.17,[RAC,RAC_D]);
-    for(const k of[-1,1]){rod(p(k*.2,.45),p(k*.24,.08),.12,RAC);e(k*.26,.06,.12,.17,.09,.24,RAC_D)}
-    e(0,.76,0,.38,.52,.32,RAC,Z(.18));e(-.07,.74,.21,.24,.38,.16,RAC_L,Z(.18));
-    e(-.2,1.45,.1,.37,.31,.29,RAC);
-    for(const k of[-1,1]){put(CONE,mul(T(...p(-.2+k*.24,1.63,.04)),mul(Z(-k*.4),S(.14,.32,.1))),RAC_D,20);
-      e(-.2+k*.14,1.49,.34,.16,.11,.07,RAC_D,Z(k*.35));e(-.2+k*.15,1.62,.32,.11,.04,.05,RAC_L,Z(k*.35))}
-    eyes(...p(-.2,1.49,.41),.12,.075,Math.sin(clock/31)>.98?.15:1);
-    e(-.2,1.3,.33,.17,.12,.17,RAC_L);e(-.2,1.35,.5,.06,.045,.045,INK);e(-.2,1.23,.47,.07,.025,.03,[.55,.12,.12]);
-    const grip=[lerp(x-.25,hx,.3),.82+bob,lerp(z,hz,.3)+.35],top=[x+.08,1.22+bob,z+.3],headTop=[hx,.34,hz];
-    rod(top,headTop,.04,WOOD,24);
-    for(const[s,g]of[[-1,top.map((v,i)=>lerp(v,headTop[i],.12))],[1,grip]]){const sh=p(s*.24-.06,1.05,.12);rod(sh,g,.085,RAC);ell(...g,.1,.09,.09,RAC_D)}
-    put(CONE,mul(T(hx,0,hz),S(.34,.4,.22)),[.88,.68,.25],24);ell(hx,.35,hz,.11,.06,.09,[.7,.15,.1]);
-    for(let k=-4;k<=4;k++)rod([hx,.3,hz],[hx+k*.085,.02,hz+((k&1)*.1-.05)],.018,[.94,.76,.32]);
-  }
-  // otter on all fours, running towards the player
-  function otter(x,y,z,run,clock,push){
-    const k_=1.3,hop=run?Math.abs(Math.sin(clock*.32))*.1:0,p=(a,b,c=0)=>[x+a*k_,y+b*k_+hop,z+c*k_],e=(a,b,c,rx,ry,rz,col)=>ell(...p(a,b,c),rx*k_,ry*k_,rz*k_,col),
-      rod=(a,b,r,c)=>bar(a,b,r*k_,c,20),ell2=(a,r,c)=>ell(...a,r*k_,r*k_,r*k_,c);
-    chain([p(0,.3,-.5),p(-.08,.24,-.85),p(-.2+Math.sin(clock*.1)*.08,.2,-1.15),p(-.3+Math.sin(clock*.1)*.14,.24,-1.4)],u=>.19*(1-u*.7),[OTTER]);
-    e(0,.4,-.2,.25,.26,.52,OTTER);e(.06,.34,-.05,.19,.18,.38,OTTER_L);
-    for(const k of[-1,1]){const s=run?Math.sin(clock*.32+(k>0?3.14:0))*.16:0;
-      rod(p(k*.17,.28,-.5),p(k*.22,.04,-.5-s),.075,OTTER);e(k*.22,.03,-.46-s,.1,.055,.14,OTTER);
-      if(push){rod(p(k*.16,.45,.12),[x+.45+k*.05,y+.45+k*.1,z+.5],.072,OTTER);ell2([x+.45+k*.05,y+.45+k*.1,z+.52],.085,OTTER)}
-      else{rod(p(k*.16,.3,.14),p(k*.2,.04,.24+s),.072,OTTER);e(k*.2,.03,.28+s,.095,.055,.12,OTTER)}}
-    e(0,.66,.24,.27,.24,.24,OTTER);e(0,.57,.4,.2,.13,.13,OTTER_L);
-    for(const k of[-1,1]){e(k*.23,.82,.18,.075,.075,.05,OTTER);for(const d of[-.03,.04])rod(p(k*.08,.57+d,.52),p(k*.36,.56+d*3,.45),.006,WHITE)}
-    eyes(...p(0,.72,.44),.105*k_,.06*k_,Math.sin(clock/27)>.98?.15:1);e(0,.63,.53,.065,.045,.04,INK);e(0,.52,.51,.07,.028,.03,[.6,.15,.15]);
-  }
+  // ---- characters: illustrated sprites (lane-animals.webp, 3 x 2 cells of 512) that always face the player ----
+  const OTTER_FRONT=0,OTTER_BACK=1,RACCOON=2,MONKEY_UP=3,MONKEY_HOLD=4,GORILLA=5;
+  const atlas=new Image(),cells=[];atlas.src='/lane-animals.webp';
+  function cell(k){
+    if(cells[k]){gl.bindTexture(3553,cells[k]);return true}
+    if(!atlas.complete||!atlas.naturalWidth)return false;
+    const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(atlas,(k%3)*512,(k/3|0)*512,512,512,0,0,512,512);
+    const t=cells[k]=gl.createTexture();gl.bindTexture(3553,t);gl.pixelStorei(37441,true);gl.texImage2D(3553,0,6408,6408,5121,c);gl.pixelStorei(37441,false);
+    gl.generateMipmap(3553);gl.texParameteri(3553,10241,9987);gl.texParameteri(3553,10242,33071);gl.texParameteri(3553,10243,33071);return true}
+  // w = size in the world; (x,y,z) is the point under the feet
+  function stand(k,x,y,z,w,tilt=0){
+    if(cell(k)){gl.enable(3042);gl.blendFuncSeparate(1,771,0,1);
+      put(BOX,mul(T(x,y+w*.46,z),mul(R(0,1,tilt),S(w,w,.001))),[1,1,1],32);gl.disable(3042)}
+    gl.bindTexture(3553,sandTex)}
 
   // ---- scoreboard on the right with the gorilla leaning on it ----
   const face=document.createElement('canvas');face.width=512;face.height=256;const q=face.getContext('2d'),tex=gl.createTexture();let shown='',cheer=0,wasParty=0;
   function paintBoard(mask,info){
     const key=mask+'|'+info.rows.join()+info.word;if(key===shown){gl.bindTexture(3553,tex);return}shown=key;
-    q.fillStyle='#f0dcab';q.fillRect(0,0,512,256);q.strokeStyle='#c7a96a55';q.lineWidth=3;
-    for(let y=9;y<256;y+=17){q.beginPath();q.moveTo(0,y);q.bezierCurveTo(170,y+5,340,y-5,512,y+2);q.stroke()}
+    const sea=q.createLinearGradient(0,0,0,256);sea.addColorStop(0,'#0a7fa6');sea.addColorStop(1,'#19b9bd');q.fillStyle=sea;q.fillRect(0,0,512,256);
+    q.strokeStyle='#04486255';q.lineWidth=3;for(let y=50;y<256;y+=52){q.beginPath();q.moveTo(0,y);q.lineTo(512,y);q.stroke()} // painted planks
+    q.fillStyle='#fff6dc';q.beginPath();q.moveTo(0,256);for(let x=0;x<=512;x+=8)q.lineTo(x,226+Math.sin(x/34)*8);q.lineTo(512,256);q.fill();
+    q.fillStyle='#f2cf85';q.beginPath();q.moveTo(0,256);for(let x=0;x<=512;x+=8)q.lineTo(x,238+Math.sin(x/34+.7)*6);q.lineTo(512,256);q.fill();
     let n=0;for(let i=0;i<10;i++)n+=mask>>i&1;
-    q.fillStyle='#4a2a0c';q.textAlign='center';q.textBaseline='middle';
-    q.font='900 54px system-ui';q.fillText(info.word||(n+'/10'),160,62,290);
-    q.font='800 40px system-ui';info.rows.forEach((s,i)=>q.fillText(s,160,142+i*58,290));
-    for(let r=0,k=0;r<4;r++)for(let j=0;j<=r;j++,k++){q.beginPath();q.arc(418+(j-r/2)*48,190-r*44,19,0,7);
-      q.fillStyle=mask>>k&1?'#c2410c':'#d9c08c';q.fill();q.lineWidth=5;q.strokeStyle='#4a2a0c';q.stroke()}
+    q.textAlign='center';q.textBaseline='middle';q.lineJoin='round';q.strokeStyle='#063247';
+    const word=(t,size,col,y)=>{q.font='900 '+size+'px system-ui';q.lineWidth=10;q.strokeText(t,164,y,296);q.fillStyle=col;q.fillText(t,164,y,296)};
+    word(info.word||(n+'/10'),76,'#ffe14d',58);info.rows.forEach((t,i)=>word(t,44,'#ffffff',132+i*56));
+    for(let r=0,k=0;r<4;r++)for(let j=0;j<=r;j++,k++){q.beginPath();q.arc(420+(j-r/2)*48,182-r*44,19,0,7);
+      q.fillStyle=mask>>k&1?'#ff5a3c':'#0b5f7c';q.fill();q.lineWidth=5;q.strokeStyle=mask>>k&1?'#fff':'#ffffff55';q.stroke()}
     gl.bindTexture(3553,tex);gl.texImage2D(3553,0,6408,6408,5121,face);gl.texParameteri(3553,10241,9729);gl.texParameteri(3553,10242,33071);gl.texParameteri(3553,10243,33071);
   }
   function gorillaBoard(clock,n,mask,info){
@@ -163,23 +161,15 @@ window.BeachMap=A=>{
     wasParty=info.party;if(cheer>0&&!info.waiting)cheer-=n;
     const x=5.1,y=3.35,z=END+.6,glad=cheer>0,nod=glad?Math.sin(cheer*.2)*.09:Math.sin(clock/80)*.015,
       blink=glad?(Math.sin(cheer*.33)>.6?.1:1):Math.sin(clock/47)>.975?.1:1;
-    // gorilla: behind the board, leaning over its top edge
     const gy=y+1.35;
-    ell(x,gy-.3,z-.7,1.35,1.05,.6,GREY);
-    ell(x,gy+1.02+nod,z-.3+nod,.66,.67,.55,GREY);ell(x,gy+1.55+nod,z-.3,.36,.3,.34,GREY);
-    ell(x,gy+.9+nod*1.4,z+.12,.47,.49,.24,GREY_L);
-    for(const e of[-1,1]){ell(x+e*.68,gy+1.04+nod,z-.3,.15,.18,.1,GREY_L);ell(x+e*.2,gy+1.19+nod*1.4,z+.33,.24,.09,.11,GREY,20,Z(-e*.18))}
-    eyes(x,gy+1.04+nod*1.4,z+.36,.19,.1,blink);
-    ell(x,gy+.79+nod*1.5,z+.34,.3,.2,.14,GREY_L);for(const e of[-1,1])ell(x+e*.09,gy+.84+nod*1.5,z+.48,.055,.04,.03,INK);
-    ell(x,gy+.68+nod*1.5,z+.46,glad?.2:.15,glad?.075:.022,.03,INK);if(glad)ell(x,gy+.71+nod*1.5,z+.485,.15,.025,.02,WHITE);
-    // board: two bamboo legs, a painted mat and a lashed frame
+    stand(GORILLA,x,gy-1.0+nod+(glad?Math.abs(Math.sin(cheer*.2))*.18:0),z-.3,2.7);
+    // board: a driftwood frame held up by two surfboards
     paintBoard(mask,info);put(BOX,mul(T(x,y,z),S(3.6,1.8,.05)),[1,1,1],31);gl.bindTexture(3553,sandTex);
-    for(const e of[-1,1]){bamboo([x+e*1.9,-.4,z+.05],[x+e*1.9,y+1.2,z+.05],.13);bamboo([x-2.15,y+e*.96,z+.12],[x+2.15,y+e*.96,z+.12],.12);
-      for(const d of[-1,1])lash(x+e*1.9,y+d*.96,z+.16,.17);frond(x+e*1.75,y+.82,z+.2,e>0?-2.2:-.9,.8,LEAF,-.7)}
-    // arms and hands resting over the top
-    for(const e of[-1,1]){rod([x+e*1,gy+.2,z-.5],[x+e*1.42,gy+.12,z+.02],.3,GREY);ell(x+e*1.42,gy+.12,z+.02,.3,.3,.3,GREY);
-      rod([x+e*1.42,gy+.12,z+.02],[x+e*.72,gy-.3,z+.3],.25,GREY);ell(x+e*.68,gy-.34,z+.32,.34,.2,.22,GREY_L);
-      for(let f=-1;f<=1;f++)ell(x+e*.68+f*.17,gy-.5,z+.4,.085,.12,.09,GREY_L)}
+    for(const e of[-1,1]){const sx=x+e*2.05,col=e<0?[1,.36,.25]:[1,.76,.14];
+      ell(sx,y-.45,z-.02,.34,2.05,.08,col,20,Z(-e*.05));ell(sx,y-.45,z+.05,.055,1.9,.03,WHITE,20,Z(-e*.05));
+      rod([x-2.0,y+e*.96,z+.12],[x+2.0,y+e*.96,z+.12],.11,[.72,.52,.30],24);
+      for(const d of[-1,1])lash(x+e*1.82,y+d*.96,z+.14,.15)}
+    starfish(x-1.6,y-1.02,z+.3,.3,[1,.45,.22]);shellUp(x+1.55,y-.98,z+.28,.2);
   }
 
   // ---- sand: crumbling pins, heaps and loose grains ----
@@ -221,9 +211,9 @@ window.BeachMap=A=>{
     });
     // raccoon: in from the right, sweeps front to back, out again
     if(k>30&&k<126){
-      const come=ease(k,30,54),go=ease(k,100,124),x=o+lerp(4.6,2.12,come-go),z=lerp(DECK_F-.1,DECK_B+.35,sweep);
-      const hx=lerp(x-.75,o+Math.sin((k-54)*.33)*1.45-.1,ease(k,44,56)-ease(k,96,104));
-      raccoon(x,z,hx,hz+.05,k*1.6);
+      const come=ease(k,30,54),go=ease(k,100,124),x=o+lerp(4.6,1.45,come-go),z=lerp(DECK_F-.1,DECK_B+.35,sweep);
+      const sw=Math.sin((k-54)*.33),bob=Math.abs(Math.sin(k*.45))*.06,rx=x+sw*.5*(ease(k,44,56)-ease(k,96,104));
+      stand(RACCOON,rx,bob,z+.1,2.25,sw*.09);
     }
     if(k<100)return;
     // monkeys: hop out from behind the bamboo, set the missing pins and hop back
@@ -240,30 +230,24 @@ window.BeachMap=A=>{
       const{u,px,pz,set}=busy[who],hx=o+(who-1.5)*1.25,out=u<.48?u/.48:u<.6?1:1-(u-.6)/.4,e=out*out*(3-2*out);
       // up over the top of the panel, then down to the spot
       const x=lerp(hx,px+(who-1.5)*.42,e),y=lerp(3,.55,e)+Math.sin(Math.PI*Math.min(1,e*1.25))*1.5*(1-e*.4),z=lerp(MZ-.5,pz-.34,clamp(e*1.6))+(e>.15&&e<.6?.9*Math.sin((e-.15)/.45*Math.PI):0);
-      monkey(x,y,z,.95,k*2+who*9,!set);
+      stand(set?MONKEY_UP:MONKEY_HOLD,x,y-.05,z,1.55,Math.sin(k*.2+who*2)*.07);
       if(!set)put(PINM,T(lerp(x,px,e*e),Math.max(0,y-.02+.1*(1-e)),z+.36),[1,1,1],21);
     }
   }
 
-  // ---- bamboo chute, coconut stand and the otter ----
-  const CHUTE=-2.95;
-  function chute(x){
-    const far=END+.2,near=-5.2;
-    for(const d of[-.2,.2]){bamboo([x+d,.34,near],[x+d,.34,-9],.065);bamboo([x+d,.34,-9],[x+d,.2,far],.065,BAMBOO_D)}
-    box(x,.24,(near-9)/2,.34,.04,-9-near+.0001,BAMBOO_D,24);box(x,.17,(far-9)/2,.34,.04,-9-far,BAMBOO_D,24);
-    for(const z of[-5.3,-6.8,-8.3,-10.2,-14,-19,-24])for(const d of[-.27,.27]){bamboo([x+d,-.3,z],[x+d,z<-9?.45:.6,z],.055);lash(x+d,.36,z,.08)}
-    bamboo([x-.32,.55,near+.05],[x+.32,.55,near+.05],.075);
-    bamboo([x,-.1,END+.1],[x,.3,END-.4],.34,BAMBOO_D);
-  }
-  // the coconut on its way back (t = 0..185), with the otter rolling it
-  const incoming=t=>t<130?END+(-9.7-END)*t/130:-9.7+(t-130)/55*1.39;
+  // ---- the otter brings the coconut back by hand, puts it down and runs home ----
+  const CHUTE=-2.7,FAR=END+1.5,DROP=-10.2;
   function otterRun(x,inc,clock){
-    const t=inc?inc.t:-1,run=t>0&&t<185;
-    if(run){const z=incoming(t);otter(x-.48,.05,z-.6,true,clock*1.2,true);return z}
-    otter(x-.42,.08,-8.95,false,clock,false);return null;
+    if(!inc)return;const t=inc.t;if(t<0)return;
+    const home=t>=185,u=home?clamp((t-188)/90):clamp(t/150),
+      z=home?lerp(DROP,FAR,u*u):lerp(FAR,DROP,u*(2-u)),moving=home?t>188:t<150;
+    if(home&&u>=1)return;
+    const px=x+.5,py=-.3+(moving?Math.abs(Math.sin(t*.31))*.12:0);
+    decal(px,z,0,.5,.3,.35);
+    stand(home?OTTER_BACK:OTTER_FRONT,px,py,z,1.95,moving?Math.sin(t*.31)*.09:0);
   }
 
-  return{scenery,hut,gorillaBoard,pinsetter,chute,otterRun,burst,drawSand,heap,CHUTE,clear:()=>{grains=[]}};
+  return{scenery,hut,gorillaBoard,pinsetter,otterRun,burst,drawSand,heap,CHUTE,clear:()=>{grains=[]}};
 };
 
 // ---- the flat (2D) coconut: the ball in the hand and the little ball sprite ----

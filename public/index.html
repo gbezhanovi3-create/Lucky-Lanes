@@ -905,7 +905,7 @@ const released=()=>pending&&launch&&launch.n<14;
 // the thrower's ball is still on its way back: nothing to hold or throw yet
 const away=()=>!!ret&&!!ret.mine===(state?.turn===me)&&ret.t<270;
 // the separate return shots play once the pins have been reset
-const cine=()=>!!ret&&ret.t>=0&&ret.t<270&&!frames&&!pending&&!hold;
+const cine=()=>$('theme').value!=='beach'&&!!ret&&ret.t>=0&&ret.t<270&&!frames&&!pending&&!hold;
 const bareHand=()=>bare()&&!away()&&phase==='idle'&&!frames&&!pending&&!hold&&!state.over&&$('style').value!=='ball';
 // after a throw the hand stays empty until the player picks a ball again
 let empty=false,wasAway=false;
@@ -947,7 +947,7 @@ function swing(){
     tilt=swingTilt=phase==='ang'?a*2.4:0;
     if(drag&&phase==='ang')Y+=drag.p*30}
   if(pickT&&!rel&&u.id===me&&phase==='idle'&&!wind&&!frames&&typeof V!=='undefined'&&V){ // the chosen ball rolls off the rack and drops into the hand
-    const i=[5,4,3,2,1,0].indexOf(col),w=[$('theme').value==='beach'?-2.95:3.1,.55,-5.62-i*.45,1],c=k=>V[k]*w[0]+V[k+4]*w[1]+V[k+8]*w[2]+V[k+12],
+    const i=[5,4,3,2,1,0].indexOf(col),w=[$('theme').value==='beach'?-2.7:3.1,$('theme').value==='beach'?-.08:.55,-5.62-i*.45,1],c=k=>V[k]*w[0]+V[k+4]*w[1]+V[k+8]*w[2]+V[k+12],
       sx=(c(0)/c(3)+1)*100,sy=(1-c(1)/c(3))*190,q=1-pickT/45,e=q*q*(3-2*q),R=7+(r*.8-7)*e;
     returnBall(sx+(X-sx)*e,sy+(Y-sy)*e-Math.sin(q*Math.PI)*22,R,ballColor(u),q*16);return}
   const mine=u.id===me&&!state.local,key=(mine?$('gender').value:u.g||'m')+(mine?$('skin').value:u.skin??1);
@@ -978,8 +978,38 @@ function totals(r,N=10){const out=[];let i=0,sum=0;for(let f=0;f<N;f++){
   out.push([marks,total]);i+=strike?1:2}return out}
 // advertising banner pictures, drawn on the lane panels by the 3D renderer
 const AD_SIDE=Object.assign(new Image(),{src:'/lane-adside.webp'}),AD_MID=Object.assign(new Image(),{src:'/lane-admid.webp'});
+// beach version of the LIVE board: sky and sea sign with sand rows, driftwood edge, shells
+function beachBoard(){
+  rrect(1,20,198,69,7,lin(0,20,0,89,['#e2b271','#a9713a']),'#6b4018',1);
+  rrect(3.5,22.5,193,64,5,lin(0,22,0,87,['#56c9ee','#14a7c4','#0b7f9f']),'#ffffffaa',.6);
+  g.strokeStyle='#ffffff66';g.lineWidth=.8;for(const y of[32.5,84]){g.beginPath();for(let x=5;x<=195;x+=2)g.lineTo(x,y+Math.sin(x/5+clock/18)*.8);g.stroke()}
+  g.textAlign='left';g.font='900 4.6px system-ui';rrect(6,25,17,6.5,3.2,clock%60<40?'#ff4d4d':'#d63a3a');g.fillStyle='#fff';g.fillText('\u25cf LIVE',8,30);
+  g.font='900 4.6px system-ui';g.fillText(frames||pending?'ROLLING\u2026':'BEACH',26,30);g.textAlign='center';
+  const N=state?.rounds||10,W=126/N;
+  for(let f=0;f<N;f++){const X=48.7+(f+.5)*W;oval(X,28.3,3.6,3.6,'#ffffffdd');g.fillStyle='#0a5d75';g.font='900 4.6px system-ui';g.fillText(f+1,X,30)}
+  const star=(x,y,r,c)=>{g.beginPath();for(let i=0;i<10;i++){const t=i*Math.PI/5-Math.PI/2,d=i%2?r*.45:r;g.lineTo(x+Math.cos(t)*d,y+Math.sin(t)*d)}g.closePath();g.fillStyle=c;g.fill();g.strokeStyle='#fff';g.lineWidth=.5;g.stroke()};
+  if(state){
+    const all=state.players,cur=who()||all[0],two=all.length>2?[cur,all[(all.indexOf(cur)+1)%all.length]]:[...all].sort((a,b)=>a.g<b.g?1:-1);
+    two.forEach((u,n)=>{
+      const y=34+n*25,on=u===cur,c=u.g==='f'?'#ff5f8f':'#1f86e0',T=totals(u.rolls||[],N),hide=frames&&on;
+      rrect(6,y,188,23,4,lin(0,y,0,y+23,on?['#fff8e4','#ffe4a6']:['#f6e6c2','#e6cc97']),on?'#ff7a1a':'#a9793f',on?1.4:.6);
+      oval(14.5,y+7.5,5.6,5.6,c);g.fillStyle='#fff';g.font='bold 9px system-ui';g.fillText(u.g==='f'?'\u2640':'\u2642',14.5,y+10.6);
+      g.fillStyle='#4b2a0b';g.font='900 4.8px system-ui';g.fillText(u.name.slice(0,9),27,y+19.5,40);
+      const cf=T.findIndex(t=>!Number(t[1]));
+      T.forEach(([mk,tot],f)=>{const X=48.7+f*W+.5;
+        rrect(X,y+1.8,W-1,19.4,1.8,on&&f===cf?'#ffc857':'#ffffffcc','#b98a4c',.4);
+        if(hide)return;g.font='900 6.4px system-ui';g.fillStyle=party&&/[X\/]/.test(mk)?'#e8305a':'#3a2008';g.fillText([...String(mk)].join(' '),X+W/2-.5,y+9.6,W-2);
+        g.fillStyle='#0a6b86';g.font='900 5.6px system-ui';g.fillText(tot,X+W/2-.5,y+18.4,W-2)});
+      rrect(176.5,y+2.5,15.5,18,4,on?'#ff7a1a':'#0e8aa6','#fff',.7);
+      const sum=T.map(t=>t[1]).filter(Number).pop()||0;if(!hide)tally[u.id]=(tally[u.id]||0)+(sum-(tally[u.id]||0))*.08;
+      g.fillStyle='#fff';g.font='900 8px system-ui';g.fillText(!sum&&u.rolls?.length?'\u2013':Math.round(tally[u.id]||0),184.2,y+14.5,14);
+    });
+  }
+  star(194,85,5,'#ff7a3d');star(6,86,3.6,'#ff5f8f');
+}
 function board(){
   const bch=$('theme').value==='beach';
+  if(bch){beachBoard();return}
   if(!bch){g.fillStyle=lin(0,0,0,9,['#05060a','#171a27']);g.fillRect(0,0,200,9);
   g.strokeStyle='#59617c';g.lineWidth=.8;g.beginPath();for(let x=0;x<200;x+=12){g.moveTo(x,1.5);g.lineTo(x+6,8.5);g.lineTo(x+12,1.5)}g.stroke();
   for(const y of[1,8]){g.fillStyle=lin(0,y,0,y+1.4,['#aab1c6','#353b50']);g.fillRect(0,y,200,1.4)}
@@ -987,17 +1017,12 @@ function board(){
   for(const x of[100]){if(!low)glowAt('#ffe9b8',x,5,17);rrect(x-9,1.5,18,5,2.5,'#262a38','#6a7188',.5);oval(x,5.2,6.5,1.7,'#fffdf2')}
   // flat-screen TV hung from the truss
   for(const x of[40,157]){g.fillStyle=lin(x,0,x+3,0,['#10121a','#8b93ab','#10121a']);g.fillRect(x,6,3,16)}
-  }else{ // woven mat in a lashed bamboo frame
-    rrect(1,20,198,69,3,lin(0,20,0,89,['#8a5f2a','#5a3a17','#3d260d']),'#2a1806',1.2);
   }
   if(!bch){rrect(2,23,200-4,68,4,'#0007');
   rrect(1,20,198,69,3,lin(0,20,0,89,['#2b2e38','#0d0e13','#050608']),'#000',1.2);
   g.strokeStyle='#ffffff40';g.lineWidth=.4;g.beginPath();g.moveTo(4,20.8);g.lineTo(196,20.8);g.stroke();
   rrect(4,23.5,192,62,1,lin(0,25,0,85,['#1b3356','#0b1c34','#050e1c']),'#000',.8);
   oval(100,87.4,1,.7,'#45e0ff');
-  }else{
-    rrect(4,23.5,192,62,1,lin(0,25,0,85,['#6b4a22','#4a3015','#33200c']),'#000',.8);
-    for(const y of[20,85.5]){g.fillStyle=lin(0,y,0,y+4,['#f0cd79','#b58a36','#6d4d17']);g.fillRect(0,y,200,4);g.fillStyle='#5c3c10';for(let x=12;x<200;x+=31)g.fillRect(x,y,1.2,4)}
   }
   g.textAlign='left';g.font='bold 3.8px system-ui';g.fillStyle=clock%60<40?'#ff4d5e':'#7a2430';g.fillText('\u25cf LIVE',8,30.5);
   g.fillStyle='#8fe4ff';g.fillText(frames||pending?'ROLLING\u2026':bch?'BEACH':'LANE 7',24,30.5);g.textAlign='center';

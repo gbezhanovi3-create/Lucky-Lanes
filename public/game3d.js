@@ -23,7 +23,8 @@ vec3 env(vec3 r){
   e+=vec3(1.,.93,.8)*strip*1.1;
   e+=vec3(1.,.95,.86)*smoothstep(.93,.995,dot(r,normalize(vec3(-.3,.75,.6))))*1.6;
   return e;}
-void main(){vec3 n=normalize(N);if(refl>.5)n.y=-n.y;
+void main(){if(m==32){vec4 t=texture2D(tx,vec2(L.x+.5,.5-L.y));if(t.a<.04)discard;gl_FragColor=t;return;}
+vec3 n=normalize(N);if(refl>.5)n.y=-n.y;
 vec3 b=c,v=normalize(E-W),l=normalize(vec3(.3,1.,.4));float s=.15,q=40.;
 float lx=mod(W.x+3.1,6.2)-3.1,gloss=0.;
 // spotlight over the pin deck: a warm pool of light, a little stronger at the moment of impact
@@ -57,19 +58,22 @@ if(m==31){o=texture2D(tx,vec2(L.x+.5,.5-L.y)).rgb;}else if(m==1){
   o+=vec3(1.,.9,.75)*.4*pow(max(dot(n,normalize(vec3(.7,.45,.5)+v)),0.),120.);
 }else if(m>=20&&m<=26){ // beach materials: warm daylight, no lacquer
   vec3 sun=normalize(vec3(-.35,.85,.5));float dif=max(dot(n,sun),0.);
-  if(m==25){ // sky and soft clouds
-    o=mix(vec3(.72,.90,.97),vec3(.16,.52,.86),smoothstep(.5,11.,W.y));
-    float cl=sin(W.x*.55+sin(W.y*1.3))*.5+sin(W.x*1.37+W.y*1.9)*.3+sin(W.x*2.9-W.y*3.1)*.2;
-    o=mix(o,vec3(1.),smoothstep(.25,.8,cl)*smoothstep(3.6,5.,W.y)*(1.-smoothstep(8.,11.,W.y)));
+  if(m==25){ // clear tropical sky: pale at the sea, deep blue above, a few round clouds
+    o=mix(vec3(.80,.95,.98),vec3(.25,.68,.93),smoothstep(0.,4.5,W.y));o=mix(o,vec3(.04,.36,.78),smoothstep(4.5,13.,W.y));
+    vec2 p=vec2(W.x*.42+tw*.03,W.y*1.05);float cl=0.,amp=.55;
+    for(int i=0;i<4;i++){vec2 g=floor(p),f=fract(p);f=f*f*(3.-2.*f);float h=g.x+g.y*57.;
+      cl+=amp*mix(mix(hash(h),hash(h+1.),f.x),mix(hash(h+57.),hash(h+58.),f.x),f.y);p*=2.1;amp*=.5;}
+    o=mix(o,vec3(1.,.99,.97),smoothstep(.52,.76,cl)*smoothstep(1.2,3.5,W.y));
     gl_FragColor=vec4(o,1.);return;}
-  if(m==23){ // ocean with rolling foam
+  if(m==23){ // ocean: deep to lagoon green, rolling foam and sun sparkle
     float w=sin(W.z*1.25+tw*1.3+sin(W.x*.8)*1.6),w2=sin(W.z*3.1-tw*2.+W.x*1.7);
-    o=mix(vec3(.02,.36,.56),vec3(.18,.76,.76),smoothstep(-16.,-5.5,W.x));o+=.05*w2;
-    o=mix(o,vec3(.95,.99,1.),smoothstep(.9,.99,w)*smoothstep(-.3,.6,w2));
+    o=mix(vec3(.01,.30,.60),vec3(.02,.60,.72),smoothstep(-18.,-9.,W.x));o=mix(o,vec3(.38,.88,.78),smoothstep(-9.,-4.8,W.x));
+    o+=.04*w2;o=mix(o,vec3(.96,1.,1.),smoothstep(.93,.995,w)*smoothstep(-.3,.6,w2));
+    o+=smoothstep(.985,1.,sin(W.x*7.+tw*2.)*sin(W.z*5.-tw*3.))*.45;
   }else if(m==26){ // sand: the lane carries the painted texture
     b=c;
     if(abs(W.x)<2.06&&n.y>.5){b=texture2D(tx,vec2(W.x/4.1+.5,(W.z-END_Z)/LEN_Z)).rgb;}
-    else{b*=1.+.16*(hash(floor(W.x*22.)+floor(W.z*22.)*57.)-.5)+.05*sin(W.x*2.3+sin(W.z*1.1)*2.);}
+    else{b*=1.+.09*(hash(floor(W.x*22.)+floor(W.z*22.)*57.)-.5)+.05*sin(W.x*2.3+sin(W.z*1.1)*2.);}
     o=b*(.99+.06*spot+.1*imp*spot);
   }else if(m==21){ // packed sand: the pins and heaps
     vec3 k=floor(L*46.);float h=fract(sin(dot(k,vec3(12.9,78.2,37.7)))*437.5);
@@ -83,7 +87,7 @@ if(m==31){o=texture2D(tx,vec2(L.x+.5,.5-L.y)).rgb;}else if(m==1){
   }else{ // matte cartoon (20) and wood or bamboo with grain (24)
     b=c;
     if(m==24){float g1=sin((W.x+W.y)*47.+sin(W.z*5.)*2.);b*=1.+.09*g1+.1*(hash(floor(W.z*9.)+floor(W.x*30.)*7.)-.5);}
-    o=b*(.56+.58*dif)+b*.22*pow(1.-max(dot(n,v),0.),2.);
+    o=b*(.56+.58*dif)+b*.22*pow(1.-max(dot(n,v),0.),2.)+vec3(.20,.17,.10)*pow(1.-max(dot(n,v),0.),3.);
   }
 }else if(m==9){ // brushed stainless steel
   float brush=hash(floor(W.x*240.)+floor(W.y*240.)*13.)-.5,
@@ -511,7 +515,7 @@ function applyTheme(){
     // rake lines near the edges and the wet-looking track of older throws
     for(const x0 of[.055,.1,.9,.945,.33,.67]){const soft=x0>.2&&x0<.8;for(const[dx,col]of[[0,soft?'#9a6a3030':'#9a6a3070'],[5,soft?'#fff3cc40':'#fff3cc90']]){
       q.strokeStyle=col;q.lineWidth=soft?9:4;q.beginPath();for(let y=0;y<=H;y+=24){const x=x0*W+dx+Math.sin(y*.011+x0*30)*7;y?q.lineTo(x,y):q.moveTo(x,y)}q.stroke()}}
-    for(let i=0;i<9000;i++){q.fillStyle=rnd()<.5?'#fff6da80':'#8a5c2a66';q.fillRect(rnd()*W,rnd()*H,1+rnd()*2,1+rnd()*3)}
+    for(let i=0;i<7000;i++){q.fillStyle=rnd()<.5?'#fff6da66':'#8a5c2a44';q.fillRect(rnd()*W,rnd()*H,1+rnd(),1+rnd()*1.5)}
     marks('#7a4a1cbb');
   }
   gl.bindTexture(3553,laneTex);gl.texImage2D(3553,0,6408,6408,5121,c);gl.generateMipmap(3553);
@@ -567,7 +571,7 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
   rod=(px,y,z,r,l,c,m=4,ax=1,az=0)=>put(CYL,mul(T(px,y,z),mul(R(ax,az,1.5708),S(r,l,r))),c,m),
   ball=(y,z,c,a,r=.22)=>put(BALL,mul(T(x,y,z),mul(R(1,0,a),S(r,r,r))),col3(c),10+c);
   const bch=beach();
-  if(bch){BX.chute(x);}else{
+  if(!bch){
   // open track from the pit: the whole return trip stays in view, so the ball grows as it gets nearer
   const far=-9.6-END,mid=(END-9.6)/2;
   for(const d of[-.15,.15])rod(x+d,.14,mid,.03,far,chrome);
@@ -600,11 +604,12 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
     if(st.wait[c]>0)st.wait[c]--;
     else{st.v[c]=(st.v[c]+(to-st.z[c])*.014)*.88;st.z[c]+=st.v[c];
       if(st.z[c]>to){st.z[c]=to;st.v[c]*=-.35}} // little bounce off the ball in front
-    ball(.6,st.z[c],c,st.z[c]*4.5)});
-  if(inc&&t>=160&&t<185&&!out.includes(c0)){const q=(t-160)/25;ball(.6,-8.75+.44*q*q,c0,q*q*5)} // rolls out, gathering speed
+    ball(bch?-.08:.6,st.z[c],c,st.z[c]*4.5)});
+  if(!bch&&inc&&t>=160&&t<185&&!out.includes(c0)){const q=(t-160)/25;ball(.6,-8.75+.44*q*q,c0,q*q*5)} // rolls out, gathering speed
   if(st.flash>0){st.flash--;const r=.03+(10-st.flash)*.012;
     for(let k=0;k<6;k++)put(BALL,mul(T(x+Math.cos(k*1.05)*r*2.6,.66+Math.sin(k*1.05)*r*2.2,-8.08),S(.025,.025,.025)),[1,.92,.55],8)}
-  if(bch){const z=BX.otterRun(x,inc,clock);if(z!==null&&t<160&&!out.includes(c0))ball(.55,z,inc.col,t*.35);return}
+  if(bch){ // the otter holds it until it is set down at the end of the row
+    BX.otterRun(x,inc,clock);return}
   if(inc&&t>0&&t<130)ball(.36,END+(-9.7-END)*t/130,inc.col,t*.35); // steady speed, so perspective does the growing
 }
 // neighbouring lanes: same collision physics as the server
