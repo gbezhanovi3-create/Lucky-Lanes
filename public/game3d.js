@@ -542,7 +542,8 @@ function weather(){ // snow drifts down, stars twinkle
   g.globalAlpha=1;
 }
 const floors=()=>{for(let i=-2;i<3;i++)box(i*6.2,-.25,(4+END)/2,4,.5,LEN,[.82,.58,.31],1)};
-const BX=window.BeachMap({gl,put,box,bar,mesh,decal,BALL,CYL,CONE,DISC,BOX,PINM,GUTTER,mul,T,S,R,RY,wx,wz,END,SPOTS,body,drawPin,pinPos,ease,sandTex:laneTex,get low(){return low}});
+const lemur=window.LemurSweeper(gl,pr);
+const BX=window.BeachMap({lemur:(k,line)=>lemur.draw(k,line,V,clock),gl,put,box,bar,mesh,decal,BALL,CYL,CONE,DISC,BOX,PINM,GUTTER,mul,T,S,R,RY,wx,wz,END,SPOTS,body,drawPin,pinPos,ease,sandTex:laneTex,get low(){return low}});
 // mirror image of pins, balls and the lit edge of the masking panel, clipped to the wood
 function reflections(mineBall){
   gl.enable(2960);gl.stencilFunc(519,1,255);gl.stencilOp(7680,7680,7681);floors();
@@ -892,6 +893,7 @@ draw=function(){
     rackSet(frames?'ROLLING':'IDLE_READY',m);
   }
   if(!bch)banners();
+  if(bch)BX.lemur(hold?200-hold:0); // beach only: at rest beside the lane, sweeping while pins are set
   chipsDraw(n);if(bch)BX.drawSand(n);
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
