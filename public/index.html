@@ -163,7 +163,12 @@ let wind=0,follow=0,zoom=1,trail=[],sparks=[],coins=[],bank=500;
 // sideways movement of a hooked ball after n server ticks (same formula as the server)
 function hookDrift(l,n){const p=l.v/6;let vx=-(l.s||0)*1.2*p,x=0,y=350;for(let i=0;i<n;i++){if(y<260&&y>-60)vx+=(l.s||0)*.11*p*p;x+=vx;y-=Math.cos(l.a)*l.v}return x}
 // the moment the first pin is hit
-let impact=null;
+let impact=null,lastMoment=null,replaying=false;
+const replayBtn=Object.assign(document.createElement('button'),{type:'button',hidden:true});
+replayBtn.style.cssText='position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5';
+replayBtn.onclick=()=>{const m=lastMoment;if(!m||frames||pending||hold)return;
+  reset();window.replayRack?.();Object.assign(state,m.info);frames=m.F;shown=m.F[0];drama={...m.drama,t:0};f=0;drop=0;wind=0;offX=offY=0;replaying=true;render()};
+addEventListener('DOMContentLoaded',()=>{replayBtn.textContent=lang==='ka'?'🔁 ბოლო კეგლი':'🔁 Last pin';document.body.append(replayBtn)});
 const hookNow=()=>(pending?launch?.s:frames?state?.hook:0)||0;
 function who(){return state?.players.find(p=>p.id===(frames?state.by:state.turn))}
 function reset(){impact=null;sink=0;gutT=0;crashed=false;const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=rack().map((o,i)=>i&&st&&!st.includes(i-1)?[-999,-999,0]:o);fall=[];drop=1;trail=[]}
@@ -205,14 +210,14 @@ async function enter(opts){
   await api('join',{...opts,name:$('name').value,rounds:+$('rounds').value,theme:$('theme').value,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value,level:botLevel});
   $('msg').textContent='';
   $('lobby').hidden=true;$('game').hidden=false;$('panel').hidden=true;$('msg').textContent='';launch=null;pending=false;
-  lastOpts=opts;$('invite').hidden=!!opts.bot;resetChat();resetOver();state=null;
+  lastMoment=null;replaying=false;lastOpts=opts;$('invite').hidden=!!opts.bot;resetChat();resetOver();state=null;
   frames=null;phase='idle';hold=party=0;lastTurn=null;reset();es?.close();$('lanepick').hidden=true;$('lanepick').style.display='none';
   es=new EventSource('/events?token='+token);
   es.addEventListener('chat',onChat);es.addEventListener('gift',onGift);
   es.addEventListener('aim',e=>{peer={...JSON.parse(e.data),at:clock}});
   es.onerror=e=>{if(e.target===es&&es.readyState===2)recover()};
   es.onmessage=e=>{const old=state;state=JSON.parse(e.data);if(!state.frames&&frames){state.by=old.by;state.ev=old.ev;state.col=old.col;state.pw=old.pw;state.hook=old.hook} // a room update must not disturb a replay
-    if(state.frames){drama=null;emoteWait=0;reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
+    if(state.frames){replaying=false;window.replayRack?.();drama=null;emoteWait=0;reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
     if(pending&&launch&&state.by===me&&wind){offX=offY=0}
     else if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
     else{wind=48;offX=offY=0}
@@ -492,6 +497,7 @@ function findDrama(F){
   return best;
 }
 function tick(){
+  replayBtn.hidden=!lastMoment||!!frames||pending||!!hold||!!emoteWait||$('game').hidden;
   clock++;if(!frames)slowK*=.92;if(pickT)pickT--;const pk=bare()?-1:col;if(pk!==pickC){pickC=pk;pickT=pk<0?0:45}neighbourTick();poseTick();
   if(pending&&launch&&wind){if(!--wind)follow=30}
   else if(pending&&launch){launch.n++;const d=Math.min(launch.v*3/ROLL*launch.n,295);launch.bx=Math.max(9,Math.min(191,launch.x+Math.sin(launch.a)*d+hookDrift(launch,launch.n*3/ROLL)));launch.by=350-Math.cos(launch.a)*d;shown[0]=[launch.bx,launch.by,0]}
@@ -504,7 +510,8 @@ function tick(){
     shown=p.map((o,n)=>[o[0]+(q[n][0]-o[0])*k,o[1]+(q[n][1]-o[1])*k,o[2]]);
     shown[0][0]+=offX;shown[0][1]+=offY;offX*=.85;offY*=.85;
     if(wind){if(!--wind)follow=30}else f+=1/ROLL;
-    if(f>=frames.length){ret={t:-20,col:ballColor(who()),mine:state.by===me};sink=Math.max(sink,1);const A=frames[0],Z=frames[frames.length-1],up=[],down=Z.filter((q,j)=>j&&q[2]&&!A[j][2]).length;
+    if(replaying&&f>=frames.length){replaying=false;frames=null;reset();render()}
+    else if(f>=frames.length){if(drama?.i!==undefined)lastMoment={F:frames,drama:{...drama},info:{by:state.by,col:state.col,pw:state.pw,hook:state.hook,ev:state.ev}};ret={t:-20,col:ballColor(who()),mine:state.by===me};sink=Math.max(sink,1);const A=frames[0],Z=frames[frames.length-1],up=[],down=Z.filter((q,j)=>j&&q[2]&&!A[j][2]).length;
       Z.forEach((q,j)=>{if(j&&!q[2]&&q[0]>-500)up.push(j)});
       frames=null;hold=200;emoteWait=180;celebrate();render()}
   }

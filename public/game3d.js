@@ -176,6 +176,7 @@ function chipsDraw(n){
     if(s>0&&p.y>-1)put(BOX,mul(T(p.x,p.y,p.z),mul(R(.6,.8,p.a),S(s,s*.28,s*.65))),p.c,0)}
   chips=chips.filter(p=>p.life>0&&p.y>-1);
 }
+window.replayRack=()=>{mine=SPOTS.map((_,i)=>body(i));chips=[]};
 const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]};
 function pinM(o,b,lift){
   const l=Math.hypot(b.dx,b.dy)||1,c=Math.cos(b.t),sn=Math.abs(Math.sin(b.t)),cy=Math.max(...PINP.map(([r,y])=>r*sn-(y-.4)*c));

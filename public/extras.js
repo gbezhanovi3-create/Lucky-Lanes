@@ -80,6 +80,12 @@ async function openShop(player=''){
     b.dataset.item=id;b.append(el('span',{textContent:on?'In use':has?'Use':'Buy'}),has?'':' · 🪙 '+w.prices[id]);
     sheet.append(el('div',{className:'item'},el('span',{textContent:label}),b));
   }
+  const T=(ka,en)=>lang==='ka'?ka:en;
+  if(w.daily)sheet.append(el('button',{type:'button',className:'main',textContent:T('🎁 დღის ბონუსი','🎁 Daily bonus'),onclick:async()=>{try{await api('shop',{...as,daily:true});openShop(player)}catch(e){note.textContent=e}}}));
+  sheet.append(el('h3',{textContent:T('მიღწევები','Achievements')}));
+  for(const[id,ka,en,c]of[['strike','პირველი სტრაიკი','First strike',10],['turkey','სამი სტრაიკი ზედიზედ','Three strikes in a row',30],['hard','რთული კომპიუტერის დამარცხება','Beat the hard computer',50],['games10','10 თამაში','Play 10 games',40]])
+    sheet.append(el('div',{className:'item'},el('span',{textContent:T(ka,en)}),el('span',{textContent:w.ach.includes(id)?'✅':'🪙 '+c})));
+  sheet.style.overflowY='auto';
   sheet.append(note,el('button',{type:'button',className:'main',textContent:'Close',onclick:()=>sheet.remove()}));
   document.body.append(sheet);
 }
