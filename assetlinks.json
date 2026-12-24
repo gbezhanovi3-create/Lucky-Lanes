@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.lucky_lanes.twa",
+        "sha256_cert_fingerprints": ["13:79:44:61:E9:82:12:43:19:E2:C9:24:9C:18:27:B5:60:6B:53:83:14:99:45:C7:3B:D2:9A:DB:55:52:6D:F6"]
+      }
+    }]
