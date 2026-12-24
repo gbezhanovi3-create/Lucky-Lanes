@@ -971,17 +971,8 @@ function totals(r,N=10){const out=[];let i=0,sum=0;for(let f=0;f<N;f++){
   else marks=m(t[0])+''+m(t[1],t[0]===10?undefined:t[0])+m(t[2],t[0]===10&&t[1]<10?t[1]:undefined);
   let total='';if(t.length>=need||(f===N-1&&t.length===2&&!strike&&!spare)){sum+=t.slice(0,need).reduce((a,b)=>a+b,0);total=sum}
   out.push([marks,total]);i+=strike?1:2}return out}
-// advertising banners above the curtain
+// advertising banner pictures, drawn on the lane panels by the 3D renderer
 const AD_SIDE=Object.assign(new Image(),{src:'/lane-adside.webp'}),AD_MID=Object.assign(new Image(),{src:'/lane-admid.webp'});
-function hall(){
-  g.save();
-  g.fillStyle=lin(0,60,0,95,['#2a1748','#55204f']);g.fillRect(0,60,200,35);
-  if(AD_MID.complete&&AD_SIDE.complete&&AD_MID.naturalWidth&&AD_SIDE.naturalWidth){
-    g.drawImage(AD_SIDE,0,72,62,20);
-    g.drawImage(AD_MID,61,61,78,34);
-  }
- g.restore();
-}
 function board(){
   g.fillStyle=lin(0,0,0,9,['#05060a','#171a27']);g.fillRect(0,0,200,9);
   g.strokeStyle='#59617c';g.lineWidth=.8;g.beginPath();for(let x=0;x<200;x+=12){g.moveTo(x,1.5);g.lineTo(x+6,8.5);g.lineTo(x+12,1.5)}g.stroke();

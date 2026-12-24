@@ -29,7 +29,7 @@ float lx=mod(W.x+3.1,6.2)-3.1,gloss=0.;
 // spotlight over the pin deck: a warm pool of light, a little stronger at the moment of impact
 float spot=exp(-lx*lx*.22-pow((W.z+29.)*.36,2.)),lit=1.17+spot*(.4+.22*imp)-.12*imp*(1.-spot);
 vec3 o;float a=al;
-if(m==1){
+if(m==31){o=texture2D(tx,vec2(L.x+.5,.5-L.y)).rgb;}else if(m==1){
   b=texture2D(tx,vec2(lx/4.1+.5,(W.z-END_Z)/LEN_Z)).rgb;
   float ex=abs(lx);b*=1.-.35*smoothstep(1.86,2.05,ex);
   float ndv=max(v.y,0.),fr=.045+.955*pow(1.-ndv,4.);
@@ -205,16 +205,42 @@ function glow(me,M,c,m,al){
 function rackHud(){
   const {state,mask}=rackApi,on=i=>mask>>i&1;let n=0;for(let i=0;i<10;i++)n+=on(i);
   g.save();g.textAlign='center';g.textBaseline='middle';
-  // neon pin screen in the right-hand banner slot
-  g.fillStyle='#2a1748';g.fillRect(139,72,60,20);
-  if(AD_SIDE.complete&&AD_SIDE.naturalWidth){g.save();g.globalAlpha=.4;g.translate(338,0);g.scale(-1,1);g.drawImage(AD_SIDE,139,72,60,20);g.restore();} // faint banner behind the live pins
-  g.shadowColor=g.strokeStyle='#2fe6ff';g.shadowBlur=8;g.lineWidth=1.2;g.strokeRect(139,72,60,20);g.shadowBlur=0;
-  g.shadowColor='#000';g.shadowBlur=4;g.fillStyle='#8ff';g.font='bold 5px sans-serif';g.fillText(n===10||!n||state==='ROLLING'?'PINS':'SPARE',155,77,28);
-  g.fillStyle='#ffd35c';g.font='900 9px sans-serif';g.fillText(n===10||!n?n+'/10':n+' LEFT',155,85.5,28);
-  let i=0;for(let r=0;r<4;r++)for(let c=0;c<=r;c++,i++){g.beginPath();g.arc(184+(c-r/2)*5.6,88-r*4.2,1.7,0,7);if(on(i)){g.fillStyle='#fff';g.fill()}else{g.strokeStyle='#ffffff55';g.lineWidth=.4;g.stroke()}}
+  g.save();g.translate(133,71);g.scale(57/484,22/180);g.translate(-14,-46);
+  g.fillStyle='#2a1748';g.fillRect(14,46,484,180);
+  if(AD_SIDE.complete&&AD_SIDE.naturalWidth){g.save();g.globalAlpha=.4;g.translate(512,0);g.scale(-1,1);g.drawImage(AD_SIDE,14,55,484,162);g.restore();}
+  g.strokeStyle='#2fe6ff';g.lineWidth=9;g.strokeRect(14,46,484,180);
+  g.textBaseline='alphabetic';g.shadowColor='#000';g.shadowBlur=5;g.fillStyle='#8ff';g.font='bold 44px sans-serif';g.fillText(n===10||!n||state==='ROLLING'?'PINS':'SPARE',150,116);
+  g.fillStyle='#ffd35c';g.font='900 68px sans-serif';g.fillText(n===10||!n?n+'/10':n+' LEFT',150,190);g.shadowBlur=0;
+  for(let r=0,k=0;r<4;r++)for(let j=0;j<=r;j++,k++){g.beginPath();g.arc(372+(j-r/2)*46,188-r*37,15,0,7);
+    if(on(k)){g.fillStyle='#fff';g.fill()}else{g.strokeStyle='#ffffff66';g.lineWidth=3;g.stroke()}}
+  g.restore();
   if(state==='RACKING'){g.fillStyle='#100c28ee';g.fillRect(48,88,104,13);g.fillStyle='#2cf';g.fillRect(48,88,104,1);g.fillStyle='#f5a';g.fillRect(48,100,104,1);
     g.fillStyle='#fff';g.font='bold 6px sans-serif';g.fillText('SETTING PINS / RACKING',100,94.8,100)}
   g.restore();
+}
+// banners fixed to each lane's masking panel, so the camera moves past them like any other object
+const ADS={};
+function adTex(key,paint){
+  let t=ADS[key.slice(0,4)];
+  if(t&&t.key===key){gl.bindTexture(3553,t.tex);return}
+  if(!t){t=ADS[key.slice(0,4)]={tex:gl.createTexture()};}
+  t.key=key;const c=document.createElement('canvas');c.width=512;c.height=256;const q=c.getContext('2d');
+  const bg=q.createLinearGradient(0,0,0,256);bg.addColorStop(0,'#2a1748');bg.addColorStop(1,'#55204f');q.fillStyle=bg;q.fillRect(0,0,512,256);paint(q);
+  gl.bindTexture(3553,t.tex);gl.texImage2D(3553,0,6408,6408,5121,c);gl.texParameteri(3553,10241,9729);gl.texParameteri(3553,10242,33071);gl.texParameteri(3553,10243,33071);
+}
+function banners(){
+  if(!(AD_MID.complete&&AD_SIDE.complete&&AD_MID.naturalWidth&&AD_SIDE.naturalWidth))return;
+  for(let i=-2;i<3;i++){
+    if(!i)adTex('mid_',q=>q.drawImage(AD_MID,0,20,512,226));
+    else if(i===1)adTex('right',q=>{ // the right-hand neighbour has its own neon sign
+      q.lineWidth=9;q.shadowBlur=22;q.shadowColor=q.strokeStyle='#ffb52e';q.strokeRect(16,44,480,168);
+      q.textAlign='center';q.font='900 64px sans-serif';q.shadowColor='#ff3fb4';q.fillStyle='#ffd9f0';q.fillText('LUCKY',190,116);q.shadowColor='#2ec5ff';q.fillStyle='#d8f6ff';q.fillText('LANES',190,184);
+      q.shadowColor=q.strokeStyle='#2ec5ff';q.beginPath();q.arc(402,128,58,0,7);q.stroke();
+      q.fillStyle='#d8f6ff';for(const[x,y]of[[388,104],[414,100],[408,128]]){q.beginPath();q.arc(x,y,9,0,7);q.fill()}});
+    else adTex('side',q=>q.drawImage(AD_SIDE,0,55,512,162));
+    put(BOX,mul(T(i*6.2,MASK_Y+1.45,MASK_Z+.08),S(5.9,2.9,.02)),[1,1,1],31);
+  }
+  gl.bindTexture(3553,laneTex);
 }
 function drawPin(o,b,lift=0){
   if(b.gone||b.h<-1.6)return;
@@ -799,6 +825,7 @@ draw=function(){
     for(let i=0;i<10;i++)if(m>>i&1)ring(0,i);
     rackSet(frames?'ROLLING':'IDLE_READY',m);
   }
+  banners();
   chipsDraw(n);
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
@@ -830,7 +857,7 @@ draw=function(){
   if(phase==='ang')aimArrows();
   motionBlur(!!rolling);
   swing();
-  if(!dramaOn()){if(!cine())hall();g.save();g.translate(0,11);g.scale(1,.7);g.translate(0,-20);board();g.restore();}
+  if(!dramaOn()){g.save();g.translate(0,11);g.scale(1,.7);g.translate(0,-20);board();g.restore();}
   rackHud();
   if(dramaOn()){ // dark edges that beat with the heart, and cinema bars
     const k=Math.min(1,drama.t/20,(DRAMA-drama.t)/20),beat=Math.pow(Math.max(0,Math.sin(drama.t*(.16+.1*drama.t/DRAMA))),6),
