@@ -13,7 +13,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec3 c,E,fg;uniform int m;uniform float al,refl,imp;uniform sampler2D tx;varying vec3 N,L,W;
+uniform vec3 c,E,fg;uniform int m;uniform float al,refl,imp,tw;uniform sampler2D tx;varying vec3 N,L,W;
 float hash(float n){return fract(sin(n)*43758.5453);}
 // what a polished surface mirrors: dark hall above, a row of ceiling lamps, warm wood below
 vec3 env(vec3 r){
@@ -55,6 +55,36 @@ if(m==31){o=texture2D(tx,vec2(L.x+.5,.5-L.y)).rgb;}else if(m==1){
   o=mix(o,env(r),clamp(fr*.8+.055,0.,.75));                   // clear lacquer coat
   o+=vec3(1.,.97,.92)*(.85*pow(max(dot(n,normalize(key+v)),0.),220.)+.16*pow(max(dot(n,normalize(key+v)),0.),24.));
   o+=vec3(1.,.9,.75)*.4*pow(max(dot(n,normalize(vec3(.7,.45,.5)+v)),0.),120.);
+}else if(m>=20&&m<=26){ // beach materials: warm daylight, no lacquer
+  vec3 sun=normalize(vec3(-.35,.85,.5));float dif=max(dot(n,sun),0.);
+  if(m==25){ // sky and soft clouds
+    o=mix(vec3(.72,.90,.97),vec3(.16,.52,.86),smoothstep(.5,11.,W.y));
+    float cl=sin(W.x*.55+sin(W.y*1.3))*.5+sin(W.x*1.37+W.y*1.9)*.3+sin(W.x*2.9-W.y*3.1)*.2;
+    o=mix(o,vec3(1.),smoothstep(.25,.8,cl)*smoothstep(3.6,5.,W.y)*(1.-smoothstep(8.,11.,W.y)));
+    gl_FragColor=vec4(o,1.);return;}
+  if(m==23){ // ocean with rolling foam
+    float w=sin(W.z*1.25+tw*1.3+sin(W.x*.8)*1.6),w2=sin(W.z*3.1-tw*2.+W.x*1.7);
+    o=mix(vec3(.02,.36,.56),vec3(.18,.76,.76),smoothstep(-16.,-5.5,W.x));o+=.05*w2;
+    o=mix(o,vec3(.95,.99,1.),smoothstep(.9,.99,w)*smoothstep(-.3,.6,w2));
+  }else if(m==26){ // sand: the lane carries the painted texture
+    b=c;
+    if(abs(W.x)<2.06&&n.y>.5){b=texture2D(tx,vec2(W.x/4.1+.5,(W.z-END_Z)/LEN_Z)).rgb;}
+    else{b*=1.+.16*(hash(floor(W.x*22.)+floor(W.z*22.)*57.)-.5)+.05*sin(W.x*2.3+sin(W.z*1.1)*2.);}
+    o=b*(.99+.06*spot+.1*imp*spot);
+  }else if(m==21){ // packed sand: the pins and heaps
+    vec3 k=floor(L*46.);float h=fract(sin(dot(k,vec3(12.9,78.2,37.7)))*437.5);
+    b=vec3(.93,.77,.50)*(.88+.24*h)*(1.-.07*smoothstep(.6,1.,sin(L.y*38.+sin(L.x*19.)*2.)));
+    o=b*(.52+.62*dif)*mix(.7,1.,smoothstep(0.,.25,L.y))+vec3(.12,.08,.04)*pow(1.-max(dot(n,v),0.),3.);
+  }else if(m==22){ // coconut: brown husk fibres with a painted ring in the ball's colour
+    float f=sin(atan(L.z,L.y)*34.+sin(L.x*14.)*2.5),f2=sin(atan(L.x,L.z)*61.+L.y*23.);
+    b=mix(vec3(.24,.12,.045),vec3(.55,.34,.15),.5+.3*f+.2*f2);
+    b=mix(b,c,1.-smoothstep(.055,.085,abs(L.x-.52)));
+    o=b*(.42+.7*dif)+vec3(.45,.28,.12)*pow(1.-max(dot(n,v),0.),3.);
+  }else{ // matte cartoon (20) and wood or bamboo with grain (24)
+    b=c;
+    if(m==24){float g1=sin((W.x+W.y)*47.+sin(W.z*5.)*2.);b*=1.+.09*g1+.1*(hash(floor(W.z*9.)+floor(W.x*30.)*7.)-.5);}
+    o=b*(.56+.58*dif)+b*.22*pow(1.-max(dot(n,v),0.),2.);
+  }
 }else if(m==9){ // brushed stainless steel
   float brush=hash(floor(W.x*240.)+floor(W.y*240.)*13.)-.5,
     run=hash(floor(W.x*90.)*3.+floor(W.z*1.3))-.5;
@@ -111,11 +141,12 @@ const PINM=lathe(PINP,28),DISC=lathe([[0,0],[1,0]],24),
 const mul=(a,b)=>{const o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},
  T=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1],S=(x,y,z)=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1];
 function R(x,z,t){const c=Math.cos(t),s=Math.sin(t),k=1-c;return[x*x*k+c,z*s,x*z*k,0,-z*s,c,x*s,0,x*z*k,-x*s,z*z*k+c,0,0,0,0,1]}
-function put(me,M,c,m=0){gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5126,false,24,0);gl.vertexAttribPointer(an,3,5126,false,24,12);gl.uniformMatrix4fv(uM,false,M);gl.uniform3fv(uc,c);gl.uniform1i(um,m);gl.drawArrays(4,0,me.n)}
+const beach=()=>themeId==='beach';
+function put(me,M,c,m=0){if(beach()&&m>=10&&m<=16)m=22; /* every ball is a coconut here */gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5126,false,24,0);gl.vertexAttribPointer(an,3,5126,false,24,12);gl.uniformMatrix4fv(uM,false,M);gl.uniform3fv(uc,c);gl.uniform1i(um,m);gl.drawArrays(4,0,me.n)}
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
 const K3=1/40,wx=x=>(x-100)*K3,EXTRA=20,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/322)),END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
-const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,rs:0,ox:0,oz:0,yr:0,mark:null,hit:false,gone:!up,back:0,bv:0,drop:0});
+const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,rs:0,ox:0,oz:0,yr:0,mark:null,hit:false,gone:!up,back:0,bv:0,drop:0,ht:0,crumbled:false,swept:false,mound:null});
 // where a pin is drawn: no part of it may pass the side walls, and it may have slid back towards the pit
 function pinPos(b){
   const a=Math.sin(b.t)*b.dx/(Math.hypot(b.dx,b.dy)||1),lim=2.44-.18;
@@ -129,6 +160,7 @@ function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3,R=()=>Math.random()-.5;b.
   b.vh=v>1.2?Math.min(.085,(v-1.2)*.011*(.55+Math.random())):0}
 function step(b,n){
   if(!b.hit||n<=0)return;
+  b.ht+=n;
   const flat=1.5708;
   if(b.h>0||b.vh>0){ // in the air: tumbles freely under gravity
     b.t+=b.w*n;b.h+=b.vh*n;b.vh-=.0055*n;
@@ -165,6 +197,7 @@ function step(b,n){
 // paint chips and wood flecks knocked off at the moment of contact
 let chips=[];
 function chip(b,vx,vy){const R=()=>Math.random()-.5,v=Math.min(10,Math.hypot(vx,vy)),x=wx(b.x),z=wz(b.y),num=low?4:11;
+  if(beach()){BX.burst(x,.1,z,16,.07,.06,vx*.003,vy*.003);return}
   for(let k=0;k<num&&chips.length<140;k++){const pick=Math.random();
     chips.push({x:x+R()*.2,y:.2+Math.random()*.45,z:z+R()*.2,vx:R()*.07+vx*.004,vy:.018+Math.random()*(.035+v*.004),vz:R()*.07+vy*.004,
       a:Math.random()*6,va:R()*.7,life:50+Math.random()*60,w:.012+Math.random()*.03,
@@ -242,13 +275,16 @@ function banners(){
   gl.bindTexture(3553,laneTex);
 }
 function drawPin(o,b,lift=0){
+  if(beach()&&b.crumbled){if(b.mound&&!b.swept)BX.heap(o,b.mound);return}
   if(b.gone||b.h<-1.6)return;
-  if(b.mark)decal(o+wx(b.mark.x),wz(b.mark.y),b.mark.a,.3,.028,.45);
+  // on the beach a knocked pin falls for a moment and then breaks into sand
+  if(beach()&&b.hit&&b.ht>24&&lift===0){const q=pinPos(b);b.crumbled=true;b.mound={x:q.x,z:Math.max(END+.25,q.z)};BX.burst(o+q.x,.02,q.z,34,.055,.075);return}
+  if(b.mark&&!beach())decal(o+wx(b.mark.x),wz(b.mark.y),b.mark.a,.3,.028,.45);
   const up=Math.max(0,b.h+lift),fade=Math.max(0,1-up*1.6);
   if(fade&&b.y>-92&&!b.back){const flat=Math.abs(Math.sin(b.t)),a=Math.atan2(b.dy,b.dx),q=pinPos(b),x=o+q.x,z=q.z;
     decal(x,z,a,.27+flat*.3,.27-flat*.05,.48*fade); // soft shadow
     if(flat<.3){decal(x-.03,z-.17,1.45,.34,.16,.34*fade);decal(x,z,0,.135,.135,.72*fade);}} // cast by the spotlight, plus contact
-  put(PINM,pinM(o,b,lift),[1,1,1],b.hit?5:2);
+  put(PINM,pinM(o,b,lift),[1,1,1],beach()?21:b.hit?5:2);
 }
 // ---- pinsetter: always in view under the masking panel; it only moves while it works ----
 const seq=(k,a,b)=>ramp(k,a,b),ease=(k,a,b)=>{const t=ramp(k,a,b);return t*t*(3-2*t)};
@@ -434,9 +470,11 @@ const THEMES={
   winter:{tint:['#cfe8ff',.38],fog:[.05,.09,.18],sky:[.06,.11,.22],wall:[.07,.13,.27],trim:[[1,.2,.25],[.2,.9,.45]],flake:'#ffffff'},
   space:{tint:['#0c0838',.78],fog:[.008,.005,.03],sky:[.008,.005,.03],wall:[.015,.01,.05],trim:[[.6,.3,1],[.2,.9,1]],flake:'#cfd8ff'},
   city:{tint:['#35085a',.68],fog:[.09,.02,.1],sky:[.13,.03,.14],wall:[.16,.04,.17],trim:[[1,.2,.7],[.15,1,.95]]}};
+THEMES.beach={fog:[.66,.84,.89],sky:[.45,.73,.90],wall:[.45,.3,.14],trim:null};
 let themeId='classic',TH=THEMES.classic;
 function applyTheme(){
   const v=$('theme').value;if(v===themeId||!THEMES[v])return;themeId=v;TH=THEMES[v];
+  $('game').classList.toggle('beach',v==='beach');handCache={};BX.clear();chips=[];
   const c=laneTexture(),q=c.getContext('2d'),W=512,H=2048;
   let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   const X=x=>(x/4.1+.5)*W,Z=z=>(z-END)/LEN*H;
@@ -467,6 +505,15 @@ function applyTheme(){
     for(const x of[14,W-14])neon([[x,0],[x,H]],'#00f0ff',8);
     marks('#ff2fb0');
   }
+  if(v==='beach'){
+    base(['#c99a57','#edca88','#f4d799','#edca88','#c99a57'],1);
+    for(let i=0;i<150;i++)blob(rnd()*W,rnd()*H,20+rnd()*60,i%2?'#fff0c440':'#a7773a30');
+    // rake lines near the edges and the wet-looking track of older throws
+    for(const x0 of[.055,.1,.9,.945,.33,.67]){const soft=x0>.2&&x0<.8;for(const[dx,col]of[[0,soft?'#9a6a3030':'#9a6a3070'],[5,soft?'#fff3cc40':'#fff3cc90']]){
+      q.strokeStyle=col;q.lineWidth=soft?9:4;q.beginPath();for(let y=0;y<=H;y+=24){const x=x0*W+dx+Math.sin(y*.011+x0*30)*7;y?q.lineTo(x,y):q.moveTo(x,y)}q.stroke()}}
+    for(let i=0;i<9000;i++){q.fillStyle=rnd()<.5?'#fff6da80':'#8a5c2a66';q.fillRect(rnd()*W,rnd()*H,1+rnd()*2,1+rnd()*3)}
+    marks('#7a4a1cbb');
+  }
   gl.bindTexture(3553,laneTex);gl.texImage2D(3553,0,6408,6408,5121,c);gl.generateMipmap(3553);
 }
 function decor(o,i){ // scenery on the masking panel above each lane
@@ -491,6 +538,7 @@ function weather(){ // snow drifts down, stars twinkle
   g.globalAlpha=1;
 }
 const floors=()=>{for(let i=-2;i<3;i++)box(i*6.2,-.25,(4+END)/2,4,.5,LEN,[.82,.58,.31],1)};
+const BX=window.BeachMap({gl,put,box,bar,mesh,decal,BALL,CYL,CONE,DISC,BOX,PINM,GUTTER,mul,T,S,R,RY,wx,wz,END,SPOTS,body,drawPin,pinPos,ease,sandTex:laneTex,get low(){return low}});
 // mirror image of pins, balls and the lit edge of the masking panel, clipped to the wood
 function reflections(mineBall){
   gl.enable(2960);gl.stencilFunc(519,1,255);gl.stencilOp(7680,7680,7681);floors();
@@ -518,6 +566,8 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
   col3=c=>COLORS[c]?hex(COLORS[c]):[.17,.37,.78],
   rod=(px,y,z,r,l,c,m=4,ax=1,az=0)=>put(CYL,mul(T(px,y,z),mul(R(ax,az,1.5708),S(r,l,r))),c,m),
   ball=(y,z,c,a,r=.22)=>put(BALL,mul(T(x,y,z),mul(R(1,0,a),S(r,r,r))),col3(c),10+c);
+  const bch=beach();
+  if(bch){BX.chute(x);}else{
   // open track from the pit: the whole return trip stays in view, so the ball grows as it gets nearer
   const far=-9.6-END,mid=(END-9.6)/2;
   for(const d of[-.15,.15])rod(x+d,.14,mid,.03,far,chrome);
@@ -537,6 +587,7 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
     for(const z of[-7.9,-6.6,-5.55]){box(x+d,.2,z,.05,.4,.05,chrome);box(x+d,.02,z,.13,.04,.13,dark)}}
   box(x,.2,-6.9,.3,.03,2.95,shell);box(x,.225,-6.9,.05,.02,2.95,cyan,8);
   rod(x,.55,-5.36,.08,.5,dark,4,0,1);rod(x,.55,-5.29,.025,.44,pink,8,0,1);
+  }
   // the row starts in the colour buttons' order; a ball that is picked up leaves its own gap behind
   const st=PARK[key]||(PARK[key]={order:[5,4,3,2,1,0],z:[],v:[],wait:[],flash:0}),slot=i=>-5.62-i*.45,c0=inc?inc.col:-1;
   if(inc&&t>=185&&!inc.hit){inc.hit=true; // impact: the returned ball joins at the back and shoves the row into the gap
@@ -553,6 +604,7 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
   if(inc&&t>=160&&t<185&&!out.includes(c0)){const q=(t-160)/25;ball(.6,-8.75+.44*q*q,c0,q*q*5)} // rolls out, gathering speed
   if(st.flash>0){st.flash--;const r=.03+(10-st.flash)*.012;
     for(let k=0;k<6;k++)put(BALL,mul(T(x+Math.cos(k*1.05)*r*2.6,.66+Math.sin(k*1.05)*r*2.2,-8.08),S(.025,.025,.025)),[1,.92,.55],8)}
+  if(bch){const z=BX.otterRun(x,inc,clock);if(z!==null&&t<160&&!out.includes(c0))ball(.55,z,inc.col,t*.35);return}
   if(inc&&t>0&&t<130)ball(.36,END+(-9.7-END)*t/130,inc.col,t*.35); // steady speed, so perspective does the growing
 }
 // neighbouring lanes: same collision physics as the server
@@ -586,7 +638,7 @@ function neighbourReturn(l){
 }
 const NBS=[newLane(-6.2),newLane(6.2)];
 neighbourTick=function(){
-  if($('game').hidden)return;
+  if($('game').hidden||beach())return;
   for(const l of NBS){
     if(l.back&&++l.back.t>=BACK_END){l.shelf.push(l.back.c);l.sz[l.back.c]=OUT_Z;l.back=null} // it has rolled onto the shelf
     if(l.wait>0){l.wait--;continue}
@@ -668,6 +720,11 @@ function rumble(on,x,y){
 }
 const oldThud=thud;thud=k=>{oldThud(k);if(k==='gutter'){tone(300,.3,.15,'sawtooth',.1,200);tone(200,.6,.15,'sawtooth',.4,90)}};
 function cues(a,k){const at=n=>a<n&&k>=n;
+  if(beach()){ // broom swishes, sand thuds and monkey chatter
+    if(at(56)||at(68)||at(80)||at(92))noiseSound(.22,2600,.22,0,(d,n)=>{for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n)**2});
+    if(at(102)||at(130)||at(160))[0,.09,.18].forEach((t,i)=>tone(620+i*90,.08,.09,'triangle',t,1100+i*80));
+    if(at(136)||at(160))tone(150,.12,.18,'sine',0,60);
+    return}
   if(at(2)||at(176))tone(90,.45,.2,'square',0,150);
   if(at(20)||at(118))tone(140,.8,.08,'sawtooth',0,260);
   if(at(44)||at(142)){tone(900,.07,.15,'square',0,200);tone(120,.2,.3,'triangle')}
@@ -752,7 +809,7 @@ draw=function(){
   const near=ramp(-camZ,17,CLOSE);
   shake*=Math.pow(.88,n);
   const jolt=impact&&!impact.strike&&!calm.matches?Math.exp(-impact.t/13)*impact.pw:0;
-  gl.uniform1f(uImp,impact?Math.exp(-impact.t/34):0);gl.uniform1f(uTm,clock*.05);
+  gl.uniform1f(U('tw'),clock*.03);gl.uniform1f(uImp,impact?Math.exp(-impact.t/34):0);gl.uniform1f(uTm,clock*.05);
   // side lean only while the ball is on the lane; it holds still once the ball reaches the pins
   if(!rolling&&!hold)leanX=0;else if(rolling&&by>80&&shown[0][0]>-500)leanX=wx(Math.max(20,Math.min(180,shown[0][0])));
   // the ball landing gives the view a short bump
@@ -767,17 +824,22 @@ draw=function(){
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
-  if(cine()){const side=ret.mine?1:-1,x=side*3.1,fill=ret.t>=150;
+  if(cine()){const side=beach()||!ret.mine?-1:1,x=side*(beach()?-BX.CHUTE:3.1),fill=ret.t>=150;
     const bz=END+(-9.7-END)*Math.min(130,Math.max(0,ret.t))/130;
-    const eye=fill?[x-side*(5.7-.5*ramp(ret.t,185,270)),2.1,-6.9]:[x-side*1.5,2.7,-5.2],to=fill?[x,.45,-7]:[x,.4,Math.min(-9,bz)];
+    const eye=fill?[x-side*(5.7-.5*ramp(ret.t,185,270)+(beach()?1.2:0)),beach()?2.6:2.1,beach()?-6.2:-6.9]:[x-side*(beach()?2.1:1.5),2.7,-5.2],to=fill?[x,.45,beach()?-7.8:-7]:[x,.4,Math.min(-9,bz)];
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
   V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);applyTheme();gl.uniform3fv(U('fg'),TH.fog);gl.clearColor(...TH.sky,1);gl.clear(17664);
-  {const[x0,y0]=shown[0];if(!low)reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
-  floors();
-  const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55];
-  for(let i=-2;i<3;i++){const o=i*6.2;
+  {const[x0,y0]=shown[0];if(!low&&!beach())reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
+  const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55],bch=beach();
+  if(bch){ // one lane on the sand, with its own scenery
+    BX.scenery(clock);box(0,-.25,mid,4,.5,len,[.86,.69,.43],26);BX.hut(clock);
+    let m=0;for(let i=0;i<10;i++)if(rackApi.mask>>i&1)m|=1<<i;
+    const N=state?.rounds||10,rows=(state?.players||[]).slice(0,2).map(u=>u.name.slice(0,9)+'  '+(totals(u.rolls||[],N).map(t=>t[1]).filter(Number).pop()||0));
+    BX.gorillaBoard(clock,n,m,{rows,party,cheerWord:word,waiting:!!emoteWait||!!hold||cine(),word:party&&/STRIKE|SPARE|TURKEY/.test(word)?word:''});
+  }else floors();
+  for(let i=-2;i<3&&!bch;i++){const o=i*6.2;
     for(const e of[-1,1]){
       put(GUTTER,mul(T(o+e*2.29,0,mid-.22),S(1,1,len+.44)),steel,9); // trough runs a touch past END, so it looks level with the deck from the bowler
       box(o+e*1.99,-.004,mid,.02,.016,len,steel,9);box(o+e*2.585,-.004,mid,.02,.016,len,steel,9);
@@ -787,9 +849,9 @@ draw=function(){
     backWall(o,i);decor(o,i);
     if(Math.abs(i)>1){SPOTS.forEach((_,k)=>{ring(o,k);drawPin(o,body(k))});machine(o,0,[],[])}
   }
-  if(party)for(const o of[-6.2,0,6.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
-  box(0,6,END-2.2,30,12,.1,TH.wall,3);
-  for(const l of NBS){
+  if(party&&!bch)for(const o of[-6.2,0,6.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
+  if(!bch)box(0,6,END-2.2,30,12,.1,TH.wall,3);
+  for(const l of bch?[]:NBS){
     neighbourReturn(l);
     machine(l.o,l.k||0,l.keep||[],l.pins);
     l.pins.forEach((p,i)=>{if(!p.gone&&!p.hit)ring(l.o,i)});
@@ -806,9 +868,9 @@ draw=function(){
     for(let i=0;i<10;i++)if((k<100?keep.includes(i):m>>i&1))ring(0,i);
     if(!k)mine.forEach((b,i)=>{const d=drama?.t,A=dramaOn()&&i===drama.i?.22*Math.sin(d*.11)*(1-d/150):0;
       drawPin(0,A?{...b,t:A,dx:Math.cos(d*.03),dy:Math.sin(d*.03)}:b)});
-    machine(0,k,keep,k?mine:[]);
+    (bch?BX.pinsetter:machine)(0,k,keep,k?mine:[]);
   }else{
-    keep=null;pk=0;machine(0,0,[],[]);
+    keep=null;pk=0;if(!bch)machine(0,0,[],[]);
     mine.forEach((b,i)=>{const o=shown[i+1];
       if(!frames){Object.assign(b,body(i,o[0]>-500));return}
       if(o[0]<=-500){b.gone=true;return}
@@ -824,8 +886,8 @@ draw=function(){
     for(let i=0;i<10;i++)if(m>>i&1)ring(0,i);
     rackSet(frames?'ROLLING':'IDLE_READY',m);
   }
-  banners();
-  chipsDraw(n);
+  if(!bch)banners();
+  chipsDraw(n);if(bch)BX.drawSand(n);
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
   if(curT>=0){curT+=n;if(curT>110||(rolling&&y>0))curT=-1}
@@ -836,7 +898,8 @@ draw=function(){
   // the colour buttons follow my rack: newest returned ball first (left)
   if(PARK.me)[...$('balls').children].forEach((b,c)=>{const n=String(5-PARK.me.order.indexOf(c));if(b.style.order!==n)b.style.order=n});
   // mine stands on the right, the opponent's on the left
-  for(const[x,mine]of[[3.1,true],[-3.1,false]]){const u=mine?{id:me}:rival,out=[];
+  const owner=ret?!!ret.mine:!thrower||thrower===me; // the beach has one chute, on the left
+  for(const[x,mine]of bch?[[BX.CHUTE,owner]]:[[3.1,true],[-3.1,false]]){const u=mine?{id:me}:rival,out=[];
     if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);
     returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them')}}
   if(party&&!cheered)party_(word);cheered=party>0;
@@ -851,13 +914,13 @@ draw=function(){
     g.fillStyle='#05030ce6';g.fillRect(0,0,200,48);g.fillRect(0,332,200,48);
     g.font='900 12px Bungee,system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#bae6fd';
     g.fillText(fill?'BACK IN THE RACK':'BALL RETURN',100,30);drawParty();if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';g.fillText('TAP TO SKIP ›',100,356)}return}
-  weather();
+  if(!bch)weather();
   if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';g.fillText('TAP TO SKIP ›',100,356)}
   if(phase==='ang')aimArrows();
   motionBlur(!!rolling);
   swing();
   if(!dramaOn()){g.save();g.translate(0,11);g.scale(1,.7);g.translate(0,-20);board();g.restore();}
-  rackHud();
+  if(!bch)rackHud();
   if(dramaOn()){ // dark edges that beat with the heart, and cinema bars
     const k=Math.min(1,drama.t/20,(DRAMA-drama.t)/20),beat=Math.pow(Math.max(0,Math.sin(drama.t*(.16+.1*drama.t/DRAMA))),6),
       v=g.createRadialGradient(100,210,60-12*beat,100,210,230);
@@ -866,7 +929,7 @@ draw=function(){
     g.fillStyle='#ffffff26';g.strokeStyle='#fffc';g.lineWidth=1;g.beginPath();g.roundRect(56,346,88,22,11);g.fill();g.stroke();
     g.fillStyle='#fff';g.font='700 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('TAP TO SKIP ›',100,357);
   }
-  if(!dramaOn())g.lineWidth=1.5,g.strokeStyle=g.shadowColor=`hsl(${clock*3%360},100%,65%)`;g.shadowBlur=12,g.strokeRect(2,11,196,48);g.shadowBlur=0;
+  if(!dramaOn()){g.lineWidth=bch?2.4:1.5;g.strokeStyle=g.shadowColor=bch?'#d9a948':`hsl(${clock*3%360},100%,65%)`;g.shadowBlur=bch?3:12;g.strokeRect(2,11,196,48);g.shadowBlur=0}
   drawParty();
 };
 })();

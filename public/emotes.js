@@ -51,7 +51,7 @@ function draw(now){
   const t=age-(show?LIGHTS:0),dur=ms/1000-(show?LIGHTS:0),pop=back(Math.min(1,t/.45));g.globalAlpha=Math.max(0,Math.min(1,show?1:t*6,(dur-t)*3));
   const h=H*.46,w=h*img.naturalWidth/img.naturalHeight,floor=H*.84,big=mood==='strike'||mood==='win';
   const bg=g.createRadialGradient(W/2,H*.55,20,W/2,H*.55,H*.75); // its own stage, so it is a separate shot
-  bg.addColorStop(0,show?'#241447':sad?'#3a3566':'#7a3fa0');bg.addColorStop(1,'#0d0a22');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const sea=$('theme').value==='beach';bg.addColorStop(0,sea?(show?'#0f5f7a':sad?'#3f6f86':'#f2a154'):show?'#241447':sad?'#3a3566':'#7a3fa0');bg.addColorStop(1,sea?'#08303a':'#0d0a22');g.fillStyle=bg;g.fillRect(0,0,W,H);
   let jump=0,sx=1,sy=1+Math.sin(t*3)*.012,lean=0; // idle breathing
   if(!sad){
     const p=(t*(big?1.5:1.2))%1,air=Math.sin(Math.min(1,p/.7)*Math.PI),land=p>.7?Math.sin((p-.7)/.3*Math.PI):0,a=big?1:.4;

@@ -100,7 +100,7 @@ body{font-family:Outfit,system-ui,sans-serif}
   <select id="hand"><option value="">Right hand</option><option value="1">Left hand</option></select>
   <select id="style"><option value="glove">Hand: Glove</option><option value="ball">Ball only</option></select>
   <select id="rounds"><option value="10" selected>10 rounds</option><option value="5">5 rounds</option><option value="1">1 round (quick game)</option></select>
-  <select id="theme" aria-label="Lane theme"><option value="classic" selected>Classic</option><option value="winter">New Year</option><option value="space">Space</option><option value="city">Neon city</option></select>
+  <select id="theme" aria-label="Lane theme"><option value="classic" selected>Classic</option><option value="winter">New Year</option><option value="space">Space</option><option value="city">Neon city</option><option value="beach">Beach / პლიაჟი</option></select>
   <script>{const s=document.getElementById('theme');try{const v=localStorage.getItem('theme');if(v)for(const o of s.options)o.defaultSelected=o.value===v}catch{}
     s.parentNode.addEventListener('click',()=>{try{localStorage.setItem('theme',s.value)}catch{}})}</script>
   <button class="big" id="solo">Play with computer</button>
@@ -188,7 +188,7 @@ async function recover(){
   }catch{setTimeout(recover,3000)}
   finally{recovering=false}
 }
-const LANE_PHOTOS={classic:'/lane-classic.jpg',winter:'/lane-winter.jpg',space:'/lane-space.jpg',city:'/lane-city.jpg'};
+const LANE_PHOTOS={classic:'/lane-classic.jpg',winter:'/lane-winter.jpg',space:'/lane-space.jpg',city:'/lane-city.jpg',beach:'/lane-beach.jpg'};
 function showLanes(){
   const s=$('theme'),box=$('lanepick');
   box.hidden=!state.picking;box.style.display=state.picking?'flex':'none';
@@ -844,7 +844,8 @@ function fallen(X,Y,s,p){
 const balls={};
 const ballColor=u=>u?.id===me?col:frames&&u?.id===state.by?state.col||0:peer&&peer.by===u?.id?peer.col:u?.next??u?.col??0;
 function ballSprite(male,n){
-  const key=n||(male?'m':'f');
+  const bch=$('theme').value==='beach',key=(bch?'coco':'')+(n||(male?'m':'f'));
+  if(!balls[key]&&bch){const[c]=layer(128,128);coconutSprite(c,COLORS[n]||[59,95,208]);balls[key]=c}
   if(!balls[key]){const[c,q]=layer(128,128),w=q.createRadialGradient(38,38,3,64,64,64),base=COLORS[n]||(male?[43,95,199]:[91,72,201]);w.addColorStop(0,`rgb(${base.map(v=>v+(255-v)*.6)})`);w.addColorStop(.4,`rgb(${base})`);w.addColorStop(1,`rgb(${base.map(v=>v*.3)})`);q.fillStyle=w;q.beginPath();q.arc(64,64,64,0,7);q.fill();balls[key]=c}
   return balls[key];
 }
@@ -864,10 +865,14 @@ for(const k in HANDS){IMG[k]=new Image();IMG[k].src=HANDS[k]}
 // the ball in the hand gets the same skin as the thrown ball
 const GLOW=['56,225,255','255,106,20','109,255,58','255,184,31','167,67,255','255,61,181'];
 function paintBall(q,c,col){
-  const z=c.width/690,S=Math.ceil(400*z),im=q.getImageData(0,0,S,S),px=im.data,mix=(p,r,t)=>p.map((v,k)=>v+(r[k]-v)*t),cl=v=>Math.max(0,Math.min(1,v)),sm=(a,b,v)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t)};
+  const z=c.width/690,S=Math.ceil(400*z),im=q.getImageData(0,0,S,S),px=im.data,coco=$('theme').value==='beach',mix=(p,r,t)=>p.map((v,k)=>v+(r[k]-v)*t),cl=v=>Math.max(0,Math.min(1,v)),sm=(a,b,v)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t)};
   for(let y=0;y<S;y++)for(let x=0;x<S;x++){const o=(y*S+x)*4,R=px[o],G=px[o+1],B=px[o+2],X=(x/z-200)/184,Y=-(y/z-203)/184,d=X*X+Y*Y;
     if(d>=1||!(B>R+12&&B>G+8))continue;
     const Z=Math.sqrt(1-d),a=Math.sin(X*5+Math.sin(Y*7+Z*3)*1.6),w=Math.sin(Z*6+Math.sin(X*8+Y*4)*1.8),rim=Math.pow(1-Z,2);
+    if(coco){ // husk fibres, soft light, and a painted ring in the ball's colour
+      const tone=COLORS[col]||[59,95,208],hair=Math.sin(Math.atan2(Y,Z)*34+Math.sin(X*14)*2.5)*.3+Math.sin(Math.atan2(X,Z)*61+Y*23)*.2+.5,
+        lit=.45+.75*cl(-.35*X+.6*Y+.7*Z),ring=1-sm(.05,.08,Math.abs(X*.3-Y*.9-.38)),husk=mix([66,33,12],[150,96,44],hair);
+      const out=mix(husk,tone,ring).map(v=>Math.min(255,v*lit));px[o]=out[0];px[o+1]=out[1];px[o+2]=out[2];continue}
     let b,e=[0,0,0],k;
     if(col===0){b=mix([.16,.02,.36],[.02,.22,.75],.5+.5*a);k=sm(.09,0,Math.abs(a+w));e=[.2*k,.8*k,k]}
     else if(col===1){b=[.11,.05,.04].map(v=>v*(1+.5*w));k=sm(.22,0,Math.abs(a+w*.6));e=mix([1,.18,0],[1,.75,.1],.5+.5*w).map(v=>v*k)}
@@ -942,7 +947,7 @@ function swing(){
     tilt=swingTilt=phase==='ang'?a*2.4:0;
     if(drag&&phase==='ang')Y+=drag.p*30}
   if(pickT&&!rel&&u.id===me&&phase==='idle'&&!wind&&!frames&&typeof V!=='undefined'&&V){ // the chosen ball rolls off the rack and drops into the hand
-    const i=[5,4,3,2,1,0].indexOf(col),w=[3.1,.55,-5.62-i*.45,1],c=k=>V[k]*w[0]+V[k+4]*w[1]+V[k+8]*w[2]+V[k+12],
+    const i=[5,4,3,2,1,0].indexOf(col),w=[$('theme').value==='beach'?-2.95:3.1,.55,-5.62-i*.45,1],c=k=>V[k]*w[0]+V[k+4]*w[1]+V[k+8]*w[2]+V[k+12],
       sx=(c(0)/c(3)+1)*100,sy=(1-c(1)/c(3))*190,q=1-pickT/45,e=q*q*(3-2*q),R=7+(r*.8-7)*e;
     returnBall(sx+(X-sx)*e,sy+(Y-sy)*e-Math.sin(q*Math.PI)*22,R,ballColor(u),q*16);return}
   const mine=u.id===me&&!state.local,key=(mine?$('gender').value:u.g||'m')+(mine?$('skin').value:u.skin??1);
@@ -957,7 +962,7 @@ function swing(){
   if(!handCache[key+ballColor(u)]){const w=Math.min(img.naturalWidth,1150*30/295*K),[c,q]=layer(w,w*1500/1150);q.imageSmoothingQuality='high';q.drawImage(img,0,0,c.width,c.height);
     paintBall(q,c,ballColor(u));handCache[key+ballColor(u)]=c}
   g.save();g.translate(snap(X),snap(Y));g.rotate(tilt);if(u.lefty)g.scale(-1,1);
-  {const R=295*k,c=GLOW[ballColor(u)],p=.75+.25*Math.sin(clock/12),h=g.createRadialGradient(0,0,R*.8,0,0,R*1.6);
+  if($('theme').value!=='beach'){const R=295*k,c=GLOW[ballColor(u)],p=.75+.25*Math.sin(clock/12),h=g.createRadialGradient(0,0,R*.8,0,0,R*1.6);
     h.addColorStop(0,`rgba(${c},${.7*p})`);h.addColorStop(1,`rgba(${c},0)`);g.fillStyle=h;g.beginPath();g.arc(0,0,R*1.6,0,7);g.fill()}
   g.drawImage(handCache[key+ballColor(u)],-333*k,-338*k,1150*k,1500*k);
   if(!back)weightMark(295*k,ballColor(u),side,u.lefty);
@@ -974,20 +979,28 @@ function totals(r,N=10){const out=[];let i=0,sum=0;for(let f=0;f<N;f++){
 // advertising banner pictures, drawn on the lane panels by the 3D renderer
 const AD_SIDE=Object.assign(new Image(),{src:'/lane-adside.webp'}),AD_MID=Object.assign(new Image(),{src:'/lane-admid.webp'});
 function board(){
-  g.fillStyle=lin(0,0,0,9,['#05060a','#171a27']);g.fillRect(0,0,200,9);
+  const bch=$('theme').value==='beach';
+  if(!bch){g.fillStyle=lin(0,0,0,9,['#05060a','#171a27']);g.fillRect(0,0,200,9);
   g.strokeStyle='#59617c';g.lineWidth=.8;g.beginPath();for(let x=0;x<200;x+=12){g.moveTo(x,1.5);g.lineTo(x+6,8.5);g.lineTo(x+12,1.5)}g.stroke();
   for(const y of[1,8]){g.fillStyle=lin(0,y,0,y+1.4,['#aab1c6','#353b50']);g.fillRect(0,y,200,1.4)}
   for(const x of[50,147]){g.fillStyle=lin(x,0,x+3,0,['#2a2f42','#8b93ab','#1b1f2e']);g.fillRect(x,0,3,23)}
   for(const x of[100]){if(!low)glowAt('#ffe9b8',x,5,17);rrect(x-9,1.5,18,5,2.5,'#262a38','#6a7188',.5);oval(x,5.2,6.5,1.7,'#fffdf2')}
   // flat-screen TV hung from the truss
   for(const x of[40,157]){g.fillStyle=lin(x,0,x+3,0,['#10121a','#8b93ab','#10121a']);g.fillRect(x,6,3,16)}
-  rrect(2,23,200-4,68,4,'#0007');
+  }else{ // woven mat in a lashed bamboo frame
+    rrect(1,20,198,69,3,lin(0,20,0,89,['#8a5f2a','#5a3a17','#3d260d']),'#2a1806',1.2);
+  }
+  if(!bch){rrect(2,23,200-4,68,4,'#0007');
   rrect(1,20,198,69,3,lin(0,20,0,89,['#2b2e38','#0d0e13','#050608']),'#000',1.2);
   g.strokeStyle='#ffffff40';g.lineWidth=.4;g.beginPath();g.moveTo(4,20.8);g.lineTo(196,20.8);g.stroke();
   rrect(4,23.5,192,62,1,lin(0,25,0,85,['#1b3356','#0b1c34','#050e1c']),'#000',.8);
   oval(100,87.4,1,.7,'#45e0ff');
+  }else{
+    rrect(4,23.5,192,62,1,lin(0,25,0,85,['#6b4a22','#4a3015','#33200c']),'#000',.8);
+    for(const y of[20,85.5]){g.fillStyle=lin(0,y,0,y+4,['#f0cd79','#b58a36','#6d4d17']);g.fillRect(0,y,200,4);g.fillStyle='#5c3c10';for(let x=12;x<200;x+=31)g.fillRect(x,y,1.2,4)}
+  }
   g.textAlign='left';g.font='bold 3.8px system-ui';g.fillStyle=clock%60<40?'#ff4d5e':'#7a2430';g.fillText('\u25cf LIVE',8,30.5);
-  g.fillStyle='#8fe4ff';g.fillText(frames||pending?'ROLLING\u2026':'LANE 7',24,30.5);g.textAlign='center';
+  g.fillStyle='#8fe4ff';g.fillText(frames||pending?'ROLLING\u2026':bch?'BEACH':'LANE 7',24,30.5);g.textAlign='center';
   g.fillStyle=lin(0,25,0,48,['#ffffff17','#ffffff00']);g.fillRect(4.5,25.5,191,22);
   g.textAlign='center';g.fillStyle='#b9c6e0';g.font='5px system-ui';const N=state?.rounds||10,W=126/N;for(let f=0;f<N;f++)g.fillText(f+1,48.7+(f+.5)*W,31);
   if(!state)return;
@@ -996,10 +1009,10 @@ function board(){
     const y=34+n*26,on=u===cur,c=u.g==='f'?'#ff6bb5':'#4aa8ff',T=totals(u.rolls||[],N),hide=frames&&on;
     oval(13,y+8,7.5,7.5,c+'30');g.fillStyle=c;g.font='bold 12px system-ui';g.fillText(u.g==='f'?'♀':'♂',13,y+12);
     
-    const row=g.createLinearGradient(0,y,0,y+22);row.addColorStop(0,on?'#24618a':'#14304c');row.addColorStop(1,on?'#123450':'#0a1a2e');
+    const row=g.createLinearGradient(0,y,0,y+22);row.addColorStop(0,bch?(on?'#9a6c2c':'#5e4220'):on?'#24618a':'#14304c');row.addColorStop(1,bch?(on?'#6e4a1c':'#3b2912'):on?'#123450':'#0a1a2e');
     g.fillStyle=row;g.fillRect(23,y,173,22);
     g.fillStyle='#fff';g.textAlign='left';g.font='bold 5px system-ui';g.fillText(u.name.slice(0,9),25,y+13,22);g.textAlign='center';
-    g.strokeStyle='#6fb9e088';g.lineWidth=.4;g.strokeRect(23,y,173,22);
+    g.strokeStyle=bch?'#f0d08a88':'#6fb9e088';g.lineWidth=.4;g.strokeRect(23,y,173,22);
     const cf=T.findIndex(t=>!Number(t[1]));T.forEach(([mk,tot],f)=>{const X=48.7+f*W;if(on&&f===cf){g.fillStyle='#ffd35c77';g.fillRect(X,y,W,22)}g.strokeRect(X,y,W,22);g.strokeRect(X,y+11,W,11);
       if(hide)return;g.fillStyle='#fff';g.font='bold 6px system-ui';if(party&&/[X\/]/.test(mk)){g.shadowColor='#ffd35c';g.shadowBlur=4+4*Math.sin(clock/5);g.fillStyle='#ffe45c'}g.fillText([...String(mk)].join(' '),X+W/2,y+8,W-1);g.shadowBlur=0;
       g.fillStyle='#cfe8ff';g.font='5.5px system-ui';g.fillText(tot,X+W/2,y+19)});
@@ -1152,6 +1165,7 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 </script>
+<script src="/beach.js"></script>
 <script src="/game3d.js"></script>
 <script src="/emotes.js"></script>
 <script src="/extras.js"></script>
