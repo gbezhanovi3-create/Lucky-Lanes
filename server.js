@@ -7,7 +7,10 @@ try{for(const[k,v]of Object.entries(JSON.parse(fs.readFileSync(DB,'utf8'))))prof
 function saveDB(){try{fs.writeFileSync(DB+'.tmp',JSON.stringify(Object.fromEntries(profiles)));fs.renameSync(DB+'.tmp',DB)}catch(e){console.error('Save failed',e.message)}}
 function profile(u){let p=profiles.get(u.key);if(!p){p={name:u.name,best:null,coins:0,owned:[],trail:''};profiles.set(u.key,p)}return p}
 const SHOP={gold:30,ice:60,rainbow:100,fire:150};
-const wallet=p=>({coins:p.coins,owned:p.owned,trail:p.trail,best:p.best,prices:SHOP});
+const wallet=p=>({coins:p.coins,owned:p.owned,trail:p.trail,best:p.best,prices:SHOP,ach:p.ach||[],daily:p.day!==today()});
+const today=(back=0)=>new Date(Date.now()+4*3600e3-back*864e5).toISOString().slice(0,10); // Georgian date
+const ACH={strike:10,turkey:30,hard:50,games10:40};
+function award(p,id){p.ach||=[];if(!p.ach.includes(id)){p.ach.push(id);p.coins+=ACH[id];saveDB()}}
 // computer difficulty
 function botShot(r,p){
   const R=(a,b)=>a+Math.random()*(b-a);
@@ -116,7 +119,9 @@ function finish(r){
     if(!p.key||p.bot)return;
     const d=profile(p),mine=score(p.rolls,r.rounds),won=!r.local&&r.players.length>1&&scores[0].id===p.id&&scores[1].score<mine;
     const earned=(p.coins||0)+Math.floor(mine/5)+(won?10:0);
-    d.coins+=earned;d.name=p.name;
+    d.coins+=earned;d.name=p.name;d.games=(d.games||0)+1;
+    if(d.games>=10)award(d,'games10');
+    if(won&&r.level==='hard'&&r.players.some(q=>q.bot))award(d,'hard');
     scores.find(s=>s.id===p.id).coins=earned;
   });
   saveDB();
@@ -211,8 +216,9 @@ const api={
     r.players.forEach(p=>p.res?.write(`event: chat\ndata: ${JSON.stringify({msg:m})}\n\n`));
     return{};
   },
-  shop({buy,equip},u){
+  shop({buy,equip,daily},u){
     const d=profile(u);
+    if(daily&&d.day!==today()){d.streak=d.day===today(1)?(d.streak||0)+1:1;d.day=today();d.coins+=10+2*Math.min(6,d.streak-1);saveDB()}
     if(buy!==undefined){
       if(!Object.hasOwn(SHOP,buy))throw'No such item.';
       if(!d.owned.includes(buy)){if(d.coins<SHOP[buy])throw'Not enough coins.';d.coins-=SHOP[buy];d.owned.push(buy);d.trail=buy;saveDB()}
@@ -266,6 +272,7 @@ const api={
     const ev=cleared?(fresh?(u.streak>=3?'TURKEY!':'STRIKE!'):'SPARE!'):s.gut&&!s.n?'GUTTER':'';
     const now=frameAt(u.rolls,n)[0],over=now!==f;
     u.standing=cleared||over?null:s.left;
+    if(u.key&&!u.bot&&cleared&&fresh){const d=profile(u);award(d,'strike');if(u.streak>=3)award(d,'turkey')}
     r.log=[{name:u.name,n:s.n},...r.log].slice(0,10);
     if(over&&n===10&&now>=n&&u.key&&!u.bot){const d=profile(u);d.name=u.name;d.best=Math.max(d.best||0,score(u.rolls));saveDB()}
     r.busy=Date.now()+5000;if(over&&now>=n)finish(r);if(over)next(r);else arm(r);send(r,{hook,frames:s.frames,ev,by:u.id,col:thrown,pw:Number.isFinite(p)?p:1});

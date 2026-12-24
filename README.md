@@ -1,21 +1,9 @@
-# Lucky-Lanes
+# Lucky Lanes
 
-Online bowling game with play chips.
+Online bowling with play coins: computer opponent (3 levels), private and public rooms, two players on one phone, chat and gifts, ball trail shop, daily bonus, achievements, last-pin slow motion with replay, Georgian and English.
 
-## Run locally
-- Requires Node.js 18 or newer.
-- Run `npm start`.
-- Open `http://localhost:3000`.
+## Run
+Node.js 18 or newer, then `npm start` and open http://localhost:3000.
 
-## Upgrade included in this build
-- Pre-match male/female character selector.
-- Skin tone and left/right bowling hand selectors.
-- Character profile is sent to the server at login and shared with room players.
-- Live electronic scoreboard above the lane.
-- Male/female icon follows the active player's turn.
-- Existing online rooms, computer opponent, chip wagering, event stream, and leaderboard logic are retained.
-
-## Notes
-This is an incremental compatibility-focused upgrade. The bowling scene is still the original Canvas renderer; a full Three.js 3D conversion, 10-frame scoring, additional alleys, cosmetics inventory, ads, and online leaderboard service are not implemented in this build.
-
-Hand rendering includes separate fingers, knuckles, skin shading, creases, and optional female nail polish colors.
+## Saved data
+Profiles are stored in `data.json`. On hosting that wipes files on each deploy, set `DATA_FILE` to a path on a persistent disk, for example `DATA_FILE=/var/data/data.json`.
