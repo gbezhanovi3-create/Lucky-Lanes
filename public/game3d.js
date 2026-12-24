@@ -27,7 +27,7 @@ void main(){vec3 n=normalize(N);if(refl>.5)n.y=-n.y;
 vec3 b=c,v=normalize(E-W),l=normalize(vec3(.3,1.,.4));float s=.15,q=40.;
 float lx=mod(W.x+3.1,6.2)-3.1,gloss=0.;
 // spotlight over the pin deck: a warm pool of light, a little stronger at the moment of impact
-float spot=exp(-lx*lx*.22-pow((W.z+29.)*.36,2.)),lit=.86+spot*(.3+.22*imp)-.12*imp*(1.-spot);
+float spot=exp(-lx*lx*.22-pow((W.z+29.)*.36,2.)),lit=1.17+spot*(.4+.22*imp)-.12*imp*(1.-spot);
 vec3 o;float a=al;
 if(m==1){
   b=texture2D(tx,vec2(lx/4.1+.5,(W.z-END_Z)/LEN_Z)).rgb;
@@ -205,9 +205,13 @@ function glow(me,M,c,m,al){
 function rackHud(){
   const {state,mask}=rackApi,on=i=>mask>>i&1;let n=0;for(let i=0;i<10;i++)n+=on(i);
   g.save();g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle='#0c0a1ecc';g.fillRect(158,88,40,36);g.fillStyle='#8ff';g.font='bold 5px sans-serif';
-  g.fillText(n===10||!n?`PINS: ${n}/10 READY`:`SPARE: ${n} LEFT`,178,93,38);
-  let i=0;for(let r=0;r<4;r++)for(let c=0;c<=r;c++,i++){g.fillStyle=on(i)?'#fff':'#ffffff26';g.beginPath();g.arc(178+(c-r/2)*7,118-r*5.5,2,0,7);g.fill()}
+  // neon pin screen in the right-hand banner slot
+  g.fillStyle='#2a1748';g.fillRect(139,72,60,20);
+  if(AD_SIDE.complete&&AD_SIDE.naturalWidth){g.save();g.globalAlpha=.4;g.translate(338,0);g.scale(-1,1);g.drawImage(AD_SIDE,139,72,60,20);g.restore();} // faint banner behind the live pins
+  g.shadowColor=g.strokeStyle='#2fe6ff';g.shadowBlur=8;g.lineWidth=1.2;g.strokeRect(139,72,60,20);g.shadowBlur=0;
+  g.shadowColor='#000';g.shadowBlur=4;g.fillStyle='#8ff';g.font='bold 5px sans-serif';g.fillText(n===10||!n||state==='ROLLING'?'PINS':'SPARE',155,77,28);
+  g.fillStyle='#ffd35c';g.font='900 9px sans-serif';g.fillText(n===10||!n?n+'/10':n+' LEFT',155,85.5,28);
+  let i=0;for(let r=0;r<4;r++)for(let c=0;c<=r;c++,i++){g.beginPath();g.arc(184+(c-r/2)*5.6,88-r*4.2,1.7,0,7);if(on(i)){g.fillStyle='#fff';g.fill()}else{g.strokeStyle='#ffffff55';g.lineWidth=.4;g.stroke()}}
   if(state==='RACKING'){g.fillStyle='#100c28ee';g.fillRect(48,88,104,13);g.fillStyle='#2cf';g.fillRect(48,88,104,1);g.fillStyle='#f5a';g.fillRect(48,100,104,1);
     g.fillStyle='#fff';g.font='bold 6px sans-serif';g.fillText('SETTING PINS / RACKING',100,94.8,100)}
   g.restore();
@@ -342,7 +346,7 @@ const GUTTER=(()=>{const a=[],N=14,v=(j,z)=>{const t=j/N*Math.PI,c=Math.cos(t),s
   for(let j=0;j<N;j++){v(j,-.5);v(j+1,-.5);v(j+1,.5);v(j,-.5);v(j+1,.5);v(j,.5)}return mesh(a)})();
 let curT=-1,curX=0; // time since a hard ball flew off the back, and where
 function backWall(o,i){
-  const velvet=themeId==='classic'?[.23,.018,.038]:TH.wall.map(v=>Math.min(1,v*1.25));
+  const velvet=themeId==='classic'?[.56,.07,.11]:TH.wall.map(v=>Math.min(1,v*1.25));
   box(o,-1.25,END-.9,6,.1,1.9,[.012,.01,.012],3); // pit floor
   gl.uniform1f(uSway,(impact&&!low?.07*Math.exp(-impact.t/26)*Math.sin(impact.t*.22):0)+(!i&&curT>=9?.24*Math.exp(-(curT-9)/32)*Math.sin((curT-9)*.3):0));
   if(!i&&curT>=9){const t=curT-14;gl.uniform2f(uPoke,curX,t<0?.13*(curT-9):Math.max(-.12,.65*Math.exp(-t/24)*Math.cos(t*.22)))}
@@ -826,7 +830,7 @@ draw=function(){
   if(phase==='ang')aimArrows();
   motionBlur(!!rolling);
   swing();
-  if(!dramaOn()){g.save();g.translate(0,20);g.scale(1,.9);g.translate(0,-20);board();g.restore();}
+  if(!dramaOn()){if(!cine())hall();g.save();g.translate(0,11);g.scale(1,.7);g.translate(0,-20);board();g.restore();}
   rackHud();
   if(dramaOn()){ // dark edges that beat with the heart, and cinema bars
     const k=Math.min(1,drama.t/20,(DRAMA-drama.t)/20),beat=Math.pow(Math.max(0,Math.sin(drama.t*(.16+.1*drama.t/DRAMA))),6),
@@ -836,7 +840,7 @@ draw=function(){
     g.fillStyle='#ffffff26';g.strokeStyle='#fffc';g.lineWidth=1;g.beginPath();g.roundRect(56,346,88,22,11);g.fill();g.stroke();
     g.fillStyle='#fff';g.font='700 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('TAP TO SKIP ›',100,357);
   }
-  if(!dramaOn())g.lineWidth=1.5,g.strokeStyle=g.shadowColor=`hsl(${clock*3%360},100%,65%)`;g.shadowBlur=12,g.strokeRect(2,21,196,61);g.shadowBlur=0;
+  if(!dramaOn())g.lineWidth=1.5,g.strokeStyle=g.shadowColor=`hsl(${clock*3%360},100%,65%)`;g.shadowBlur=12,g.strokeRect(2,11,196,48);g.shadowBlur=0;
   drawParty();
 };
 })();

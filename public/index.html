@@ -660,7 +660,7 @@ function paintBackground(){
   path([P(18,-110),P(182,-110)],.6,'#f3d9a8aa');
   // soft ceiling light falling on the lane, darker room edges
   g.save();g.globalCompositeOperation='screen';
-  for(const x of[28,100,172]){g.fillStyle=lin(0,8,0,200,['#ffe9b830','#ffe9b800']);face([[x-7,6],[x+7,6],[x+34,200],[x-34,200]],g.fillStyle)}
+  for(const x of[100]){g.fillStyle=lin(0,8,0,200,['#ffe9b830','#ffe9b800']);face([[x-7,6],[x+7,6],[x+34,200],[x-34,200]],g.fillStyle)}
   g.restore();
   const vg=g.createRadialGradient(100,215,80,100,215,250);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#02010899');
   g.fillStyle=vg;g.fillRect(0,0,200,380);
@@ -971,12 +971,23 @@ function totals(r,N=10){const out=[];let i=0,sum=0;for(let f=0;f<N;f++){
   else marks=m(t[0])+''+m(t[1],t[0]===10?undefined:t[0])+m(t[2],t[0]===10&&t[1]<10?t[1]:undefined);
   let total='';if(t.length>=need||(f===N-1&&t.length===2&&!strike&&!spare)){sum+=t.slice(0,need).reduce((a,b)=>a+b,0);total=sum}
   out.push([marks,total]);i+=strike?1:2}return out}
+// advertising banners above the curtain
+const AD_SIDE=Object.assign(new Image(),{src:'/lane-adside.webp'}),AD_MID=Object.assign(new Image(),{src:'/lane-admid.webp'});
+function hall(){
+  g.save();
+  g.fillStyle=lin(0,60,0,95,['#2a1748','#55204f']);g.fillRect(0,60,200,35);
+  if(AD_MID.complete&&AD_SIDE.complete&&AD_MID.naturalWidth&&AD_SIDE.naturalWidth){
+    g.drawImage(AD_SIDE,0,72,62,20);
+    g.drawImage(AD_MID,61,61,78,34);
+  }
+ g.restore();
+}
 function board(){
   g.fillStyle=lin(0,0,0,9,['#05060a','#171a27']);g.fillRect(0,0,200,9);
   g.strokeStyle='#59617c';g.lineWidth=.8;g.beginPath();for(let x=0;x<200;x+=12){g.moveTo(x,1.5);g.lineTo(x+6,8.5);g.lineTo(x+12,1.5)}g.stroke();
   for(const y of[1,8]){g.fillStyle=lin(0,y,0,y+1.4,['#aab1c6','#353b50']);g.fillRect(0,y,200,1.4)}
   for(const x of[50,147]){g.fillStyle=lin(x,0,x+3,0,['#2a2f42','#8b93ab','#1b1f2e']);g.fillRect(x,0,3,23)}
-  for(const x of[28,100,172]){if(!low)glowAt('#ffe9b8',x,5,17);rrect(x-9,1.5,18,5,2.5,'#262a38','#6a7188',.5);oval(x,5.2,6.5,1.7,'#fffdf2')}
+  for(const x of[100]){if(!low)glowAt('#ffe9b8',x,5,17);rrect(x-9,1.5,18,5,2.5,'#262a38','#6a7188',.5);oval(x,5.2,6.5,1.7,'#fffdf2')}
   // flat-screen TV hung from the truss
   for(const x of[40,157]){g.fillStyle=lin(x,0,x+3,0,['#10121a','#8b93ab','#10121a']);g.fillRect(x,6,3,16)}
   rrect(2,23,200-4,68,4,'#0007');
