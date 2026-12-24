@@ -543,7 +543,7 @@ function weather(){ // snow drifts down, stars twinkle
 }
 const floors=()=>{for(let i=-2;i<3;i++)box(i*6.2,-.25,(4+END)/2,4,.5,LEN,[.82,.58,.31],1)};
 const lemur=window.LemurSweeper(gl,pr);
-const BX=window.BeachMap({lemur:(k,line)=>lemur.draw(k,line,V,clock),gl,put,box,bar,mesh,decal,BALL,CYL,CONE,DISC,BOX,PINM,GUTTER,mul,T,S,R,RY,wx,wz,END,SPOTS,body,drawPin,pinPos,ease,sandTex:laneTex,get low(){return low}});
+const BX=window.BeachMap({lemur:(k,dust)=>lemur.draw(k,V,clock,dust),gl,glow,put,box,bar,mesh,decal,BALL,CYL,CONE,DISC,BOX,PINM,GUTTER,mul,T,S,R,RY,wx,wz,END,SPOTS,body,drawPin,pinPos,ease,sandTex:laneTex,get low(){return low}});
 // mirror image of pins, balls and the lit edge of the masking panel, clipped to the wood
 function reflections(mineBall){
   gl.enable(2960);gl.stencilFunc(519,1,255);gl.stencilOp(7680,7680,7681);floors();

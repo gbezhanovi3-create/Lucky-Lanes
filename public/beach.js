@@ -185,6 +185,9 @@ window.BeachMap=A=>{
       if(p.y<.01&&Math.abs(p.x)<2.05&&p.z>END){p.y=.01;p.vy=0;p.vx*=Math.pow(.7,n);p.vz*=Math.pow(.7,n)}
       const s=p.w*Math.min(1,p.life/16);if(s>0&&p.y>-1)put(BOX,mul(T(p.x,p.y,p.z),mul(RY(p.a),S(s,s,s))),p.c,20)}
     grains=grains.filter(p=>p.life>0&&p.y>-1);
+    for(const p of puffs){p.age+=n;const t=Math.min(1,p.age/34),r=p.size*(.12+.34*t);
+      A.glow(A.BALL,mul(T(p.x,.08+.3*t*p.size,p.z),S(r,r*.6,r)),[.95,.85,.66],3,.3*(1-t))}
+    puffs=puffs.filter(p=>p.age<34);
   }
   // a heap of sand left where a pin crumbled
   const heap=(o,m,s=1)=>{decal(o+m.x,m.z,0,.42*s,.34*s,.3);ell(o+m.x,0,m.z,.3*s,.14*s,.25*s,SAND,21);
@@ -198,7 +201,7 @@ window.BeachMap=A=>{
   function pinsetter(o,k,keep,pins){
     if(!(k>0&&pins.length))return;
     const full=!keep||!keep.length,stays=i=>!full&&keep.includes(i);
-    const sweep=ease(k,54,98),hz=lerp(DECK_F+.25,DECK_B-.1,sweep);
+    const hz=window.lemurStroke(k).line; // the sand moves only as far as the tail has pushed it
     if(k<100)SPOTS.forEach((sp,i)=>{
       const b=pins[i];
       if(stays(i)){const e=ease(k,22,40),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=40)Object.assign(b,h);drawPin(o,b);return}
@@ -249,8 +252,14 @@ window.BeachMap=A=>{
     coco(lerp(px,x,give),lerp(hy,-.08,give),lerp(lerp(hz,-9.4,give),-8.31,roll),roll*5);
   }
 
-  const lemur=k=>A.lemur(k,lerp(DECK_F+.25,DECK_B-.1,ease(k,54,98)));
-  return{lemur,scenery,hut,gorillaBoard,pinsetter,catRun,burst,drawSand,heap,CHUTE,clear:()=>{grains=[]}};
+  // dust: soft clouds that swell and fade, with a few grains thrown out
+  let puffs=[];
+  function dust(x,z,size){
+    if(puffs.length<(low?18:60))puffs.push({x:x+(Math.random()-.5)*.25,z:z+(Math.random()-.5)*.25,size,age:0});
+    burst(x,0,z,3,.035,.025,-.012,-.012);
+  }
+  const lemur=k=>A.lemur(k,dust);
+  return{lemur,scenery,hut,gorillaBoard,pinsetter,catRun,burst,drawSand,heap,CHUTE,clear:()=>{grains=[];puffs=[]}};
 };
 
 // ---- the flat (2D) coconut: the ball in the hand and the little ball sprite ----
