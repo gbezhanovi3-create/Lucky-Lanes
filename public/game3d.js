@@ -120,12 +120,12 @@ const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:
 function pinPos(b){
   const a=Math.sin(b.t)*b.dx/(Math.hypot(b.dx,b.dy)||1),lim=2.44-.18;
   const x=Math.max(-lim-Math.min(-.4*a,.6*a),Math.min(lim-Math.max(-.4*a,.6*a),wx(b.x)));
-  return{x,z:Math.max(END-.6,wz(b.y)-b.back),low:Math.min(.12,b.back*.4)+b.drop};
+  return{x,z:Math.max(END-.6,wz(b.y)-b.back),low:(Math.abs(x)>2.1?Math.min(.12,b.back*.4):0)+b.drop};
 }
 // faint outline marking the place of a pin that is still standing
 const ring=(o,i)=>glow(DISC,mul(T(o+wx(SPOTS[i][0]),.006,wz(SPOTS[i][1])),S(.21,1,.21)),[1,.97,.85],7,.75);
 function hitPin(b,vx,vy){const v=Math.hypot(vx,vy)||.3,R=()=>Math.random()-.5;b.hit=true;
-  b.dx=vx/v+R()*.45;b.dy=vy/v+R()*.45;b.w=.014+Math.min(v,12)*.024+Math.random()*.012;b.rv=R()*(.1+v*.045);b.yr=(Math.random()<.5?-1:1)*(.07+Math.random()*.1);
+  b.dx=vx/v+R()*.45;b.dy=Math.min(.1,vy/v+R()*.45);b.w=.014+Math.min(v,12)*.024+Math.random()*.012;b.rv=R()*(.1+v*.045);b.yr=(Math.random()<.5?-1:1)*(.07+Math.random()*.1);
   b.vh=v>1.2?Math.min(.085,(v-1.2)*.011*(.55+Math.random())):0}
 function step(b,n){
   if(!b.hit||n<=0)return;
@@ -139,9 +139,12 @@ function step(b,n){
     b.w+=(.0105*Math.sin(b.t)+.0012)*n;b.t+=b.w*n;
     if(b.t>flat){b.t=flat;b.w=b.w>.045?-b.w*.3:0}
   }
+  const px=wx(b.x),pz=wz(b.y)-b.back;
+  if(b.px!==undefined&&b.h<=0&&Math.abs(Math.sin(b.t))>.9){const l=Math.hypot(b.dx,b.dy)||1;b.r+=((pz-b.pz)*b.dx-(px-b.px)*b.dy)/l/.15}
+  b.px=px;b.pz=pz;
   // spin about its own axis and pivot on the deck, both dying out
   const d=Math.pow(.962,n),c=Math.cos(b.yr*n),q=Math.sin(b.yr*n),dx=b.dx;
-  b.r+=b.rv*n+b.yr*n*.6;b.rv*=d;b.dx=dx*c-b.dy*q;b.dy=dx*q+b.dy*c;b.yr*=Math.pow(.976,n);
+  b.r+=b.rv*n+b.yr*n*.6;b.rv*=d;b.dx=dx*c-b.dy*q;b.dy=Math.min(.2,dx*q+b.dy*c);b.yr*=Math.pow(.976,n);
   if(!b.mark&&Math.abs(Math.sin(b.t))>.99&&b.h<=0&&b.y>-92)b.mark={x:b.x,y:b.y,a:Math.atan2(b.dy,b.dx)+.5};
   if(b.y<-95){b.p+=.004*n;b.h-=b.p*n}
   // a fallen pin that reaches the side channel slides back along the wall and drops into the pit
@@ -553,7 +556,7 @@ neighbourTick=function(){
     for(let s=0;s<3;s++){for(const o of[b,...live]){o.x+=o.vx*l.pace/3;o.y+=o.vy*l.pace/3}
       if(b.y>-95)live.forEach(p=>{if(collide(b,p)&&!l.loud){l.loud=true;crash(Math.sign(l.o)*.8,6,Math.hypot(b.vx,b.vy)/6)}});
       live.forEach((p,i)=>live.slice(i+1).forEach(q=>collide(p,q)))}
-    live.forEach(p=>{const d=Math.pow(.96,l.pace);p.vx*=d;p.vy*=d;if(p.x<8||p.x>192){p.x=p.x<8?8:192;p.vx*=-.5}p.y=Math.max(-120,p.y);step(p,1)});
+    live.forEach(p=>{const d=Math.pow(.96,l.pace);p.vx*=d;p.vy*=d;if(p.vy>0)p.vy*=-.35;if(p.x<8||p.x>192){p.x=p.x<8?8:192;p.vx*=-.5}p.y=Math.max(-120,p.y);step(p,1)});
     if(!l.sent&&b.y<-95){l.sent=true;l.back={c:l.col,t:-90}} // into the pit: 1.5 s to fall out of sight, then the trip back
     if(l.k===null&&b.y<-95&&++l.out>100)l.k=0; // let the pins finish falling before the sweep
     else if(l.k!==null&&++l.k>=200){const left=l.keep;l.second=!l.second&&left.length>0;l.pins=SPOTS.map((_,i)=>body(i,!l.second||left.includes(i)));newBall(l);l.wait=240+Math.random()*360}
@@ -587,7 +590,20 @@ function drawBall(o,x,y,col,fall,spin,rest){
 let V,pk=0,cheered=false,chase=0;
 // synthesised sound and music (no audio files needed)
 const live=()=>sound&&ac&&ac.state==='running';
-function tone(f,d,v=.1,type='sine',at=0,to=f){if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.setValueAtTime(f,t);q.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);q.connect(a).connect(out());q.start(t);q.stop(t+d)}
+window.dramaQuiet=()=>dramaOn();window.tone=(...a)=>tone(...a);
+// suspense cue: quickening heartbeat, rising strings and a drum roll that cuts out
+window.suspense=s=>{
+  if(!live())return;window.suspenseStop();const own=ac.createGain();own.connect(out());bus=own;
+  for(let t=0,gap=.55;t<s-.3;t+=gap,gap=Math.max(.24,gap*.86)){tone(70,.16,.6,'sine',t,38);tone(62,.14,.4,'sine',t+.13,34)}
+  if(live())for(const f of[220,233,440]){const t=ac.currentTime,q=ac.createOscillator(),a=ac.createGain();q.type='sawtooth';
+    q.frequency.setValueAtTime(f,t);q.frequency.linearRampToValueAtTime(f*1.5,t+s);a.gain.setValueAtTime(.001,t);a.gain.exponentialRampToValueAtTime(.06,t+s*.9);a.gain.linearRampToValueAtTime(0,t+s);q.connect(a).connect(own);q.start(t);q.stop(t+s)}
+  for(let t=s*.45;t<s-.15;t+=.055)tone(180,.05,.03+.1*(t/s)**3,'triangle',t,90);
+  cue=own;bus=null;
+};
+let cue=null;
+function tone(f,d,v=.1,type='sine',at=0,to=f){if(!live())return;const t=ac.currentTime+at,q=ac.createOscillator(),a=ac.createGain();q.type=type;q.frequency.setValueAtTime(f,t);q.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);q.connect(a).connect(bus||out());q.start(t);q.stop(t+d)}
+let bus=null; // the suspense cue has its own volume, so a skip can silence it
+window.suspenseStop=()=>{cue?.disconnect();cue=null};
 const oldCrash=crash;crash=(pan,n,pw=1,own=false)=>{if(!own){oldCrash(pan,n,pw,own);return}
   const k=hardness();if(k){tone(75,.55,.5*k,'triangle',0,32);tone(150,.18,.22*k,'square',0,55)}
   noiseSound(1.5,7500,Math.min(.9,.55+pw*.2),pan,(d,len)=>{const sr=ac.sampleRate;
@@ -639,7 +655,7 @@ const mb=document.createElement('button'),nb=document.createElement('button');nb
 const label=()=>mb.textContent='Music: '+(music?'On':'Off');label();
 const sync=()=>{if(!songs.length)return;if(music&&!$('game').hidden&&!document.hidden){if(track.paused)track.play().catch(()=>{})}else track.pause()};
 const play=i=>{song=(i+songs.length)%songs.length;track.src='/music/'+encodeURIComponent(songs[song]);sync()};
-setInterval(()=>{track.volume=dramaOn()?.2:1},100);
+setInterval(()=>{dramaOn()?track.pause():sync()},100);
 track.onended=()=>play(song+1);nb.onclick=()=>play(song+1);
 mb.onclick=()=>{music=!music;label();try{localStorage.setItem('music',music?'on':'off')}catch{}sync()};
 fetch('/music/list').then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)&&l.length){songs=l;nb.hidden=l.length<2;play(Math.random()*l.length|0)}}).catch(()=>{});
@@ -649,7 +665,7 @@ const soft=(f,d,v,type='sine',att=.02,at=0)=>{if(!live())return;const t=ac.curre
 const CHORDS=[[262,330,392],[247,294,392],[262,330,440],[262,349,440]],BASS=[65.4,98,110,87.3],
   TUNE=[[659,0,784,0,880,784,659,0, 587,0,0,659,587,0,0,0, 523,0,659,0,880,0,784,0, 698,659,0,587,523,0,0,0],
         [0,0,0,0,1047,0,880,0, 0,0,0,0,784,0,587,0, 0,0,0,0,880,0,659,0, 0,0,698,0,784,0,0,0]];
-setInterval(()=>{if(songs.length||!music||$('game').hidden||!live())return;const b=beat++%128,bar=b>>3&3,step=b%8,m=TUNE[b>>5&1][b%32];
+setInterval(()=>{if(songs.length||!music||$('game').hidden||!live())return;if(window.dramaQuiet?.())return;const b=beat++%128,bar=b>>3&3,step=b%8,m=TUNE[b>>5&1][b%32];
   if(step===0)CHORDS[bar].forEach(f=>soft(f,2.1,.018,'triangle',.5));
   if(step===0||step===3||step===4)soft(BASS[bar]*2,.4,.06);
   if(step===0||step===4)tone(110,.12,.07,'sine',0,50);
@@ -708,8 +724,8 @@ draw=function(){
   // separate shots: follow the ball home, then watch it fill the gap from the side
   let look=view;
   if(dramaOn()){ // glide in on the last standing pin, then back out
-    const k=Math.max(0,Math.min(1,drama.t/30,(120-drama.t)/25)),e=k*k*(3-2*k),px=wx(drama.x),pz=wz(drama.y),mix=(a,b)=>a+(b-a)*e;
-    const from=[E[0],E[1]+6*Math.sin(t),E[2]-6*Math.cos(t)],to=[px,.45,pz].map((v,i)=>mix(from[i],v)),eye=[px*.6,1.5,pz+2.8].map((v,i)=>mix(E[i],v));
+    const k=Math.max(0,Math.min(1,drama.t/30,(DRAMA-drama.t)/25)),e=k*k*(3-2*k),px=wx(drama.x),pz=wz(drama.y),mix=(a,b)=>a+(b-a)*e;
+    const from=[E[0],E[1]+6*Math.sin(t),E[2]-6*Math.cos(t)],to=[px,.45,pz].map((v,i)=>mix(from[i],v)),eye=[px*.7,1.15,pz+2-.7*drama.t/DRAMA].map((v,i)=>mix(E[i],v));
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
@@ -725,7 +741,7 @@ draw=function(){
   const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55];
   for(let i=-2;i<3;i++){const o=i*6.2;
     for(const e of[-1,1]){
-      put(GUTTER,mul(T(o+e*2.29,0,mid),S(1,1,len)),steel,9); // ends level with the boards
+      put(GUTTER,mul(T(o+e*2.29,0,mid-.22),S(1,1,len+.44)),steel,9); // trough runs a touch past END, so it looks level with the deck from the bowler
       box(o+e*1.99,-.004,mid,.02,.016,len,steel,9);box(o+e*2.585,-.004,mid,.02,.016,len,steel,9);
       box(o+e*3.1,-.11,mid,1.03,.22,len,[.085,.055,.042],0);
       if(TH.trim)box(o+e*1.985,.006,mid,.024,.012,len,TH.trim[(e+1)/2],3);
@@ -750,8 +766,8 @@ draw=function(){
     rackSet(k<100?'SWEEP':k<172?'RACKING':'IDLE_READY',m);
     if(k<44)mine.forEach(b=>step(b,n));
     for(let i=0;i<10;i++)if((k<100?keep.includes(i):m>>i&1))ring(0,i);
-    if(!k)mine.forEach((b,i)=>{const d=drama?.t,A=dramaOn()&&i===drama.i?.24*Math.exp(-d/55)*Math.sin(d*.27):0;
-      drawPin(0,A?{...b,t:A,dx:Math.cos(d*.05),dy:Math.sin(d*.05)}:b)});
+    if(!k)mine.forEach((b,i)=>{const d=drama?.t,A=dramaOn()&&i===drama.i?.22*Math.sin(d*.11)*(1-d/150):0;
+      drawPin(0,A?{...b,t:A,dx:Math.cos(d*.03),dy:Math.sin(d*.03)}:b)});
     machine(0,k,keep,k?mine:[]);
   }else{
     keep=null;pk=0;machine(0,0,[],[]);
@@ -761,9 +777,9 @@ draw=function(){
       const vx=o[0]-b.x,vy=o[1]-b.y;b.x=o[0];b.y=o[1];
       const ts=timeScale();
       if(o[2]&&!b.hit){const punch=1+.75*hardness();hitPin(b,vx*2*punch/ts,vy*2*punch/ts);chip(b,vx*punch/ts,vy*punch/ts)}
-      step(b,n*ts);
+      step(b,n*ts*(dramaOn()?.12:1));
       // a pin that stays up still shivers from the blow
-      const rock=impact&&!b.hit?.05*Math.exp(-impact.t/22)*Math.sin(impact.t*.6):0;
+      const rock=dramaOn()&&i===drama.i&&!b.hit?.27*Math.sin(drama.t*.1)*(.6+.4*Math.cos(drama.t*.043))*Math.min(1,(DRAMA-drama.t)/30):impact&&!b.hit?.05*Math.exp(-impact.t/22)*Math.sin(impact.t*.6):0;
       drawPin(0,rock?{...b,t:rock,dx:Math.cos(i*2.1),dy:Math.sin(i*2.1)}:b)});
     if(!frames)mine.forEach(b=>drawPin(0,b));
     let m=0;mine.forEach((b,i)=>{if(!b.gone&&!b.hit)m|=1<<i;
@@ -787,7 +803,7 @@ draw=function(){
     returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them')}}
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
-  rumble(!!rolling&&!impact&&shown[0][0]>-500&&shown[0][1]>-92,shown[0][0],shown[0][1]);
+  rumble(!!rolling&&!dramaOn()&&!impact&&shown[0][0]>-500&&shown[0][1]>-92,shown[0][0],shown[0][1]);
   if(state&&!frames&&!hold&&state.turn!==turnWas){turnWas=state.turn;if(turnWas===me&&!state.over)notes([880,1175],.12,.2,.1,'sine')} // your turn
   // overlay: aim arrows, hand, scoreboard, celebration
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,C.width,C.height);g.setTransform(K,0,0,K,0,0);
@@ -802,9 +818,17 @@ draw=function(){
   if(phase==='ang')aimArrows();
   motionBlur(!!rolling);
   swing();
-  g.save();g.translate(0,20);g.scale(1,.9);g.translate(0,-20);board();g.restore();
+  if(!dramaOn()){g.save();g.translate(0,20);g.scale(1,.9);g.translate(0,-20);board();g.restore();}
   rackHud();
-  g.lineWidth=1.5;g.strokeStyle=g.shadowColor=`hsl(${clock*3%360},100%,65%)`;g.shadowBlur=12;g.strokeRect(2,21,196,61);g.shadowBlur=0;
+  if(dramaOn()){ // dark edges that beat with the heart, and cinema bars
+    const k=Math.min(1,drama.t/20,(DRAMA-drama.t)/20),beat=Math.pow(Math.max(0,Math.sin(drama.t*(.16+.1*drama.t/DRAMA))),6),
+      v=g.createRadialGradient(100,210,60-12*beat,100,210,230);
+    v.addColorStop(0,'#0000');v.addColorStop(1,`rgba(${90*beat|0},0,8,${.9*k})`);g.fillStyle=v;g.fillRect(0,0,200,380);
+    g.fillStyle='#000';g.fillRect(0,0,200,40*k);g.fillRect(0,380-40*k,200,40*k);
+    g.fillStyle='#ffffff26';g.strokeStyle='#fffc';g.lineWidth=1;g.beginPath();g.roundRect(56,346,88,22,11);g.fill();g.stroke();
+    g.fillStyle='#fff';g.font='700 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('TAP TO SKIP ›',100,357);
+  }
+  if(!dramaOn())g.lineWidth=1.5,g.strokeStyle=g.shadowColor=`hsl(${clock*3%360},100%,65%)`;g.shadowBlur=12,g.strokeRect(2,21,196,61);g.shadowBlur=0;
   drawParty();
 };
 })();
