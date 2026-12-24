@@ -162,10 +162,8 @@ let shown=rack();
 let wind=0,follow=0,zoom=1,trail=[],sparks=[],coins=[],bank=500;
 // sideways movement of a hooked ball after n server ticks (same formula as the server)
 function hookDrift(l,n){const p=l.v/6;let vx=-(l.s||0)*1.2*p,x=0,y=350;for(let i=0;i<n;i++){if(y<260&&y>-60)vx+=(l.s||0)*.11*p*p;x+=vx;y-=Math.cos(l.a)*l.v}return x}
-// the moment the first pin is hit: a short slow motion, shake and flash of the spotlight
+// the moment the first pin is hit
 let impact=null;
-const timeScale=()=>{if(!impact||(state?.pw||1)>1.15)return 1; // no slow motion for a hard throw
-  const t=impact.t;return t<26?.3:t<50?.3+.7*(t-26)/24:1};
 const hookNow=()=>(pending?launch?.s:frames?state?.hook:0)||0;
 function who(){return state?.players.find(p=>p.id===(frames?state.by:state.turn))}
 function reset(){impact=null;sink=0;gutT=0;crashed=false;const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=rack().map((o,i)=>i&&st&&!st.includes(i-1)?[-999,-999,0]:o);fall=[];drop=1;trail=[]}
@@ -478,15 +476,20 @@ function poseTick(){
   pose={x:pose.x+(to.x-pose.x)*.15,a:pose.a+(to.a-pose.a)*.15,pull:pose.pull+(to.pull-pose.pull)*.15,ph:to.ph};
   shown[0]=[pose.x,350,0];
 }
-// a late last fall, or else the closest miss on a pin that stays up
+// slow motion only for the very last pin: every other pin has gone and its fate hangs in the balance
 function findDrama(F){
-  const hit=F[0].map((q,j)=>j&&!q[2]?F.findIndex(r=>r[j][2]):-1),order=hit.map((k,j)=>[k,j]).filter(v=>v[0]>0).sort((a,b)=>b[0]-a[0]);
-  if(order.length>2&&order[0][0]-order[1][0]>=12){const[k,j]=order[0],q=F[k-1][j];return{i:j-1,t:0,at:Math.max(0,k-2),x:q[0],y:q[1]}}
-  let best=null,gap=1.2;const late=Math.max(0,...hit)-2; // only once the rest have gone
-  F.forEach((r,k)=>k>=late&&late>0&&r.forEach((q,j)=>{if(!j||q[2]||q[0]<-500||F[F.length-1][j][2])return;
-    r.forEach((o,m)=>{if(m===j||o[0]<-500||(m&&!o[2])||o[1]<-100)return;const d=Math.hypot(o[0]-q[0],o[1]-q[1])-(m?14:20);
-      if(d>0&&d<gap){gap=d;best={i:j-1,t:0,at:k,x:q[0],y:q[1]}}})}));
-  return best||{t:999,at:0};
+  const none={t:999,at:0},up=F[0].map((q,j)=>j&&q[0]>-500&&!q[2]?j:0).filter(j=>j);
+  if(up.length<2)return none;
+  const hit=up.map(j=>[F.findIndex(r=>r[j][2]),j]),left=hit.filter(v=>v[0]<0);
+  if(!left.length){ // they all fall: the last one well after the rest
+    hit.sort((a,b)=>b[0]-a[0]);const[k,j]=hit[0];
+    if(k-hit[1][0]<10)return none;
+    const q=F[k-1][j];return{i:j-1,t:0,at:Math.max(0,k-2),x:q[0],y:q[1]}}
+  if(left.length>1)return none;
+  const j=left[0][1],late=Math.max(...hit.map(v=>v[0]));let best=none,gap=2.5; // one survivor: only a near miss counts
+  F.forEach((r,k)=>{if(k<late-2)return;const q=r[j];r.forEach((o,m)=>{if(m===j||o[0]<-500||(m&&!o[2])||o[1]<-100)return;
+    const d=Math.hypot(o[0]-q[0],o[1]-q[1])-(m?14:20);if(d>0&&d<gap){gap=d;best={i:j-1,t:0,at:k,x:q[0],y:q[1]}}})});
+  return best;
 }
 function tick(){
   clock++;if(!frames)slowK*=.92;if(pickT)pickT--;const pk=bare()?-1:col;if(pk!==pickC){pickC=pk;pickT=pk<0?0:45}neighbourTick();poseTick();
@@ -500,9 +503,7 @@ function tick(){
     const i=Math.floor(f),k=f-i,p=frames[i],q=frames[i+1]||p;
     shown=p.map((o,n)=>[o[0]+(q[n][0]-o[0])*k,o[1]+(q[n][1]-o[1])*k,o[2]]);
     shown[0][0]+=offX;shown[0][1]+=offY;offX*=.85;offY*=.85;
-    // only a soft throw eases off at the end; a hard one keeps its speed into the pins
-    const soft=(state.pw||1)<.9&&shown[0][1]<60;
-    if(wind){if(!--wind)follow=30}else{const slow=(state.pw||1)<=1.15&&/STRIKE|TURKEY/.test(state.ev||'')&&shown[0][1]<90&&shown[0][1]>-60;f+=(soft?.6:1)*Math.min(slow?.35:1,timeScale())/ROLL;slowK+=((slow?1:0)-slowK)*.08}
+    if(wind){if(!--wind)follow=30}else f+=1/ROLL;
     if(f>=frames.length){ret={t:-20,col:ballColor(who()),mine:state.by===me};sink=Math.max(sink,1);const A=frames[0],Z=frames[frames.length-1],up=[],down=Z.filter((q,j)=>j&&q[2]&&!A[j][2]).length;
       Z.forEach((q,j)=>{if(j&&!q[2]&&q[0]>-500)up.push(j)});
       frames=null;hold=200;emoteWait=180;celebrate();render()}
@@ -519,7 +520,7 @@ function tick(){
     if(!i)return;
     if(!fall[i]){fall[i]=knock(i);
       if(!crashed){crashed=true;const n=frames?frames[frames.length-1].filter((q,j)=>j&&q[2]).length:4,pw=launch?.v/6||1;
-        impact={t:0,pw:Math.max(.45,Math.min(1.4,(state?.pw||1)*(.5+n/16)))};
+        impact={t:0,strike:n===10,pw:Math.max(.45,Math.min(1.4,(state?.pw||1)*(.5+n/16)))};
         crash(0,n,.5+pw,true);navigator.vibrate?.(Math.round(20+pw*40))}}
     stepPin(fall[i],dt);
     if(o[1]<-100)fall[i].pit+=dt;

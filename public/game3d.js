@@ -115,12 +115,12 @@ function put(me,M,c,m=0){gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
 const K3=1/40,wx=x=>(x-100)*K3,EXTRA=20,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/322)),END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
-const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,yr:0,mark:null,hit:false,gone:!up,back:0,bv:0,drop:0});
+const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,rs:0,ox:0,oz:0,yr:0,mark:null,hit:false,gone:!up,back:0,bv:0,drop:0});
 // where a pin is drawn: no part of it may pass the side walls, and it may have slid back towards the pit
 function pinPos(b){
   const a=Math.sin(b.t)*b.dx/(Math.hypot(b.dx,b.dy)||1),lim=2.44-.18;
-  const x=Math.max(-lim-Math.min(-.4*a,.6*a),Math.min(lim-Math.max(-.4*a,.6*a),wx(b.x)));
-  return{x,z:Math.max(END-.6,wz(b.y)-b.back),low:(Math.abs(x)>2.1?Math.min(.12,b.back*.4):0)+b.drop};
+  const x=Math.max(-lim-Math.min(-.4*a,.6*a),Math.min(lim-Math.max(-.4*a,.6*a),wx(b.x)+b.ox));
+  return{x,z:Math.max(END-.6,wz(b.y)+b.oz-b.back),low:(Math.abs(x)>2.1?Math.min(.12,b.back*.4):0)+b.drop};
 }
 // faint outline marking the place of a pin that is still standing
 const ring=(o,i)=>glow(DISC,mul(T(o+wx(SPOTS[i][0]),.006,wz(SPOTS[i][1])),S(.21,1,.21)),[1,.97,.85],7,.75);
@@ -140,7 +140,16 @@ function step(b,n){
     if(b.t>flat){b.t=flat;b.w=b.w>.045?-b.w*.3:0}
   }
   const px=wx(b.x),pz=wz(b.y)-b.back;
-  if(b.px!==undefined&&b.h<=0&&Math.abs(Math.sin(b.t))>.9){const l=Math.hypot(b.dx,b.dy)||1;b.r+=((pz-b.pz)*b.dx-(px-b.px)*b.dy)/l/.15}
+  // a pin lying on its side rolls: it keeps the sideways speed, coasts, curves and rebounds off the walls
+  if(b.px!==undefined&&b.h<=0&&Math.abs(Math.sin(b.t))>.9){
+    const l=Math.hypot(b.dx,b.dy)||1,ux=-b.dy/l,uz=b.dx/l,mx=px-b.px,mz=pz-b.pz,move=mx*ux+mz*uz;
+    let coast=0;
+    if(Math.hypot(mx,mz)>.004*n)b.rs+=(Math.max(-.06,Math.min(.06,move/n))-b.rs)*Math.min(1,.25*n); // still being pushed
+    else{b.rs*=Math.pow(.978,n);coast=b.rs*n;b.ox+=ux*coast;b.oz+=uz*coast;
+      if(Math.abs(wx(b.x)+b.ox)>2.05&&(wx(b.x)+b.ox)*ux*b.rs>0)b.rs*=-.45;
+      // thick belly, thin neck: it rolls in an arc
+      const a=-coast*1.1,c=Math.cos(a),s=Math.sin(a),x=b.dx;b.dx=x*c-b.dy*s;b.dy=x*s+b.dy*c}
+    b.r+=(move+coast)/.17}
   b.px=px;b.pz=pz;
   // spin about its own axis and pivot on the deck, both dying out
   const d=Math.pow(.962,n),c=Math.cos(b.yr*n),q=Math.sin(b.yr*n),dx=b.dx;
@@ -711,14 +720,13 @@ draw=function(){
   // chase camera: while the ball rolls, drop low behind it and lean toward its side
   chase+=((rolling&&shown[0][0]>-500||hold?1:0)-chase)*.06;
   const near=ramp(-camZ,17,CLOSE);
-  // a short, dying shake at the moment of impact
-  const jolt=impact&&!calm.matches?Math.exp(-impact.t/13)*impact.pw:0;
+  shake*=Math.pow(.88,n);
+  const jolt=impact&&!impact.strike&&!calm.matches?Math.exp(-impact.t/13)*impact.pw:0;
   gl.uniform1f(uImp,impact?Math.exp(-impact.t/34):0);gl.uniform1f(uTm,clock*.05);
   // side lean only while the ball is on the lane; it holds still once the ball reaches the pins
   if(!rolling&&!hold)leanX=0;else if(rolling&&by>80&&shown[0][0]>-500)leanX=wx(Math.max(20,Math.min(180,shown[0][0])));
   // the ball landing gives the view a short bump
   if(!rolling)landed=false;else if(!landed&&by<280){landed=true;shake=1;tone(80,.25,.25,'triangle',0,40)}
-  shake*=Math.pow(.88,n);
   const E=[leanX*.35*chase*(1-Math.abs(hookNow())*(1-near))*(1-.6*near)+Math.sin((impact?impact.t:0)*2.3)*.075*jolt,3.3-1.6*chase+.12*near+Math.sin(clock*1.9)*.07*shake+Math.sin((impact?impact.t:0)*3.1+1)*.06*jolt,3+camZ],t=-.33+.08*chase+.008*near+Math.sin((impact?impact.t:0)*2.7)*.006*jolt,c=Math.cos(t),s=Math.sin(t),f=cine()?1.48:(1.48-.2*chase)*(1-near)+1.24*near+.08*slowK,
    proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.012,-1,0,0,-.604,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   // separate shots: follow the ball home, then watch it fill the gap from the side
@@ -775,9 +783,8 @@ draw=function(){
       if(!frames){Object.assign(b,body(i,o[0]>-500));return}
       if(o[0]<=-500){b.gone=true;return}
       const vx=o[0]-b.x,vy=o[1]-b.y;b.x=o[0];b.y=o[1];
-      const ts=timeScale();
-      if(o[2]&&!b.hit){const punch=1+.75*hardness();hitPin(b,vx*2*punch/ts,vy*2*punch/ts);chip(b,vx*punch/ts,vy*punch/ts)}
-      step(b,n*ts*(dramaOn()?.12:1));
+      if(o[2]&&!b.hit){const punch=1+.75*hardness();hitPin(b,vx*2*punch,vy*2*punch);chip(b,vx*punch,vy*punch)}
+      step(b,n*(dramaOn()?.12:1));
       // a pin that stays up still shivers from the blow
       const rock=dramaOn()&&i===drama.i&&!b.hit?.27*Math.sin(drama.t*.1)*(.6+.4*Math.cos(drama.t*.043))*Math.min(1,(DRAMA-drama.t)/30):impact&&!b.hit?.05*Math.exp(-impact.t/22)*Math.sin(impact.t*.6):0;
       drawPin(0,rock?{...b,t:rock,dx:Math.cos(i*2.1),dy:Math.sin(i*2.1)}:b)});
@@ -787,7 +794,7 @@ draw=function(){
     for(let i=0;i<10;i++)if(m>>i&1)ring(0,i);
     rackSet(frames?'ROLLING':'IDLE_READY',m);
   }
-  chipsDraw(n*timeScale());
+  chipsDraw(n);
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
   if(curT>=0){curT+=n;if(curT>110||(rolling&&y>0))curT=-1}
