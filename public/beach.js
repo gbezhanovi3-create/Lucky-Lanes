@@ -9,7 +9,7 @@
 (()=>{
 const SAND=[.86,.69,.43],SAND_D=[.66,.49,.28],BAMBOO=[.76,.58,.24],BAMBOO_D=[.46,.32,.12],ROPE=[.36,.24,.11],
   WOOD=[.40,.24,.12],LEAF=[.13,.50,.17],LEAF_D=[.06,.32,.13],LEAF_L=[.34,.63,.16],
-  FUR=[.56,.28,.09],FACE=[1,.80,.55],GREY=[.21,.21,.26],GREY_L=[.50,.47,.48],INK=[.04,.025,.02],WHITE=[.97,.95,.90],
+  FUR=[.72,.54,.17],FACE=[1,.80,.55],GREY=[.21,.21,.26],GREY_L=[.50,.47,.48],INK=[.04,.025,.02],WHITE=[.97,.95,.90],
   RAC=[.52,.50,.52],RAC_D=[.13,.11,.12],RAC_L=[.98,.95,.88],OTTER=[.46,.25,.11],OTTER_L=[.98,.83,.58];
 
 window.BeachMap=A=>{
@@ -127,7 +127,7 @@ window.BeachMap=A=>{
 
   // ---- characters: illustrated sprites (lane-animals.webp, 3 x 2 cells of 512) that always face the player ----
   const OTTER_FRONT=0,OTTER_BACK=1,RACCOON=2,MONKEY_UP=3,MONKEY_HOLD=4,GORILLA=5;
-  const atlas=new Image(),cells=[];atlas.src='/lane-animals.webp';
+  const atlas=new Image(),cells=[];atlas.src='/lane-animals.webp?v=2';
   function cell(k){
     if(cells[k]){gl.bindTexture(3553,cells[k]);return true}
     if(!atlas.complete||!atlas.naturalWidth)return false;
