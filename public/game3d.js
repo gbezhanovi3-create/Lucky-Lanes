@@ -899,7 +899,8 @@ draw=function(){
   fallT=y<-92?fallT+n:0;
   if(curT>=0){curT+=n;if(curT>110||(rolling&&y>0))curT=-1}
   else if(rolling&&fallT&&bx>=20&&bx<=180&&hardness()){curT=0;curX=wx(bx);tone(60,.4,.3,'sine',.15,30)}
-  if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);}
+  if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);
+    if(bch&&rolling&&y>-92)BX.trail(wx(bx),y);}
   {const thrower=frames?state?.by:pending?me:!hold&&!state?.over&&!away()&&!bare()?state?.turn:null,
     rival=state?.players.find(p=>p.id===state.turn&&p.id!==me)||state?.players.find(p=>p.id!==me);
   // the colour buttons follow my rack: newest returned ball first (left)
