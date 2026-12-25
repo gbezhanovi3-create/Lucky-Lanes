@@ -200,36 +200,37 @@ window.BeachMap=A=>{
   // ---- the pinsetter: k is 0 at rest and runs 1..200 while pins are being set ----
   function pinsetter(o,k,keep,pins){
     if(!(k>0&&pins.length))return;
-    const full=!keep||!keep.length,stays=i=>!full&&keep.includes(i);
+    // after the first ball only the pins left standing come back; otherwise all ten
+    const rack=SPOTS.map((_,i)=>i).filter(i=>!keep||!keep.length||keep.includes(i));
     const hz=window.lemurStroke(k).line; // the sand moves only as far as the tail has pushed it
-    if(k<100)SPOTS.forEach((sp,i)=>{
-      const b=pins[i];
-      if(stays(i)){const e=ease(k,22,40),h=body(i);b.x+=(h.x-b.x)*e;b.y+=(h.y-b.y)*e;b.t*=1-e;b.h*=1-e;if(k>=40)Object.assign(b,h);drawPin(o,b);return}
-      if(!b.gone&&!b.crumbled&&k>=26+i)crumble(b,A.pinPos(b));
-      const m=b.mound;
-      if(m&&!b.swept){
-        if(k>=54&&m.z>hz-.15){m.z=hz-.2;if(Math.random()<.22)burst(o+m.x,.02,m.z,2,.03,.03,0,-.03)}
-        if(m.z<=END+.2){b.swept=true;burst(o+m.x,.02,m.z,8,.03,.03,0,-.05)}else heap(o,m);
-      }else if(!b.crumbled)drawPin(o,b);
-    });
-    if(k<100)return;
-    // monkeys: hop out from behind the bamboo, set the missing pins and hop back
-    const missing=SPOTS.map((_,i)=>i).filter(i=>!stays(i)).reverse(),crew=Math.min(4,missing.length),rounds=Math.ceil(missing.length/4),each=64/Math.max(1,rounds);
-    const busy={};
-    missing.forEach((i,j)=>{
-      const who=j%4,start=101+Math.floor(j/4)*each+who*3,u=(k-start)/each,px=o+wx(SPOTS[i][0]),pz=wz(SPOTS[i][1]),b=pins[i];
-      const set=k>=start+each*.48;
-      if(set){if(b.crumbled||b.hit||b.gone){Object.assign(b,body(i));burst(px,0,pz,7,.035,.025)}else Object.assign(b,body(i));drawPin(o,b)}
-      if(u>0&&u<1&&who<crew)busy[who]={u,px,pz,set};
-    });
-    SPOTS.forEach((_,i)=>{if(stays(i)){Object.assign(pins[i],body(i));drawPin(o,pins[i])}});
-    for(const who in busy){
-      const{u,px,pz,set}=busy[who],hx=o+(who-1.5)*1.25,out=u<.48?u/.48:u<.6?1:1-(u-.6)/.4,e=out*out*(3-2*out);
-      // up over the top of the panel, then down to the spot
-      const x=lerp(hx,px+(who-1.5)*.42,e),y=lerp(3,.55,e)+Math.sin(Math.PI*Math.min(1,e*1.25))*1.5*(1-e*.4),z=lerp(MZ-.5,pz-.34,clamp(e*1.6))+(e>.15&&e<.6?.9*Math.sin((e-.15)/.45*Math.PI):0);
-      stand(set?MONKEY_UP:MONKEY_HOLD,x,y-.05,z,1.55,Math.sin(k*.2+who*2)*.07);
-      if(!set)put(PINM,T(lerp(x,px,e*e),Math.max(0,y-.02+.1*(1-e)),z+.36),[1,1,1],21);
+    if(k<100){
+      SPOTS.forEach((sp,i)=>{ // the lemur clears every pin, the standing ones too
+        const b=pins[i];
+        if(!b.gone&&!b.crumbled&&k>=26+i)crumble(b,A.pinPos(b));
+        const m=b.mound;
+        if(m&&!b.swept){
+          if(k>=54&&m.z>hz-.15){m.z=hz-.2;if(Math.random()<.22)burst(o+m.x,.02,m.z,2,.03,.03,0,-.03)}
+          if(m.z<=END+.2){b.swept=true;burst(o+m.x,.02,m.z,8,.03,.03,0,-.05)}else heap(o,m);
+        }else if(!b.crumbled)drawPin(o,b);
+      });
+      return;
     }
+    // one monkey for each pin to be set: hop out from behind the bamboo, set it and hop back
+    const n=rack.length,gap=Math.min(1.25,4.4/n),size=n>5?1.2:1.55;
+    rack.forEach((i,j)=>{
+      const start=108+j*1.2,u=(k-start)/52,px=o+wx(SPOTS[i][0]),pz=wz(SPOTS[i][1]),b=pins[i],set=u>=.48;
+      if(set){
+        if(b.crumbled||b.hit||b.gone){Object.assign(b,body(i),{crumbled:false,swept:false,mound:null,ht:0});burst(px,0,pz,7,.035,.025)}
+        else Object.assign(b,body(i));
+        drawPin(o,b);
+      }
+      if(u<=0||u>=1)return;
+      const hx=o+(j-(n-1)/2)*gap,out=u<.48?u/.48:u<.6?1:1-(u-.6)/.4,e=out*out*(3-2*out);
+      // up over the top of the panel, then down to the spot
+      const x=lerp(hx,px,e),y=lerp(3,.55,e)+Math.sin(Math.PI*Math.min(1,e*1.25))*1.5*(1-e*.4),z=lerp(MZ-.5,pz-.34,clamp(e*1.6))+(e>.15&&e<.6?.9*Math.sin((e-.15)/.45*Math.PI):0);
+      stand(set?MONKEY_UP:MONKEY_HOLD,x,y-.05,z,size,Math.sin(k*.2+j*2)*.07);
+      if(!set)put(PINM,T(lerp(x,px,e*e),Math.max(0,y-.02+.1*(1-e)),z+.36),[1,1,1],21);
+    });
   }
 
   // ---- the cat runs the coconut back, puts it down and runs home ----

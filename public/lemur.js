@@ -2,7 +2,7 @@
 window.LemurSweeper=(gl,main)=>{
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
   // the model file has no skeleton, so one is built here: body, head, 6 tail bones, 2 legs, 2 arms
-  gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n,b;attribute vec2 u;uniform mat4 V,M,B[12];varying vec3 N;varying vec2 U;
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n,b;attribute vec2 u;uniform mat4 V,M,B[16];varying vec3 N;varying vec2 U;
   void main(){mat4 K=B[int(b.x)]*(1.-b.z)+B[int(b.y)]*b.z;U=u;N=mat3(M)*(mat3(K)*n);gl_Position=V*M*K*vec4(p,1.);}`));
   gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D t;varying vec3 N;varying vec2 U;
   void main(){float d=max(dot(normalize(N),normalize(vec3(.25,.7,.65))),0.);gl_FragColor=vec4(texture2D(t,U).rgb*(.6+.6*d),1.);}`));
@@ -22,8 +22,13 @@ window.LemurSweeper=(gl,main)=>{
       if(u<.5)return[s+2,s?s+1:0,.5-u];
       return[s+2,s<5?s+3:s+2,u-.5];
     }
-    if(y<-.23)return[0,x<0?8:9,sm(-y,.23,.33)];
-    if(z>.09&&y<.06&&y>-.24)return[0,x<0?10:11,sm(z,.09,.17)];
+    if(y<-.23){ // legs: thigh, shin and foot, so the knees can bend
+      const j=x<0?8:11;
+      if(y>-.31)return[0,j,sm(-y,.23,.31)];
+      if(y>-.41)return[j,j+1,sm(-y,.33,.39)];
+      return[j+1,j+2,sm(-y,.43,.46)];
+    }
+    if(z>.09&&y<.06&&y>-.24)return[0,x<0?14:15,sm(z,.09,.17)];
     if(y>0&&z>0)return[0,1,sm(y,.02,.09)];
     return[0,0,0];
   }
@@ -68,28 +73,33 @@ window.LemurSweeper=(gl,main)=>{
       const go=sm(k,32,50),back=sm(k,102,120),on=go*(1-back),air=Math.sin(Math.PI*go)+Math.sin(Math.PI*back),
         crouch=bump(k,24,32,36)+bump(k,49,53,58)+bump(k,97,102,106)+bump(k,119,123,129),
         sweep=sm(k,46,54)*(1-sm(k,98,102)),st=window.lemurStroke(k),lift=st.lift*sweep,whip=st.push*sweep;
-      // the tail: each bone swings a little after the one before it
-      const len=1+.8*sweep,bones=[],tail=[];let Q=TAIL[0];
+      // the tail: each bone swings a little after the one before it, side to side across the whole deck
+      const len=1+.35*sweep,bones=[],tail=[];let Q=TAIL[0];
       for(let i=0;i<6;i++){
         const J=TAIL[i],d=TAIL[i+1].map((v,e)=>v-J[e]),l=Math.hypot(...d),rest=Math.atan2(d[1],-d[2]),
-          pitch=(FLOOR[i]-rest)*sweep+(i>1?.22*lift:0)+air*.09*i*(1-sweep),
-          yaw=Math.sin(st.phase-i*.55)*.035*i*sweep+(k?0:Math.sin(clock*.05-i*.6)*.05*i),
-          b=bone(J,Q,pitch,yaw,d.map(v=>v/l),len,1+.12*sweep);
+          pitch=(FLOOR[i]-rest)*sweep+air*.09*i*(1-sweep),
+          yaw=(Math.sin(st.phase-i*.4)*(.18+.07*i)+Math.asin(d[0]/l))*sweep+(k?0:Math.sin(clock*.05-i*.6)*.05*i),
+          b=bone(J,Q,pitch,yaw,d.map(v=>v/l),len,1+.3*sweep);
         bones.push(b.m);
         Q=Q.map((v,e)=>v+len*(b.R[e][0]*d[0]+b.R[e][1]*d[1]+b.R[e][2]*d[2]));tail.push(Q);
       }
-      // turn the whole body so that the tail tip lands exactly on the sweeping line
-      const s=SIZE,reach=Math.max(1,Math.hypot(Q[0],Q[2])*s*(1+.08*crouch)),
-        turn=(Math.asin(clamp((st.line-st.z)/reach,-.6,.6))+Math.atan2(Q[0],-Q[2]))*sweep;
-      const pos=[PERCH[0],air*1.6+(k?0:Math.abs(Math.sin(clock*.04))*.03),mix(PERCH[2],st.z,on)],
-        yaw=mix(-.45,Math.PI/2,on)+(go+back)*Math.PI*2+turn,c=Math.cos(yaw)*s,n=Math.sin(yaw)*s,
-        sy=1-.16*crouch,sx=1+.08*crouch;
+      // knees: bent to take off, tucked in the air, soft on landing, small steps backwards while sweeping
+      const bend=side=>.95*crouch+.9*air+sweep*(.3+.45*Math.max(0,side*Math.sin(st.phase*2))),
+        drop=.2*(1-Math.cos(Math.min(bend(1),bend(-1))))*(1-Math.min(1,air));
+      const leg=(x,a)=>{
+        const hip=[x,-.25,.02],knee=[x,-.36,.04],ankle=[x,-.45,.04],
+          move=(v,from,to,p)=>[to[0],to[1]+(v[1]-from[1])*Math.cos(p)-(v[2]-from[2])*Math.sin(p),to[2]+(v[1]-from[1])*Math.sin(p)+(v[2]-from[2])*Math.cos(p)],
+          k2=move(knee,hip,hip,-a),a2=move(ankle,knee,k2,a);
+        return[bone(hip,hip,-a,0).m,bone(knee,k2,a,0).m,bone(ankle,a2,0,0).m];
+      };
+      const s=SIZE,pos=[mix(PERCH[0],0,on),air*2.2-drop*s+(k?0:Math.abs(Math.sin(clock*.04))*.03),mix(PERCH[2],st.z,on)],
+        yaw=mix(-.45,0,on)-Math.sin(st.phase)*.09*sweep,c=Math.cos(yaw)*s,n=Math.sin(yaw)*s; // on the deck he faces the bowler
       const limb=(J,pitch)=>bone(J,J,pitch,0).m;
-      const all=[limb([0,0,0],0),limb([0,.03,.07],.25*crouch-.2*air+.12*whip),...bones,
-        limb([-.1,-.25,.02],-.8*air),limb([.1,-.25,.02],-.8*air),
-        limb([-.08,.01,.08],-.9*air+.15*Math.sin(st.phase)*sweep),limb([.08,.01,.08],-.9*air-.15*Math.sin(st.phase)*sweep)];
+      const all=[limb([0,0,0],0),limb([0,.03,.07],.3*crouch-.2*air+.15*sweep),...bones,
+        ...leg(-.1,bend(1)),...leg(.1,bend(-1)),
+        limb([-.08,.01,.08],-.9*air+.3*Math.sin(st.phase)*sweep),limb([.08,.01,.08],-.9*air-.3*Math.sin(st.phase)*sweep)];
       gl.useProgram(pr);gl.uniformMatrix4fv(U('V'),false,V);gl.uniformMatrix4fv(U('B[0]'),false,all.flat());
-      gl.uniformMatrix4fv(U('M'),false,[c*sx,0,-n*sx,0, 0,s*sy,0,0, n*sx,0,c*sx,0, pos[0],pos[1]+.5*s*sy,pos[2],1]);
+      gl.uniformMatrix4fv(U('M'),false,[c,0,-n,0, 0,s,0,0, n,0,c,0, pos[0],pos[1]+.5*s,pos[2],1]);
       gl.uniform1i(U('t'),1);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.enableVertexAttribArray(2);gl.enableVertexAttribArray(3);
       [[0,3,0],[1,3,12],[2,2,24],[3,3,32]].forEach(([i,size,at])=>gl.vertexAttribPointer(i,size,gl.FLOAT,false,44,at));
       gl.drawArrays(gl.TRIANGLES,0,count);gl.disableVertexAttribArray(2);gl.disableVertexAttribArray(3);gl.useProgram(main);
@@ -99,7 +109,7 @@ window.LemurSweeper=(gl,main)=>{
         const crossed=a=>lastK<a&&t>=a;
         if(crossed(50)||crossed(120))dust(pos[0],pos[2],1.4);
         if(whip>.3&&t%2===0)for(const q of[tail[2],tail[3],tail[5]]){
-          const x=pos[0]+c*sx*q[0]+n*sx*q[2],z=pos[2]-n*sx*q[0]+c*sx*q[2];
+          const x=pos[0]+c*q[0]+n*q[2],z=pos[2]-n*q[0]+c*q[2];
           if(Math.abs(x)<2.1)dust(x,z,.7+.5*whip);
         }
         lastK=t;
@@ -107,10 +117,8 @@ window.LemurSweeper=(gl,main)=>{
     }
   };
 };
-// one timetable for the tail and the sand: 4 strokes between tick 54 and 98
+// one timetable for the tail and the sand: the lemur steps back from front to pit, wagging 4 times
 window.lemurStroke=k=>{
-  const F=-24.84,B=-30.95,e=t=>t*t*(3-2*t),cl=t=>Math.max(0,Math.min(1,t)),
-    s=cl((k-54)/44)*4,i=Math.min(3,Math.floor(s)),f=s-i,p=e(cl(f/.65)),r=cl((f-.65)/.35),
-    at=v=>F+(B-F)*v/4;
-  return{line:at(i+p),z:at(i+.5+(i<3?e(r):0)),lift:Math.sin(Math.PI*r),push:f<.65?Math.sin(Math.PI*f/.65):0,phase:s*Math.PI*2};
+  const F=-24.84,B=-30.95,t=Math.max(0,Math.min(1,(k-54)/44)),line=F+(B-F)*t,phase=t*Math.PI*8;
+  return{line,z:line+2.6,phase,push:k>54&&k<98?.5+.5*Math.abs(Math.cos(phase)):0};
 };
