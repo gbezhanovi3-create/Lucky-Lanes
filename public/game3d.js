@@ -849,8 +849,7 @@ draw=function(){
   {const[x0,y0]=shown[0];if(!low&&!beach())reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55],bch=beach();
   if(bch){ // one lane on the sand, with its own scenery
-    BX.scenery(clock);box(0,-.27,mid,4,.5,len,[.86,.69,.43],26);
-    put(BOX,mul(T(0,.06,END+.3),mul(R(1,0,.26),S(3.9,.04,.62))),[.62,.4,.19],3);box(0,.155,END+.015,3.9,.025,.05,[.93,.74,.42],3); // the take-off ramp and its lipBX.hut(clock);
+    BX.scenery(clock);box(0,-.27,mid,4,.5,len,[.86,.69,.43],26);BX.hut(clock);
     let m=0;for(let i=0;i<10;i++)if(rackApi.mask>>i&1)m|=1<<i;
     const N=state?.rounds||10,rows=(state?.players||[]).slice(0,2).map(u=>u.name.slice(0,9)+'  '+(totals(u.rolls||[],N).map(t=>t[1]).filter(Number).pop()||0));
     BX.gorillaBoard(clock,n,m,{rows,party,cheerWord:word,waiting:!!emoteWait||!!hold||cine(),word:party&&/STRIKE|SPARE|TURKEY/.test(word)?word:''});
@@ -909,11 +908,11 @@ draw=function(){
   fallT=y<-92?fallT+n:0;
   if(curT>=0){curT+=n;if(curT>110||(rolling&&y>0))curT=-1}
   else if(rolling&&fallT&&bx>=20&&bx<=180&&hardness()){curT=0;curX=wx(bx);tone(60,.4,.3,'sine',.15,30)}
-  if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){if(!(bch&&rolling&&y<-68))drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);
+  if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){if(!(bch&&rolling&&y<-80))drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);
     if(bch&&rolling&&y>-92)BX.trail(wx(bx),y);}
   if(bch){ // the moment the coconut reaches the end it flies off, in the same shot
     const[bx,y]=shown[0],fl=window.coconutFlight;
-    if(rolling&&y>0)fl.reset();else if(rolling&&y<-68&&bx>-500)fl.launch(Math.max(-1.6,Math.min(1.6,wx(bx))),wz(y),state?.pw);
+    if(rolling&&y>0)fl.reset();else if(rolling&&y<-80&&bx>-500)fl.launch(Math.max(-1.6,Math.min(1.6,wx(bx))),wz(y),state?.pw);
     else if(!rolling&&!ret)fl.reset()}
   {const thrower=frames?state?.by:pending?me:!hold&&!state?.over&&!away()&&!bare()?state?.turn:null,
     rival=state?.players.find(p=>p.id===state.turn&&p.id!==me)||state?.players.find(p=>p.id!==me);

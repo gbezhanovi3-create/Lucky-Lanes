@@ -105,6 +105,7 @@ window.BeachMap=A=>{
   // ---- the whole beach around the lane ----
   function scenery(clock){
     const len=4-END,mid=(4+END)/2,far=END-13;
+    put(BOX,mul(T(0,.055,END+.175),mul(R(1,0,.38),S(3.9,.035,.377))),[.62,.4,.19],3);box(0,.138,END+.012,3.9,.022,.04,[.93,.74,.42],3); // the take-off ramp and its lip
     box(0,6,far,70,22,.1,[0,0,0],25);                                 // sky with clouds
     box(-17,-.5,(10+far)/2,25,.2,10-far,[0,0,0],23);                  // ocean, left
     box(10.5,-.45,(10+far)/2,30,.2,10-far,SAND_D,26);                 // dry sand, right
@@ -274,7 +275,7 @@ window.BeachMap=A=>{
   // the cat waits behind the lane; when the coconut flies off the back it chases it, catches it and carries it home
   const HOME=[1.3,END-5.5],GROUND=-.38,R0=x=>Math.max(0,Math.min(1,x));
   // the coconut leaves the back of the lane while the throw is still on screen, and the cat stops it right there
-  const CATCH=34,LEAD=1.05,LIP=.16;let fly=null;
+  const CATCH=34,LEAD=.85,LIP=.14;let fly=null;
   const flight=window.coconutFlight={
     launch(x,z,pw){if(fly)return;const p=R0((pw||1)-.5),air=1.2+1.6*p;fly={t:0,from:[x,z],air:[x*.85,END-air],land:[x*.75,END-air-.65],pw:p,hit:false}},
     left:()=>fly?Math.max(0,Math.round(CATCH+12-fly.t)):0,
@@ -310,7 +311,7 @@ window.BeachMap=A=>{
     const turn=R0(t/14),dx=dir[0]*turn,dz=dir[1]*turn+1-turn;
     let ball=[c[0]+dx*lead,-.18,c[1]+dz*lead];
     const give=R0((t-188)/22); // last paw flick: over the rail and into the rack
-    if(t>=188){const from=[-3.7+.06,-.18,-8.86];ball=[lerp(from[0],CHUTE,give),lerp(-.18,-.08,give)+1.25*Math.sin(Math.PI*give),lerp(from[2],-9.4,give)];
+    if(t>=188){const from=[-3.7+.05,-.18,-9.06];ball=[lerp(from[0],CHUTE,give),lerp(-.18,-.08,give)+1.25*Math.sin(Math.PI*give),lerp(from[2],-9.4,give)];
       if(t>=210)ball=[CHUTE,-.08,lerp(-9.4,-8.31,R0((t-210)/12))]}
     const flick=Math.sin(Math.PI*R0((t-180)/20));
     return{ball,c,yaw,run,pl:(kind===0?tap:0)+flick,pr:kind===1?tap:0,butt:kind===2?tap:0};
