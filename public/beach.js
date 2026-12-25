@@ -254,7 +254,7 @@ window.BeachMap=A=>{
     // one monkey for each pin to be set: hop out from behind the bamboo, set it and hop back
     const n=rack.length,gap=Math.min(1.25,4.4/n),size=n>5?1.2:1.55;
     rack.forEach((i,j)=>{
-      const start=108+j*1.2,u=(k-start)/52,px=o+wx(SPOTS[i][0]),pz=wz(SPOTS[i][1]),b=pins[i],set=u>=.48;
+      const start=114+j*1.1,u=(k-start)/48,px=o+wx(SPOTS[i][0]),pz=wz(SPOTS[i][1]),b=pins[i],set=u>=.48;
       if(set){
         if(b.crumbled||b.hit||b.gone){Object.assign(b,body(i),{crumbled:false,swept:false,mound:null,ht:0});burst(px,0,pz,7,.035,.025)}
         else Object.assign(b,body(i));

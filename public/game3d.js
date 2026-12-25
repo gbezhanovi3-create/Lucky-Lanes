@@ -830,6 +830,12 @@ draw=function(){
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
+  else if(beach()&&hold){ // the lemur's cleaning is watched from a little to the left, then the view comes back
+    const k=200-hold,e=ramp(k,22,44)*(1-ramp(k,124,144));
+    if(e>0){const mix=(a,b)=>a+(b-a)*e,from=[E[0],E[1]+6*Math.sin(t),E[2]-6*Math.cos(t)],to=[1,.9,-25.4].map((v,i)=>mix(from[i],v)),eye=[-5,4,-17].map((v,i)=>mix(E[i],v));
+      const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+      const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
+      eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}}
   if(cine()){const side=beach()||!ret.mine?-1:1,x=side*(beach()?-BX.CHUTE:3.1),fill=ret.t>=150;
     const bz=END+(-9.7-END)*Math.min(130,Math.max(0,ret.t))/130;
     const eye=fill?[x-side*(5.7-.5*ramp(ret.t,185,270)+(beach()?1.2:0)),beach()?2.6:2.1,beach()?-6.2:-6.9]:[x-side*(beach()?2.1:1.5),2.7,-5.2],to=fill?[x,.45,beach()?-7.8:-7]:[x,.4,Math.min(-9,bz)];

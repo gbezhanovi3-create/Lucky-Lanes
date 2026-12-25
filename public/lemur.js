@@ -70,22 +70,22 @@ window.LemurSweeper=(gl,main)=>{
     // k: 0 at rest, 1..200 while pins are set; V: camera matrix; dust(x,z,size) raises a puff
     draw(k,V,clock,dust){
       if(!ready)return;
-      const go=sm(k,32,50),back=sm(k,102,120),on=go*(1-back),air=Math.sin(Math.PI*go)+Math.sin(Math.PI*back),
-        crouch=bump(k,24,32,36)+bump(k,49,53,58)+bump(k,97,102,106)+.8*bump(k,54,61,69)+.8*bump(k,76,82,90)+.6*bump(k,70,73,76)+bump(k,119,123,129),
-        sweep=sm(k,46,54)*(1-sm(k,98,102)),st=window.lemurStroke(k),whip=st.push*sweep,hop=Math.sin(Math.PI*clamp((k-71)/9)),
+      const go=sm(k,32,50),back=sm(k,110,126),on=go*(1-back),air=Math.sin(Math.PI*go)+Math.sin(Math.PI*back),
+        crouch=bump(k,24,32,36)+bump(k,49,53,58)+bump(k,106,110,114)+.8*bump(k,54,61,69)+.8*bump(k,76,82,90)+.6*bump(k,70,73,76)+bump(k,125,129,135),
+        sweep=sm(k,46,54)*(1-sm(k,107,111)),shaking=sm(k,92,95)*(1-sm(k,105,108)),st=window.lemurStroke(k),whip=st.push*sweep,hop=Math.sin(Math.PI*clamp((k-71)/9)),
         hip=window.lemurStroke(k+1.5).wag; // the hips lead and the tail follows
       // the tail: each bone swings a little after the one before it, side to side across the whole deck
       const len=1+.2*sweep,bones=[],tail=[];let Q=TAIL[0];
       for(let i=0;i<6;i++){
         const J=TAIL[i],d=TAIL[i+1].map((v,e)=>v-J[e]),l=Math.hypot(...d),rest=Math.atan2(d[1],-d[2]),
-          pitch=(FLOOR[i]-rest)*sweep+air*.09*i*(1-sweep),
+          pitch=(FLOOR[i]-rest)*sweep+(i>0?.2*i*shaking:0)+air*.09*i*(1-sweep),
           yaw=(-window.lemurStroke(k-i*.8).wag*(.07+.065*i)+Math.asin(d[0]/l))*sweep+(k?0:Math.sin(clock*.05-i*.6)*.05*i),
           b=bone(J,Q,pitch,yaw,d.map(v=>v/l),len,1+.3*sweep);
         bones.push(b.m);
         Q=Q.map((v,e)=>v+len*(b.R[e][0]*d[0]+b.R[e][1]*d[1]+b.R[e][2]*d[2]));tail.push(Q);
       }
       // knees: bent to take off, tucked in the air, soft on landing, small steps backwards while sweeping
-      const bend=()=>.95*crouch+.9*Math.min(1,air+.6*hop)+.28*sweep+.2*sm(k,42,50)*(1-sm(k,99,106)),
+      const bend=()=>.95*crouch+.9*Math.min(1,air+.6*hop)+.28*sweep+.2*sm(k,42,50)*(1-sm(k,106,112)),
         drop=.23*(1-Math.cos(bend()))*(1-Math.min(1,air));
       const leg=(x,a)=>{
         const hip=[x,-.25,.02],knee=[x,-.36,.04],ankle=[x,-.45,.04],
@@ -96,7 +96,7 @@ window.LemurSweeper=(gl,main)=>{
       const s=SIZE,pos=[mix(PERCH[0],0,on)+hip*.18*sweep,air*2.2+hop*.5-drop*s+(k?0:Math.abs(Math.sin(clock*.04))*.03),mix(PERCH[2],st.z,on)],
         yaw=mix(-.45,0,on)-hip*.22*sweep,c=Math.cos(yaw)*s,n=Math.sin(yaw)*s; // on the deck he faces the bowler
       // on the deck he drops onto all fours: the trunk tips forward over the hips and the front paws reach the sand
-      const four=sm(k,42,50)*(1-sm(k,99,106)),lean=1.05*four+.15*crouch,H=[0,-.25,0],
+      const four=sm(k,42,50)*(1-sm(k,106,112)),lean=1.05*four+.15*crouch,H=[0,-.25,0],
         tip=v=>{const y=v[1]-H[1],z=v[2]-H[2];return[v[0],H[1]+y*Math.cos(lean)-z*Math.sin(lean),H[2]+y*Math.sin(lean)+z*Math.cos(lean)]},
         look=sm(k,50,55)*(1-sm(k,58,64)), // a glance over the shoulder at the pins before the first swipe
         neck=[0,.03,.07],trunk=bone(H,H,lean,hip*.15*sweep).m,
@@ -115,7 +115,7 @@ window.LemurSweeper=(gl,main)=>{
       const t=Math.floor(k);
       if(dust&&t!==lastK){
         const crossed=a=>lastK<a&&t>=a;
-        if(crossed(50)||crossed(120))dust(pos[0],pos[2],1.4);
+        if(crossed(50)||crossed(126)||crossed(96)||crossed(101))dust(pos[0],pos[2],1.4);
         if(whip>.3&&t%2===0)for(const q of[tail[2],tail[3],tail[5]]){
           const x=pos[0]+c*q[0]+n*q[2],z=pos[2]-n*q[0]+c*q[2];
           if(Math.abs(x)<2.1)dust(x,z,.7+.5*whip);
@@ -130,7 +130,7 @@ window.lemurStroke=k=>{
   const e=(a,b)=>{const t=Math.max(0,Math.min(1,(k-a)/(b-a)));return t*t*(3-2*t)},
     // slow wind-up, fast swipe that overshoots, soft settle, then a quick shake of the tail
     wag=e(52,61)-2.2*e(62,68)+.2*e(68,74)-.15*e(76,81)+2.35*e(82,88)-.2*e(88,93)-e(92,96)
-      +(k>94&&k<102?.22*Math.sin((k-94)*1.57)*(1-(k-94)/8):0),
+      +(k>93&&k<107?.6*Math.sin((k-93)*.9)*(1-(k-93)/20):0),
     push=k>62&&k<70?Math.sin(Math.PI*(k-62)/8):k>82&&k<90?Math.sin(Math.PI*(k-82)/8):0;
   return{wag,push,z:-25.5};
 };
