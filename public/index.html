@@ -518,7 +518,9 @@ function tick(){
   if(dramaOn()){if(!drama.t++)window.suspense?.(DRAMA/60);
   }else if(emoteWait){emoteWait--; // the character has its own shot; the ball comes back after it
   }else if(hold){
-    if((hold-=1)===100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
+    const was=hold,slow=$('theme').value==='beach'&&hold>60&&hold<=178; // the lemur's cleaning plays in slow motion, so it can all be seen
+    hold=Math.max(0,hold-(slow?.6:1));
+    if(was>100&&hold<=100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
     if(!hold){reset();drop=0;if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}
   }
   const dt=(state?.pw||1)>1.15?1.6:(state?.pw||1)<.9?.55:1; // pins fall as hard as the throw
