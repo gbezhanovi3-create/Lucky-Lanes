@@ -274,18 +274,26 @@ window.BeachMap=A=>{
   // the cat waits behind the lane; when the coconut flies off the back it chases it, catches it and carries it home
   const HOME=[1.3,END-5.5],GROUND=-.38,R0=x=>Math.max(0,Math.min(1,x));
   // the coconut leaves the back of the lane while the throw is still on screen, and the cat stops it right there
-  const CATCH=34;let fly=null;
+  const CATCH=34,LEAD=1.05,LIP=.16;let fly=null;
   const flight=window.coconutFlight={
-    launch(x,z,pw){if(fly)return;const far=1.4+3.4*R0((pw||1)-.5);fly={t:0,from:[x,z],land:[x*.6,END-far],pw:R0((pw||1)-.5),hit:false}},
+    launch(x,z,pw){if(fly)return;const p=R0((pw||1)-.5),air=1.2+1.6*p;fly={t:0,from:[x,z],air:[x*.85,END-air],land:[x*.75,END-air-.65],pw:p,hit:false}},
     left:()=>fly?Math.max(0,Math.round(CATCH+12-fly.t)):0,
     reset(){fly=null}
   };
-  const grabbed=()=>{const l=fly?fly.land:[0,END-3];return[l[0],l[1]-.95]};
+  const grabbed=()=>{const l=fly?fly.land:[0,END-3];return[l[0],l[1]-LEAD]};
+  // roll up the ramp, one true arc off the lip, a small hop, then roll into the cat's paws
+  function flyBall(){
+    const t=Math.min(fly.t,CATCH),a=fly.from,b=fly.air,l=fly.land;
+    if(t<5){const u=t/5;return[a[0],.2+LIP*u,lerp(a[1],END,u)]}
+    if(t<24){const u=(t-5)/19;return[lerp(a[0],b[0],u),lerp(.2+LIP,-.18,u)+4*(.55+.9*fly.pw)*u*(1-u),lerp(END,b[1],u)]}
+    const u=(t-24)/10,h=u<.6?.22*Math.sin(Math.PI*u/.6):0,e=1-(1-u)*(1-u);
+    return[lerp(b[0],l[0],e),-.18+h,lerp(b[1],l[1],e)];
+  }
   function flying(){
-    const u=R0(fly.t/CATCH),l=fly.land;
-    return{ball:[lerp(fly.from[0],l[0],u),lerp(.25,.02,u)+(1.1+1.6*fly.pw)*Math.sin(Math.PI*u),lerp(fly.from[1],l[1],u)],
-      c:[lerp(HOME[0],grabbed()[0],ease(u,0,1)),lerp(HOME[1],grabbed()[1],ease(u,0,1))],
-      yaw:u<1?Math.atan2(l[0]-HOME[0],l[1]-HOME[1]):0,run:u>0&&u<1?1:0,crouch:Math.sin(Math.PI*R0((fly.t-CATCH+10)/28))*.8};
+    const u=R0(fly.t/CATCH),g=grabbed(),grab=R0((fly.t-CATCH+9)/9);
+    return{ball:flyBall(),c:[lerp(HOME[0],g[0],ease(u,0,1)),lerp(HOME[1],g[1],ease(u,0,1))],
+      yaw:u<1?Math.atan2(g[0]-HOME[0],g[1]-HOME[1]):0,run:u>0&&u<1?1:0,pl:.7*grab,pr:.7*grab,
+      crouch:Math.sin(Math.PI*R0((fly.t-CATCH+14)/30))};
   }
   // the way home: the cat never picks the coconut up, it rolls it along the sand with paw taps and head butts
   function chase(t){
@@ -296,25 +304,26 @@ window.BeachMap=A=>{
       const q=R0((t-t0)/(t1-t0)),len=Math.hypot(z[0]-a[0],z[1]-a[1]);c=[lerp(a[0],z[0],q),lerp(a[1],z[1],q)];
       run=len>.1&&q<1?1:0;if(len>.1){dir=[(z[0]-a[0])/len,(z[1]-a[1])/len];yaw=Math.atan2(dir[0],dir[1])}
     }
-    // one touch every 36 ticks, paw and head in turn: the ball shoots ahead, slows, and the cat catches up
-    const beat=(t%36)/36,butt=Math.floor(t/36)%2===1,touch=t<176?Math.max(0,1-beat*5):0,lead=.75+(t<176?.85*Math.sin(Math.PI*Math.min(1,beat*1.15)):0);
-    let ball=[c[0]+dir[0]*lead,-.18,c[1]+dir[1]*lead];
+    // one touch every 36 ticks: left paw, right paw, then a head bump; the ball rolls ahead and the cat catches up
+    const beat=(t%36)/36,kind=Math.floor(t/36)%3,on=t<176,
+      tap=on?Math.sin(Math.PI*R0(beat/.4)):0,roll=on?Math.sin(Math.PI*R0((beat-.15)/.85)):0,lead=LEAD+.7*roll;
+    const turn=R0(t/14),dx=dir[0]*turn,dz=dir[1]*turn+1-turn;
+    let ball=[c[0]+dx*lead,-.18,c[1]+dz*lead];
     const give=R0((t-188)/22); // last paw flick: over the rail and into the rack
-    if(t>=188){const from=[-3.7+.04,-.18,-9.15];ball=[lerp(from[0],CHUTE,give),lerp(-.18,-.08,give)+1.25*Math.sin(Math.PI*give),lerp(from[2],-9.4,give)];
+    if(t>=188){const from=[-3.7+.06,-.18,-8.86];ball=[lerp(from[0],CHUTE,give),lerp(-.18,-.08,give)+1.25*Math.sin(Math.PI*give),lerp(from[2],-9.4,give)];
       if(t>=210)ball=[CHUTE,-.08,lerp(-9.4,-8.31,R0((t-210)/12))]}
     const flick=Math.sin(Math.PI*R0((t-180)/20));
-    return{ball,c,yaw,run:run*(butt?.7:1),paw:(butt?0:touch)+flick,head:butt?touch:0,side:Math.floor(t/72)%2?-1:1};
+    return{ball,c,yaw,run,pl:(kind===0?tap:0)+flick,pr:kind===1?tap:0,butt:kind===2?tap:0};
   }
   function catRun(x,inc,coco){
     cat=cat||window.CatRunner(gl);
     const t=inc?inc.t:-1,on=!!inc&&t>=0&&t<270;
     if(inc&&t>=270)fly=null;
-    const s=on?chase(t):fly?flying():{c:HOME,yaw:0,run:0},ph=(on?t:fly?fly.t:0)*.42,bob=Math.abs(Math.cos(ph))*.11*s.run,[px,pz]=s.c,
-      paw=s.paw||0,head=s.head||0;
+    const s=on?chase(t):fly?flying():{c:HOME,yaw:0,run:0},ph=(on?t:fly?fly.t:0)*.42,bob=Math.abs(Math.cos(ph))*.06*s.run,[px,pz]=s.c,butt=s.butt||0;
     decal(px,pz,0,.45-bob,.32,.35);
-    cat(mul(T(px,GROUND+CAT*.5+bob-.18*head,pz),mul(RY(s.yaw+(s.side||1)*.35*paw),mul(R(1,0,.75*head),S(CAT,CAT,CAT)))),ph,s.run,.6*paw,Math.max(s.crouch||0,.8*head,.25*paw));
-    if(on){coco(s.ball[0],s.ball[1],s.ball[2],t*.22);if(t<176&&t%36<3)burst(s.ball[0],-.3,s.ball[2],5,.03,.03)}
-    else if(fly){coco(s.ball[0],s.ball[1],s.ball[2],Math.min(fly.t,CATCH)*.3);if(!fly.hit&&fly.t>=CATCH){fly.hit=true;for(let i=0;i<3;i++)dust(s.ball[0],s.ball[2],1)}}
+    cat(mul(T(px,GROUND+CAT*.5+bob,pz),mul(RY(s.yaw),S(CAT,CAT,CAT))),ph,s.run,s.pl||0,s.pr||0,butt,s.crouch||0);
+    if(on){coco(s.ball[0],s.ball[1],s.ball[2],t*.22);}
+    else if(fly){coco(s.ball[0],s.ball[1],s.ball[2],Math.min(fly.t,CATCH)*.4);if(!fly.hit&&fly.t>=CATCH){fly.hit=true;for(let i=0;i<3;i++)dust(s.ball[0],s.ball[2],1)}}
   }
   // the second shot: the camera travels with the cat as it rolls the coconut home
   function shot(inc){
