@@ -217,6 +217,7 @@ window.BeachMap=A=>{
       if(p.y<.01&&Math.abs(p.x)<2.05&&p.z>END){p.y=.01;p.vy=0;p.vx*=Math.pow(.7,n);p.vz*=Math.pow(.7,n)}
       const s=p.w*Math.min(1,p.life/16);if(s>0&&p.y>-1)put(BOX,mul(T(p.x,p.y,p.z),mul(RY(p.a),S(s,s,s))),p.c,20)}
     grains=grains.filter(p=>p.life>0&&p.y>-1);
+    if(fly)fly.t+=n;
     for(const p of puffs){p.age+=n;const t=Math.min(1,p.age/34),r=p.size*(.12+.34*t);
       A.glow(A.BALL,mul(T(p.x,.08+.3*t*p.size,p.z),S(r,r*.6,r)),[.95,.85,.66],3,.3*(1-t))}
     puffs=puffs.filter(p=>p.age<34);
@@ -271,42 +272,54 @@ window.BeachMap=A=>{
   const CHUTE=-2.7,FAR=END+1.5,DROP=-10.2,CAT=1.55;
   let cat=null;
   // the cat waits behind the lane; when the coconut flies off the back it chases it, catches it and carries it home
-  const HOME=[1.7,END-6.5],GROUND=-.38,R0=x=>Math.max(0,Math.min(1,x));
-  // where the ball and the cat are at moment t of the shot; a harder throw carries the ball further
-  function chase(t,inc){
-    const pw=R0(((inc.pw||1)-.5)),far=1.6+3.6*pw,from=[inc.bx||0,END],land=[(inc.bx||0)*.6-.4,END-far];
-    const u=R0(t/42),b=R0((t-42)/16),
-      ball=[lerp(from[0],land[0],u),.14+(1.3+1.8*pw)*Math.sin(Math.PI*u)+.35*Math.sin(Math.PI*b),lerp(from[1],land[1],u)-.5*b];
-    const grab=[land[0]+.1,land[1]-.95]; // stands just behind the ball, facing it
-    const path=[[36,HOME],[78,grab],[100,grab],[140,[-3.9,land[1]]],[232,[-3.9,-10.6]],[250,[-3.6,-9.4]]];
-    let c=HOME,yaw=0,run=0;
+  const HOME=[1.3,END-5.5],GROUND=-.38,R0=x=>Math.max(0,Math.min(1,x));
+  // the coconut leaves the back of the lane while the throw is still on screen, and the cat stops it right there
+  const CATCH=34;let fly=null;
+  const flight=window.coconutFlight={
+    launch(x,z,pw){if(fly)return;const far=1.4+3.4*R0((pw||1)-.5);fly={t:0,from:[x,z],land:[x*.6,END-far],pw:R0((pw||1)-.5),hit:false}},
+    left:()=>fly?Math.max(0,Math.round(CATCH+12-fly.t)):0,
+    reset(){fly=null}
+  };
+  const grabbed=()=>{const l=fly?fly.land:[0,END-3];return[l[0],l[1]-.95]};
+  function flying(){
+    const u=R0(fly.t/CATCH),l=fly.land;
+    return{ball:[lerp(fly.from[0],l[0],u),lerp(.25,.02,u)+(1.1+1.6*fly.pw)*Math.sin(Math.PI*u),lerp(fly.from[1],l[1],u)],
+      c:[lerp(HOME[0],grabbed()[0],ease(u,0,1)),lerp(HOME[1],grabbed()[1],ease(u,0,1))],
+      yaw:u<1?Math.atan2(l[0]-HOME[0],l[1]-HOME[1]):0,run:u>0&&u<1?1:0,crouch:Math.sin(Math.PI*R0((fly.t-CATCH+10)/28))*.8};
+  }
+  // the way home: the cat never picks the coconut up, it rolls it along the sand with paw taps and head butts
+  function chase(t){
+    const g=grabbed(),path=[[0,g],[45,[-3.9,g[1]+.6]],[176,[-3.9,-11]],[196,[-3.7,-9.9]],[214,[-3.7,-9.9]],[270,[-3.9,-19]]];
+    let c=g,yaw=0,run=0,dir=[0,1];
     for(let i=1;i<path.length;i++){
       const[t0,a]=path[i-1],[t1,z]=path[i];if(t<t0)break;
-      const q=R0((t-t0)/(t1-t0));c=[lerp(a[0],z[0],q),lerp(a[1],z[1],q)];
-      const moving=Math.hypot(z[0]-a[0],z[1]-a[1])>.1;run=moving&&q<1?1:0;
-      if(moving)yaw=Math.atan2(z[0]-a[0],z[1]-a[1]);
+      const q=R0((t-t0)/(t1-t0)),len=Math.hypot(z[0]-a[0],z[1]-a[1]);c=[lerp(a[0],z[0],q),lerp(a[1],z[1],q)];
+      run=len>.1&&q<1?1:0;if(len>.1){dir=[(z[0]-a[0])/len,(z[1]-a[1])/len];yaw=Math.atan2(dir[0],dir[1])}
     }
-    if(t>=78&&t<100)yaw=Math.atan2(land[0]-c[0],land[1]-.5-c[1]);
-    return{ball,c,yaw,run};
+    // one touch every 36 ticks, paw and head in turn: the ball shoots ahead, slows, and the cat catches up
+    const beat=(t%36)/36,butt=Math.floor(t/36)%2===1,touch=t<176?Math.max(0,1-beat*5):0,lead=.75+(t<176?.85*Math.sin(Math.PI*Math.min(1,beat*1.15)):0);
+    let ball=[c[0]+dir[0]*lead,-.18,c[1]+dir[1]*lead];
+    const give=R0((t-188)/22); // last paw flick: over the rail and into the rack
+    if(t>=188){const from=[-3.7+.04,-.18,-9.15];ball=[lerp(from[0],CHUTE,give),lerp(-.18,-.08,give)+1.25*Math.sin(Math.PI*give),lerp(from[2],-9.4,give)];
+      if(t>=210)ball=[CHUTE,-.08,lerp(-9.4,-8.31,R0((t-210)/12))]}
+    const flick=Math.sin(Math.PI*R0((t-180)/20));
+    return{ball,c,yaw,run:run*(butt?.7:1),paw:(butt?0:touch)+flick,head:butt?touch:0,side:Math.floor(t/72)%2?-1:1};
   }
   function catRun(x,inc,coco){
     cat=cat||window.CatRunner(gl);
-    const t=inc?inc.t:-1,on=t>=0&&t<270,s=on?chase(t,inc):{c:HOME,yaw:0,run:0},ph=(on?t:0)*.42,
-      crouch=on?Math.sin(Math.PI*clamp((t-76)/28)):0,hold=on?clamp((t-84)/8)*(1-clamp((t-246)/10)):0,
-      bob=Math.abs(Math.cos(ph))*.11*s.run,[px,pz]=s.c;
+    const t=inc?inc.t:-1,on=!!inc&&t>=0&&t<270;
+    if(inc&&t>=270)fly=null;
+    const s=on?chase(t):fly?flying():{c:HOME,yaw:0,run:0},ph=(on?t:fly?fly.t:0)*.42,bob=Math.abs(Math.cos(ph))*.11*s.run,[px,pz]=s.c,
+      paw=s.paw||0,head=s.head||0;
     decal(px,pz,0,.45-bob,.32,.35);
-    cat(mul(T(px,GROUND+CAT*.5+bob,pz),mul(RY(s.yaw),S(CAT,CAT,CAT))),ph,s.run,hold,crouch);
-    if(!on)return;
-    if(t<90){coco(s.ball[0],s.ball[1],s.ball[2],t<58?t*.3:0);if(t>=42&&t<46)burst(s.ball[0],-.2,s.ball[2],8,.06,.05);return}
-    // in the paws, then handed over the fence on to the rack
-    const a=.17*s.run+.55*crouch,dy=.14,dz=.27,hy=GROUND+CAT*(.5+dy*Math.cos(a)-dz*Math.sin(a))+bob,f=CAT*(.14+dy*Math.sin(a)+dz*Math.cos(a)),
-      hx=px+Math.sin(s.yaw)*f,hz=pz+Math.cos(s.yaw)*f,give=clamp((t-246)/12),lift=clamp((t-84)/10),roll=clamp((t-258)/10);
-    coco(lerp(lerp(s.ball[0],hx,lift),CHUTE,give),lerp(lerp(s.ball[1],hy,lift),-.08,give)+.9*Math.sin(Math.PI*give),lerp(lerp(lerp(s.ball[2],hz,lift),-9.4,give),-8.31,roll),t*.12);
+    cat(mul(T(px,GROUND+CAT*.5+bob-.18*head,pz),mul(RY(s.yaw+(s.side||1)*.35*paw),mul(R(1,0,.75*head),S(CAT,CAT,CAT)))),ph,s.run,.6*paw,Math.max(s.crouch||0,.8*head,.25*paw));
+    if(on){coco(s.ball[0],s.ball[1],s.ball[2],t*.22);if(t<176&&t%36<3)burst(s.ball[0],-.3,s.ball[2],5,.03,.03)}
+    else if(fly){coco(s.ball[0],s.ball[1],s.ball[2],Math.min(fly.t,CATCH)*.3);if(!fly.hit&&fly.t>=CATCH){fly.hit=true;for(let i=0;i<3;i++)dust(s.ball[0],s.ball[2],1)}}
   }
-  // the shot's camera: first the open back of the lane, then it travels with the cat
+  // the second shot: the camera travels with the cat as it rolls the coconut home
   function shot(inc){
-    const t=inc.t,s=chase(t,inc),q=clamp((t-96)/34),k=q*q*(3-2*q),[cx,cz]=s.c;
-    return{eye:[lerp(-6.2,cx-3.4,k),lerp(4.6,4.2,k),lerp(END+4.5,cz+5.6,k)],to:[lerp(.2,cx+.4,k),lerp(.4,.6,k),lerp(END-3.2,cz-.4,k)]};
+    const[cx,cz]=chase(inc.t).c;
+    return{eye:[cx-3.6,3.6,cz+5.6],to:[cx+.3,.3,cz-.2]};
   }
 
   // dust: soft clouds that swell and fade, with a few grains thrown out
@@ -316,7 +329,7 @@ window.BeachMap=A=>{
     burst(x,0,z,3,.035,.025,-.012,-.012);
   }
   const lemur=k=>A.lemur(k,dust);
-  return{lemur,trail,scenery,hut,gorillaBoard,pinsetter,catRun,shot,burst,drawSand,heap,CHUTE,clear:()=>{grains=[];puffs=[]}};
+  return{lemur,trail,scenery,hut,gorillaBoard,pinsetter,catRun,shot,burst,drawSand,heap,CHUTE,clear:()=>{grains=[];puffs=[];fly=null}};
 };
 
 // ---- the flat (2D) coconut: the ball in the hand and the little ball sprite ----

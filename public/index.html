@@ -510,13 +510,13 @@ function tick(){
     const i=Math.floor(f),k=f-i,p=frames[i],q=frames[i+1]||p;
     shown=p.map((o,n)=>[o[0]+(q[n][0]-o[0])*k,o[1]+(q[n][1]-o[1])*k,o[2]]);
     shown[0][0]+=offX;shown[0][1]+=offY;offX*=.85;offY*=.85;
-    if(wind){if(!--wind)follow=30}else f+=1/ROLL;
+    if(wind){if(!--wind)follow=30}else f+=($('theme').value==='beach'&&shown[0][1]<-80?2.2:1)/ROLL; // no lingering on the pins once the ball is gone
     if(replaying&&f>=frames.length){replaying=false;frames=null;reset();render()}
     else if(f>=frames.length){if(drama?.i!==undefined)lastMoment={F:frames,drama:{...drama},info:{by:state.by,col:state.col,pw:state.pw,hook:state.hook,ev:state.ev}};sink=Math.max(sink,1);const A=frames[0],Z=frames[frames.length-1],up=[],down=Z.filter((q,j)=>j&&q[2]&&!A[j][2]).length;
       ret={t:-20,col:ballColor(who()),mine:state.by===me,pw:state.pw||1,bx:Math.max(-1.6,Math.min(1.6,((Z[0][0]>-500?Z[0][0]:100)-100)/40))};
-      if($('theme').value==='beach')ret.t=0;
+      if($('theme').value==='beach'){const fl=window.coconutFlight;fl.launch(ret.bx,-31,ret.pw);ret.t=-fl.left()} // let the cat finish its catch first
       Z.forEach((q,j)=>{if(j&&!q[2]&&q[0]>-500)up.push(j)});
-      frames=null;hold=200;emoteWait=180;celebrate();render()}
+      frames=null;hold=200;emoteWait=$('theme').value==='beach'?0:180;celebrate();render()}
   }
   if(dramaOn()){if(!drama.t++)window.suspense?.(DRAMA/60);
   }else if(emoteWait){emoteWait--; // the character has its own shot; the ball comes back after it

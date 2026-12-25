@@ -602,7 +602,7 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
     for(let k=gap;k<5;k++){st.wait[st.order[k]]=(4-k)*9;st.v[st.order[k]]=.035}
     st.flash=10;tone(520,.07,.2,'triangle',0,190);tone(880,.05,.1,'square',.05,300);tone(130,.2,.2,'sine',.08,60)}
   st.order.forEach((c,i)=>{const to=slot(i);
-    if(out.includes(c)||(c===c0&&t<(bch?262:185))){delete st.z[c];return} // away: its place stays empty
+    if(out.includes(c)||(c===c0&&t<(bch?222:185))){delete st.z[c];return} // away: its place stays empty
     if(st.z[c]===undefined){st.z[c]=to;st.v[c]=0;st.wait[c]=0}
     if(st.wait[c]>0)st.wait[c]--;
     else{st.v[c]=(st.v[c]+(to-st.z[c])*.014)*.88;st.z[c]+=st.v[c];
@@ -908,8 +908,12 @@ draw=function(){
   fallT=y<-92?fallT+n:0;
   if(curT>=0){curT+=n;if(curT>110||(rolling&&y>0))curT=-1}
   else if(rolling&&fallT&&bx>=20&&bx<=180&&hardness()){curT=0;curX=wx(bx);tone(60,.4,.3,'sine',.15,30)}
-  if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);
+  if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){if(!(bch&&rolling&&y<-80))drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);
     if(bch&&rolling&&y>-92)BX.trail(wx(bx),y);}
+  if(bch){ // the moment the coconut reaches the end it flies off, in the same shot
+    const[bx,y]=shown[0],fl=window.coconutFlight;
+    if(rolling&&y>0)fl.reset();else if(rolling&&y<-80&&bx>-500)fl.launch(Math.max(-1.6,Math.min(1.6,wx(bx))),wz(y),state?.pw);
+    else if(!rolling&&!ret)fl.reset()}
   {const thrower=frames?state?.by:pending?me:!hold&&!state?.over&&!away()&&!bare()?state?.turn:null,
     rival=state?.players.find(p=>p.id===state.turn&&p.id!==me)||state?.players.find(p=>p.id!==me);
   // the colour buttons follow my rack: newest returned ball first (left)
@@ -930,7 +934,7 @@ draw=function(){
     if(cut){g.globalAlpha=cut;g.fillStyle='#05030c';g.fillRect(0,0,200,380);g.globalAlpha=1}
     g.fillStyle='#05030ce6';g.fillRect(0,0,200,48);g.fillRect(0,332,200,48);
     g.font='900 12px Bungee,system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#bae6fd';
-    g.fillText((beach()?ret.t>=250:fill)?'BACK IN THE RACK':'BALL RETURN',100,30);drawParty();if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';beach()?skipPill(g):g.fillText('TAP TO SKIP ›',100,356)}return}
+    g.fillText((beach()?ret.t>=200:fill)?'BACK IN THE RACK':'BALL RETURN',100,30);drawParty();if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';beach()?skipPill(g):g.fillText('TAP TO SKIP ›',100,356)}return}
   if(!bch)weather();
   if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';beach()?skipPill(g):g.fillText('TAP TO SKIP ›',100,356)}
   if(phase==='ang')aimArrows();
