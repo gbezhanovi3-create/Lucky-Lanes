@@ -41,7 +41,7 @@ function result(players,n){
   return all.length<2?'FINAL '+best:top.length>1?'DRAW '+best:top[0][0]+' WINS '+best;
 }
 const WEIGHT=[1,2,1,0,2,0]; // by ball colour: blue 1, fire 2, green 1, orange 0, purple 2, pink 0 (0 light, 2 heavy)
-function simulate(x,a,hard,keep,power=1,spin=0,wt=1){
+function simulate(x,a,hard,keep,power=1,spin=0,wt=1,sand=false){
   const raw=power,drag=raw>1.38?.985:raw>1.15?.972:raw<.7?.9:raw<.9?.945:.96; // hard throws scatter pins further, soft ones topple them
   const pins=[];
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:28-r*28,vx:0,vy:0,r:7,m:1,down:false});
@@ -52,7 +52,10 @@ function simulate(x,a,hard,keep,power=1,spin=0,wt=1){
   const hit=(p,q)=>{
     let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=p.r+q.r-d;
     if(o<=0||!d)return;
-    dx/=d;dy/=d;p.x-=dx*o/2;p.y-=dy*o/2;q.x+=dx*o/2;q.y+=dy*o/2;
+    dx/=d;dy/=d;
+    if(sand&&p===ball){ // beach: the pins are sand, the coconut ploughs straight through
+      q.x+=dx*o;q.y+=dy*o;const k=Math.max(0,(p.vx-q.vx)*dx+(p.vy-q.vy)*dy)*1.3;q.vx+=k*dx;q.vy+=k*dy;q.down=true;return}
+    p.x-=dx*o/2;p.y-=dy*o/2;q.x+=dx*o/2;q.y+=dy*o/2;
     const v=(p.vx-q.vx)*dx+(p.vy-q.vy)*dy;
     if(v<=0)return;
     const j=(raw>1.38?2.05:1.85)*v/(1/p.m+1/q.m);
@@ -265,7 +268,7 @@ const api={
     const n=r.rounds;
     const[f,ball]=frameAt(u.rolls,n),fresh=!u.standing;
     const hook=Number.isFinite(spin)?Math.max(-1,Math.min(1,spin)):0;
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,hook,WEIGHT[thrown]);
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,hook,WEIGHT[thrown],r.theme==='beach');
     u.rolls.push(s.n);
     const cleared=!s.left.length;
     u.streak=cleared&&fresh?(u.streak||0)+1:0;
