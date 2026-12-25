@@ -105,7 +105,7 @@ window.BeachMap=A=>{
   // ---- the whole beach around the lane ----
   function scenery(clock){
     const len=4-END,mid=(4+END)/2,far=END-13;
-    put(BOX,mul(T(0,.055,END+.175),mul(R(1,0,.38),S(3.9,.035,.377))),[.62,.4,.19],3);box(0,.138,END+.012,3.9,.022,.04,[.93,.74,.42],3); // the take-off ramp and its lip
+    put(BOX,mul(T(0,.085,END+.3),mul(R(1,0,.32),S(3.9,.035,.633))),[.62,.4,.19],3);box(0,.198,END+.012,3.9,.022,.04,[.93,.74,.42],3); // the take-off ramp and its lip
     box(0,6,far,70,22,.1,[0,0,0],25);                                 // sky with clouds
     box(-17,-.5,(10+far)/2,25,.2,10-far,[0,0,0],23);                  // ocean, left
     box(10.5,-.45,(10+far)/2,30,.2,10-far,SAND_D,26);                 // dry sand, right
@@ -236,18 +236,19 @@ window.BeachMap=A=>{
     if(!(k>0&&pins.length))return;
     // after the first ball only the pins left standing come back; otherwise all ten
     const rack=SPOTS.map((_,i)=>i).filter(i=>!keep||!keep.length||keep.includes(i));
-    const tip=window.lemurStroke(k-4).wag*1.7; // where the tail tip is, a moment behind the hips
+    const tip=window.lemurTip??99; // where the tail tip is, a moment behind the hips
     if(k<100){
       SPOTS.forEach((sp,i)=>{ // the lemur clears every pin, the standing ones too
         const b=pins[i];
-        if(!b.gone&&!b.crumbled&&k>=26+i)crumble(b,A.pinPos(b));
+        // nothing disappears on its own: each pin or heap waits for the lemur's tail
         const m=b.mound;
-        if(m&&!b.swept){
+        if(!b.swept&&!b.gone){
+          const at=m||A.pinPos(b);
           // the first swipe clears the front rows, the swipe back clears the rest
-          const hit=(k>=65&&k<82&&m.z>-27.9&&tip<=m.x)||(k>=85&&tip>=m.x)||k>=96,side=k<82?-1:1;
-          if(hit){b.swept=true;for(let d=0;d<3;d++)dust(o+m.x+side*d*.3,m.z,1.2);burst(o+m.x,.05,m.z,16,.05,.07,side*.07,0)}
-          else heap(o,m);
-        }else if(!b.crumbled)drawPin(o,b);
+          const hit=(k>=63&&k<82&&at.z>-27.9&&tip<=at.x+.15)||(k>=83&&k<96&&tip>=at.x-.15)||k>=96,side=k<82?-1:1;
+          if(hit){if(!m)crumble(b,at);const n=b.mound;b.swept=true;for(let d=0;d<3;d++)dust(o+n.x+side*d*.3,n.z,1.2);burst(o+n.x,.05,n.z,16,.05,.07,side*.07,0)}
+          else if(m)heap(o,m);else drawPin(o,b);
+        }
       });
       return;
     }
@@ -275,7 +276,7 @@ window.BeachMap=A=>{
   // the cat waits behind the lane; when the coconut flies off the back it chases it, catches it and carries it home
   const HOME=[1.3,END-5.5],GROUND=-.38,R0=x=>Math.max(0,Math.min(1,x));
   // the coconut leaves the back of the lane while the throw is still on screen, and the cat stops it right there
-  const CATCH=34,LEAD=.85,LIP=.14;let fly=null;
+  const CATCH=42,LEAD=.85,LIP=.2;let fly=null;
   const flight=window.coconutFlight={
     launch(x,z,pw){if(fly)return;const p=R0((pw||1)-.5),air=1.2+1.6*p;fly={t:0,from:[x,z],air:[x*.85,END-air],land:[x*.75,END-air-.65],pw:p,hit:false}},
     left:()=>fly?Math.max(0,Math.round(CATCH+12-fly.t)):0,
@@ -285,9 +286,9 @@ window.BeachMap=A=>{
   // roll up the ramp, one true arc off the lip, a small hop, then roll into the cat's paws
   function flyBall(){
     const t=Math.min(fly.t,CATCH),a=fly.from,b=fly.air,l=fly.land;
-    if(t<5){const u=t/5;return[a[0],.2+LIP*u,lerp(a[1],END,u)]}
-    if(t<24){const u=(t-5)/19;return[lerp(a[0],b[0],u),lerp(.2+LIP,-.18,u)+4*(.55+.9*fly.pw)*u*(1-u),lerp(END,b[1],u)]}
-    const u=(t-24)/10,h=u<.6?.22*Math.sin(Math.PI*u/.6):0,e=1-(1-u)*(1-u);
+    if(t<9){const u=t/9;return[a[0],.2+LIP*u,lerp(a[1],END,u)]}
+    if(t<33){const u=(t-9)/24,d=END-b[1],h=(.333*d+.18+.2+LIP)/4;return[lerp(a[0],b[0],u),lerp(.2+LIP,-.18,u)+4*h*u*(1-u),lerp(END,b[1],u)]}
+    const u=(t-33)/9,h=u<.6?.22*Math.sin(Math.PI*u/.6):0,e=1-(1-u)*(1-u);
     return[lerp(b[0],l[0],e),-.18+h,lerp(b[1],l[1],e)];
   }
   function flying(){

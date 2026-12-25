@@ -113,6 +113,7 @@ window.LemurSweeper=(gl,main)=>{
       gl.drawArrays(gl.TRIANGLES,0,count);gl.disableVertexAttribArray(2);gl.disableVertexAttribArray(3);gl.useProgram(main);
       // dust, once per game tick (not per screen frame)
       const t=Math.floor(k);
+      window.lemurTip=sweep>.5?pos[0]+c*tail[5][0]+n*tail[5][2]:undefined; // where the tail really is
       if(dust&&t!==lastK){
         const crossed=a=>lastK<a&&t>=a;
         if(crossed(50)||crossed(126)||crossed(96)||crossed(101))dust(pos[0],pos[2],1.4);

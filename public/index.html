@@ -505,7 +505,7 @@ function tick(){
   const speed=1;
   if(phase==='pos'){t+=speed;x=100+Math.sin(t/28)*65;shown[0]=[x,350,0]}
   if(impact)impact.t++;
-  if(frames&&!drama)drama=findDrama(frames);
+  if(frames&&!drama&&$('theme').value!=='beach')drama=findDrama(frames);
   if(frames&&!dramaOn()){
     const i=Math.floor(f),k=f-i,p=frames[i],q=frames[i+1]||p;
     shown=p.map((o,n)=>[o[0]+(q[n][0]-o[0])*k,o[1]+(q[n][1]-o[1])*k,o[2]]);
@@ -532,7 +532,7 @@ function tick(){
     if(!i)return;
     if(!fall[i]){fall[i]=knock(i);
       if(!crashed){crashed=true;const n=frames?frames[frames.length-1].filter((q,j)=>j&&q[2]).length:4,pw=launch?.v/6||1;
-        impact={t:0,strike:n===10,pw:Math.max(.45,Math.min(1.4,(state?.pw||1)*(.5+n/16)))};
+        if($('theme').value!=='beach')impact={t:0,strike:n===10,pw:Math.max(.45,Math.min(1.4,(state?.pw||1)*(.5+n/16)))};
         crash(0,n,.5+pw,true);navigator.vibrate?.(Math.round(20+pw*40))}}
     stepPin(fall[i],dt);
     if(o[1]<-100)fall[i].pit+=dt;

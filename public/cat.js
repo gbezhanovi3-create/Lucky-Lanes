@@ -7,19 +7,21 @@ for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,u=[0,1,2].map(
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o},pr=gl.createProgram();
 gl.attachShader(pr,sh(35633,`attribute vec3 p,n;attribute vec2 t;uniform mat4 V,M;uniform float ph,run,pl,pr,butt,crouch;varying vec2 T;varying float D;
 vec3 rx(vec3 q,float y,float z,float a){vec2 d=q.yz-vec2(y,z);float c=cos(a),s=sin(a);return vec3(q.x,y+d.x*c-d.y*s,z+d.x*s+d.y*c);}
-void main(){vec3 q=p,m=n;float side=p.x<0.?-1.:1.,s=side*sin(ph),c=side*cos(ph),paw=side<0.?pl:pr;
+void main(){vec3 q=p,m=n;float side=p.x<0.?-1.:1.,s=sin(ph+side*.35+2.6),c=cos(ph+side*.35+2.6),fs=sin(ph+side*.35),paw=side<0.?pl:pr;
 float arm=smoothstep(.13,.19,abs(p.x))*(1.-smoothstep(.0,.07,p.y))*step(-.31,p.y)*smoothstep(-.02,.05,p.z);
 float tail=(1.-smoothstep(-.02,.06,p.z))*(1.-smoothstep(-.2,-.13,p.y))*(1.-arm);
 float leg=(1.-smoothstep(-.31,-.22,p.y))*(1.-tail)*(1.-arm),knee=(1.-smoothstep(-.41,-.33,p.y))*leg;
 float head=smoothstep(.03,.11,p.y)*(1.-arm);
 // four legs: the body tips forward about the hips, the arms stay upright as front legs, the head stays level
-float tilt=1.1+.2*butt+.12*crouch;
-q=rx(q,-.37,.15,max(0.,c)*.9*run*knee);q=rx(q,-.27,.14,-s*.6*run*leg);
+float tilt=1.1+.2*butt+.12*crouch+.13*sin(ph+1.3)*run;
+q=rx(q,-.37,.15,max(0.,c)*.9*run*knee);q=rx(q,-.27,.14,-s*.8*run*leg);
 vec3 o=vec3(side*.14,-.02,.14),d=q-o;float za=-side*.68*arm;d.xy=vec2(d.x*cos(za)-d.y*sin(za),d.x*sin(za)+d.y*cos(za));q=o+d;
-q=rx(q,-.02,.14,(-tilt+s*.6*run-paw*.95)*arm);
+q=rx(q,-.02,.14,(-tilt+fs*.8*run-paw*.95)*arm);
 q=rx(q,.07,.14,(-tilt*.92+.75*butt)*head);
-float far=clamp((.06-p.z)/.4,0.,1.);q.x+=sin(ph*.5-far*3.)*.08*far*tail;q=rx(q,-.27,.06,(.75+.1*sin(ph)*run)*tail);
+float far=clamp((.06-p.z)/.4,0.,1.);q.x+=sin(ph*.5-far*3.)*.08*far*tail;q=rx(q,-.27,.06,(1.3+.12*sin(ph)*run)*tail);
 q=rx(q,-.27,.13,tilt*max(max(smoothstep(-.31,-.22,p.y)*(1.-tail),arm),head));
+float hump=exp(-pow((q.z-.17)/.11,2.))*(1.-head)*(1.-arm)*(1.-tail)*smoothstep(-.38,-.27,p.y);
+q.y+=(.06+.04*sin(ph+1.3)*run)*hump;
 T=t;vec3 w=normalize(mat3(M)*m);D=.82+.3*max(0.,dot(w,normalize(vec3(.35,.8,.5))));gl_Position=V*M*vec4(q,1.);}`));
 gl.attachShader(pr,sh(35632,`precision mediump float;uniform sampler2D tx;varying vec2 T;varying float D;void main(){gl_FragColor=vec4(texture2D(tx,T).rgb*D,1.);}`));
 ['p','n','t'].forEach((k,i)=>gl.bindAttribLocation(pr,i,k));gl.linkProgram(pr);
