@@ -63,7 +63,7 @@ window.LemurSweeper=(gl,main)=>{
       t=M.map((r,i)=>Q[i]-r[0]*J[0]-r[1]*J[1]-r[2]*J[2]);
     return{R,m:[M[0][0],M[1][0],M[2][0],0, M[0][1],M[1][1],M[2][1],0, M[0][2],M[1][2],M[2][2],0, t[0],t[1],t[2],1]};
   }
-  const SIZE=2.7,PERCH=[3.15,0,-25.6],FLOOR=[-.35,-.07,0,0,.03,.08],mix=(a,b,t)=>a+(b-a)*t,bump=(k,a,b,c)=>sm(k,a,b)*(1-sm(k,b,c));
+  const SIZE=2.7,PERCH=[3.35,0,-25.6],FLOOR=[-.35,-.07,0,0,.03,.08],mix=(a,b,t)=>a+(b-a)*t,bump=(k,a,b,c)=>sm(k,a,b)*(1-sm(k,b,c));
   let lastK=0;
   return{
     get ready(){return ready},

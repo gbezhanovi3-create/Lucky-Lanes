@@ -543,7 +543,7 @@ function weather(){ // snow drifts down, stars twinkle
 }
 const floors=()=>{for(let i=-2;i<3;i++)box(i*6.2,-.25,(4+END)/2,4,.5,LEN,[.82,.58,.31],1)};
 const lemur=window.LemurSweeper(gl,pr);
-const BX=window.BeachMap({lemur:(k,dust)=>lemur.draw(k,V,clock,dust),gl,glow,put,box,bar,mesh,decal,BALL,CYL,CONE,DISC,BOX,PINM,GUTTER,mul,T,S,R,RY,wx,wz,END,SPOTS,body,drawPin,pinPos,ease,sandTex:laneTex,get low(){return low}});
+const BX=window.BeachMap({lemur:(k,dust)=>lemur.draw(k,V,clock,dust),gl,glow,main:pr,cam:()=>V,put,box,bar,mesh,decal,BALL,CYL,CONE,DISC,BOX,PINM,GUTTER,mul,T,S,R,RY,wx,wz,END,SPOTS,body,drawPin,pinPos,ease,sandTex:laneTex,get low(){return low}});
 // mirror image of pins, balls and the lit edge of the masking panel, clipped to the wood
 function reflections(mineBall){
   gl.enable(2960);gl.stencilFunc(519,1,255);gl.stencilOp(7680,7680,7681);floors();
@@ -840,7 +840,7 @@ draw=function(){
   {const[x0,y0]=shown[0];if(!low&&!beach())reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55],bch=beach();
   if(bch){ // one lane on the sand, with its own scenery
-    BX.scenery(clock);box(0,-.25,mid,4,.5,len,[.86,.69,.43],26);BX.hut(clock);
+    BX.scenery(clock);box(0,-.27,mid,4,.5,len,[.86,.69,.43],26);BX.hut(clock);
     let m=0;for(let i=0;i<10;i++)if(rackApi.mask>>i&1)m|=1<<i;
     const N=state?.rounds||10,rows=(state?.players||[]).slice(0,2).map(u=>u.name.slice(0,9)+'  '+(totals(u.rolls||[],N).map(t=>t[1]).filter(Number).pop()||0));
     BX.gorillaBoard(clock,n,m,{rows,party,cheerWord:word,waiting:!!emoteWait||!!hold||cine(),word:party&&/STRIKE|SPARE|TURKEY/.test(word)?word:''});
