@@ -71,33 +71,34 @@ window.LemurSweeper=(gl,main)=>{
     draw(k,V,clock,dust){
       if(!ready)return;
       const go=sm(k,32,50),back=sm(k,102,120),on=go*(1-back),air=Math.sin(Math.PI*go)+Math.sin(Math.PI*back),
-        crouch=bump(k,24,32,36)+bump(k,49,53,58)+bump(k,97,102,106)+bump(k,119,123,129),
-        sweep=sm(k,46,54)*(1-sm(k,98,102)),st=window.lemurStroke(k),lift=st.lift*sweep,whip=st.push*sweep;
+        crouch=bump(k,24,32,36)+bump(k,49,53,58)+bump(k,97,102,106)+.8*bump(k,54,61,69)+.8*bump(k,76,82,90)+.6*bump(k,70,73,76)+bump(k,119,123,129),
+        sweep=sm(k,46,54)*(1-sm(k,98,102)),st=window.lemurStroke(k),whip=st.push*sweep,hop=Math.sin(Math.PI*clamp((k-71)/9)),
+        hip=window.lemurStroke(k+1.5).wag; // the hips lead and the tail follows
       // the tail: each bone swings a little after the one before it, side to side across the whole deck
       const len=1+.35*sweep,bones=[],tail=[];let Q=TAIL[0];
       for(let i=0;i<6;i++){
         const J=TAIL[i],d=TAIL[i+1].map((v,e)=>v-J[e]),l=Math.hypot(...d),rest=Math.atan2(d[1],-d[2]),
           pitch=(FLOOR[i]-rest)*sweep+air*.09*i*(1-sweep),
-          yaw=(Math.sin(st.phase-i*.4)*(.18+.07*i)+Math.asin(d[0]/l))*sweep+(k?0:Math.sin(clock*.05-i*.6)*.05*i),
+          yaw=(-window.lemurStroke(k-i*.8).wag*(.07+.065*i)+Math.asin(d[0]/l))*sweep+(k?0:Math.sin(clock*.05-i*.6)*.05*i),
           b=bone(J,Q,pitch,yaw,d.map(v=>v/l),len,1+.3*sweep);
         bones.push(b.m);
         Q=Q.map((v,e)=>v+len*(b.R[e][0]*d[0]+b.R[e][1]*d[1]+b.R[e][2]*d[2]));tail.push(Q);
       }
       // knees: bent to take off, tucked in the air, soft on landing, small steps backwards while sweeping
-      const bend=side=>.95*crouch+.9*air+sweep*(.3+.45*Math.max(0,side*Math.sin(st.phase*2))),
-        drop=.2*(1-Math.cos(Math.min(bend(1),bend(-1))))*(1-Math.min(1,air));
+      const bend=()=>.95*crouch+.9*Math.min(1,air+.6*hop)+.28*sweep,
+        drop=.2*(1-Math.cos(bend()))*(1-Math.min(1,air));
       const leg=(x,a)=>{
         const hip=[x,-.25,.02],knee=[x,-.36,.04],ankle=[x,-.45,.04],
           move=(v,from,to,p)=>[to[0],to[1]+(v[1]-from[1])*Math.cos(p)-(v[2]-from[2])*Math.sin(p),to[2]+(v[1]-from[1])*Math.sin(p)+(v[2]-from[2])*Math.cos(p)],
           k2=move(knee,hip,hip,-a),a2=move(ankle,knee,k2,a);
         return[bone(hip,hip,-a,0).m,bone(knee,k2,a,0).m,bone(ankle,a2,0,0).m];
       };
-      const s=SIZE,pos=[mix(PERCH[0],0,on),air*2.2-drop*s+(k?0:Math.abs(Math.sin(clock*.04))*.03),mix(PERCH[2],st.z,on)],
-        yaw=mix(-.45,0,on)-Math.sin(st.phase)*.09*sweep,c=Math.cos(yaw)*s,n=Math.sin(yaw)*s; // on the deck he faces the bowler
+      const s=SIZE,pos=[mix(PERCH[0],0,on),air*2.2+hop*.5-drop*s+(k?0:Math.abs(Math.sin(clock*.04))*.03),mix(PERCH[2],st.z,on)],
+        yaw=mix(-.45,0,on)-hip*.22*sweep,c=Math.cos(yaw)*s,n=Math.sin(yaw)*s; // on the deck he faces the bowler
       const limb=(J,pitch)=>bone(J,J,pitch,0).m;
-      const all=[limb([0,0,0],0),limb([0,.03,.07],.3*crouch-.2*air+.15*sweep),...bones,
-        ...leg(-.1,bend(1)),...leg(.1,bend(-1)),
-        limb([-.08,.01,.08],-.9*air+.3*Math.sin(st.phase)*sweep),limb([.08,.01,.08],-.9*air-.3*Math.sin(st.phase)*sweep)];
+      const all=[limb([0,0,0],0),bone([0,.03,.07],[0,.03,.07],.3*crouch-.2*air+.12*sweep,hip*.22*sweep).m,...bones, // the head stays on the bowler
+        ...leg(-.1,bend()),...leg(.1,bend()),
+        limb([-.08,.01,.08],-.9*air+.45*hip*sweep),limb([.08,.01,.08],-.9*air-.45*hip*sweep)];
       gl.useProgram(pr);gl.uniformMatrix4fv(U('V'),false,V);gl.uniformMatrix4fv(U('B[0]'),false,all.flat());
       gl.uniformMatrix4fv(U('M'),false,[c,0,-n,0, 0,s,0,0, n,0,c,0, pos[0],pos[1]+.5*s,pos[2],1]);
       gl.uniform1i(U('t'),1);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.enableVertexAttribArray(2);gl.enableVertexAttribArray(3);
@@ -117,8 +118,10 @@ window.LemurSweeper=(gl,main)=>{
     }
   };
 };
-// one timetable for the tail and the sand: the lemur steps back from front to pit, wagging 4 times
+// one timetable for the tail and the sand: wind up, swipe, small hop, swipe back
 window.lemurStroke=k=>{
-  const F=-24.84,B=-30.95,t=Math.max(0,Math.min(1,(k-54)/44)),line=F+(B-F)*t,phase=t*Math.PI*8;
-  return{line,z:line+2.6,phase,push:k>54&&k<98?.5+.5*Math.abs(Math.cos(phase)):0};
+  const e=(a,b)=>{const t=Math.max(0,Math.min(1,(k-a)/(b-a)));return t*t*(3-2*t)},
+    wag=e(54,61)-2*e(62,70)+2*e(82,90)-e(92,100),
+    push=k>62&&k<70?Math.sin(Math.PI*(k-62)/8):k>82&&k<90?Math.sin(Math.PI*(k-82)/8):0;
+  return{wag,push,z:-24.9};
 };

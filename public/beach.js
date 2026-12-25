@@ -202,15 +202,17 @@ window.BeachMap=A=>{
     if(!(k>0&&pins.length))return;
     // after the first ball only the pins left standing come back; otherwise all ten
     const rack=SPOTS.map((_,i)=>i).filter(i=>!keep||!keep.length||keep.includes(i));
-    const hz=window.lemurStroke(k).line; // the sand moves only as far as the tail has pushed it
+    const tip=window.lemurStroke(k-4).wag*1.7; // where the tail tip is, a moment behind the hips
     if(k<100){
       SPOTS.forEach((sp,i)=>{ // the lemur clears every pin, the standing ones too
         const b=pins[i];
         if(!b.gone&&!b.crumbled&&k>=26+i)crumble(b,A.pinPos(b));
         const m=b.mound;
         if(m&&!b.swept){
-          if(k>=54&&m.z>hz-.15){m.z=hz-.2;if(Math.random()<.22)burst(o+m.x,.02,m.z,2,.03,.03,0,-.03)}
-          if(m.z<=END+.2){b.swept=true;burst(o+m.x,.02,m.z,8,.03,.03,0,-.05)}else heap(o,m);
+          // the first swipe clears the front rows, the swipe back clears the rest
+          const hit=(k>=65&&k<82&&m.z>-27.9&&tip<=m.x)||(k>=85&&tip>=m.x)||k>=96,side=k<82?-1:1;
+          if(hit){b.swept=true;for(let d=0;d<3;d++)dust(o+m.x+side*d*.3,m.z,1.2);burst(o+m.x,.05,m.z,16,.05,.07,side*.07,0)}
+          else heap(o,m);
         }else if(!b.crumbled)drawPin(o,b);
       });
       return;
