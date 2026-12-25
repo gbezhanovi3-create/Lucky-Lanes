@@ -146,6 +146,8 @@ const mul=(a,b)=>{const o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[
  T=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1],S=(x,y,z)=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1];
 function R(x,z,t){const c=Math.cos(t),s=Math.sin(t),k=1-c;return[x*x*k+c,z*s,x*z*k,0,-z*s,c,x*s,0,x*z*k,-x*s,z*z*k+c,0,0,0,0,1]}
 const beach=()=>themeId==='beach';
+// beach: a clear skip button (a tap anywhere does the same)
+function skipPill(g){g.fillStyle='#000a';g.beginPath();g.roundRect?g.roundRect(64,303,72,24,12):g.rect(64,303,72,24);g.fill();g.fillStyle='#fff';g.font='700 11px system-ui';g.fillText('SKIP ⏭',100,316)}
 function put(me,M,c,m=0){if(beach()&&m>=10&&m<=16)m=22; /* every ball is a coconut here */gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5126,false,24,0);gl.vertexAttribPointer(an,3,5126,false,24,12);gl.uniformMatrix4fv(uM,false,M);gl.uniform3fv(uc,c);gl.uniform1i(um,m);gl.drawArrays(4,0,me.n)}
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
 const K3=1/40,wx=x=>(x-100)*K3,EXTRA=20,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/322)),END=wz(-92);
@@ -600,7 +602,7 @@ function returner(x,out,inc,key){const t=inc?inc.t:0,chrome=[.8,.83,.9],dark=[.0
     for(let k=gap;k<5;k++){st.wait[st.order[k]]=(4-k)*9;st.v[st.order[k]]=.035}
     st.flash=10;tone(520,.07,.2,'triangle',0,190);tone(880,.05,.1,'square',.05,300);tone(130,.2,.2,'sine',.08,60)}
   st.order.forEach((c,i)=>{const to=slot(i);
-    if(out.includes(c)||(c===c0&&t<185)){delete st.z[c];return} // away: its place stays empty
+    if(out.includes(c)||(c===c0&&t<(bch?262:185))){delete st.z[c];return} // away: its place stays empty
     if(st.z[c]===undefined){st.z[c]=to;st.v[c]=0;st.wait[c]=0}
     if(st.wait[c]>0)st.wait[c]--;
     else{st.v[c]=(st.v[c]+(to-st.z[c])*.014)*.88;st.z[c]+=st.v[c];
@@ -838,7 +840,8 @@ draw=function(){
       eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}}
   if(cine()){const side=beach()||!ret.mine?-1:1,x=side*(beach()?-BX.CHUTE:3.1),fill=ret.t>=150;
     const bz=END+(-9.7-END)*Math.min(130,Math.max(0,ret.t))/130;
-    const eye=fill?[x-side*(5.7-.5*ramp(ret.t,185,270)+(beach()?1.2:0)),beach()?2.6:2.1,beach()?-6.2:-6.9]:[x-side*(beach()?2.1:1.5),2.7,-5.2],to=fill?[x,.45,beach()?-7.8:-7]:[x,.4,Math.min(-9,bz)];
+    const view2=beach()?BX.shot(ret):null;
+    const eye=view2?view2.eye:fill?[x-side*(5.7-.5*ramp(ret.t,185,270)+(beach()?1.2:0)),beach()?2.6:2.1,beach()?-6.2:-6.9]:[x-side*(beach()?2.1:1.5),2.7,-5.2],to=view2?view2.to:fill?[x,.45,beach()?-7.8:-7]:[x,.4,Math.min(-9,bz)];
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
@@ -923,13 +926,13 @@ draw=function(){
   // overlay: aim arrows, hand, scoreboard, celebration
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,C.width,C.height);g.setTransform(K,0,0,K,0,0);
   if(cine()){ // cinema frame only: no hand or scoreboard over the shot
-    const fill=ret.t>=150,cut=Math.max(0,1-(ret.t-(fill?150:0))/14);
+    const fill=ret.t>=150,cut=Math.max(0,1-(ret.t-(fill&&!beach()?150:0))/14);
     if(cut){g.globalAlpha=cut;g.fillStyle='#05030c';g.fillRect(0,0,200,380);g.globalAlpha=1}
     g.fillStyle='#05030ce6';g.fillRect(0,0,200,48);g.fillRect(0,332,200,48);
     g.font='900 12px Bungee,system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#bae6fd';
-    g.fillText(fill?'BACK IN THE RACK':'BALL RETURN',100,30);drawParty();if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';g.fillText('TAP TO SKIP ›',100,356)}return}
+    g.fillText((beach()?ret.t>=250:fill)?'BACK IN THE RACK':'BALL RETURN',100,30);drawParty();if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';beach()?skipPill(g):g.fillText('TAP TO SKIP ›',100,356)}return}
   if(!bch)weather();
-  if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';g.fillText('TAP TO SKIP ›',100,356)}
+  if(skippable()){g.font='600 9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fffc';beach()?skipPill(g):g.fillText('TAP TO SKIP ›',100,356)}
   if(phase==='ang')aimArrows();
   motionBlur(!!rolling);
   swing();

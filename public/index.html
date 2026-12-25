@@ -329,6 +329,7 @@ const canAct=()=>state&&!state.over&&state.turn===me&&!frames&&!pending&&!emoteW
 // tap to skip the pinsetter and the ball return
 const skippable=()=>!!state&&!frames&&!pending&&!emoteWait&&(hold>0||(!!ret&&ret.t<270));
 function skipWait(){
+  if(beachShot()&&hold){ret=null;render();return} // skip only the cat; the lemur still plays
   if(hold){hold=0;reset();drop=0;if(nextCol){nextCol=false;col=(col+1)%6;[...$('balls').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===col))}}
   ret=null;party=0;render();
 }
@@ -511,13 +512,15 @@ function tick(){
     shown[0][0]+=offX;shown[0][1]+=offY;offX*=.85;offY*=.85;
     if(wind){if(!--wind)follow=30}else f+=1/ROLL;
     if(replaying&&f>=frames.length){replaying=false;frames=null;reset();render()}
-    else if(f>=frames.length){if(drama?.i!==undefined)lastMoment={F:frames,drama:{...drama},info:{by:state.by,col:state.col,pw:state.pw,hook:state.hook,ev:state.ev}};ret={t:-20,col:ballColor(who()),mine:state.by===me};sink=Math.max(sink,1);const A=frames[0],Z=frames[frames.length-1],up=[],down=Z.filter((q,j)=>j&&q[2]&&!A[j][2]).length;
+    else if(f>=frames.length){if(drama?.i!==undefined)lastMoment={F:frames,drama:{...drama},info:{by:state.by,col:state.col,pw:state.pw,hook:state.hook,ev:state.ev}};sink=Math.max(sink,1);const A=frames[0],Z=frames[frames.length-1],up=[],down=Z.filter((q,j)=>j&&q[2]&&!A[j][2]).length;
+      ret={t:-20,col:ballColor(who()),mine:state.by===me,pw:state.pw||1,bx:Math.max(-1.6,Math.min(1.6,((Z[0][0]>-500?Z[0][0]:100)-100)/40))};
+      if($('theme').value==='beach')ret.t=0;
       Z.forEach((q,j)=>{if(j&&!q[2]&&q[0]>-500)up.push(j)});
       frames=null;hold=200;emoteWait=180;celebrate();render()}
   }
   if(dramaOn()){if(!drama.t++)window.suspense?.(DRAMA/60);
   }else if(emoteWait){emoteWait--; // the character has its own shot; the ball comes back after it
-  }else if(hold){
+  }else if(hold&&!beachShot()){
     const was=hold,slow=$('theme').value==='beach'&&hold>60&&hold<=178; // the lemur's cleaning plays in slow motion, so it can all be seen
     hold=Math.max(0,hold-(slow?.6:1));
     if(was>100&&hold<=100){const st=state?.players.find(p=>p.id===state.turn)?.standing;shown=[shown[0],...rack().slice(1).map((o,i)=>st&&!st.includes(i)?[-999,-999,0]:o)];fall=[]}
@@ -538,7 +541,7 @@ function tick(){
   // the side canal advances on the game clock so it looks the same on every screen
   if((frames||pending)&&!wind&&(shown[0][0]<20||shown[0][0]>180)){if(!gutT++)thud('gutter')}
   if((frames||pending)&&shown[0][1]<-100){if(!sink)setTimeout(()=>thud('pit'),280);sink+=(state?.pw||1)<.9?.5:1}else if(sink)sink+=(state?.pw||1)<.9?.5:1;
-  if(ret&&!hold&&++ret.t>290)ret=null;
+  if(ret&&(!hold||beachShot())&&++ret.t>290)ret=null;
   if(wasAway!==away()){wasAway=!wasAway;if(state)render()}
   if(party&&party%22===0&&/STRIKE|TURKEY/.test(word))burst(30+Math.random()*140,50+Math.random()*120,35);
   sparks.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.08;s.life--});sparks=sparks.filter(s=>s.life>0);
@@ -907,7 +910,9 @@ const released=()=>pending&&launch&&launch.n<14;
 // the thrower's ball is still on its way back: nothing to hold or throw yet
 const away=()=>!!ret&&!!ret.mine===(state?.turn===me)&&ret.t<270;
 // the separate return shots play once the pins have been reset
-const cine=()=>$('theme').value!=='beach'&&!!ret&&ret.t>=0&&ret.t<270&&!frames&&!pending&&!hold;
+// on the beach the ball's flight off the back and the cat's chase are shown first, then the pins are cleared
+const beachShot=()=>$('theme').value==='beach'&&!!ret&&ret.t<270&&!emoteWait;
+const cine=()=>!!ret&&ret.t>=0&&ret.t<270&&!frames&&!pending&&(beachShot()||(!hold&&$('theme').value!=='beach'));
 const bareHand=()=>bare()&&!away()&&phase==='idle'&&!frames&&!pending&&!hold&&!state.over&&$('style').value!=='ball';
 // after a throw the hand stays empty until the player picks a ball again
 let empty=false,wasAway=false;
