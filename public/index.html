@@ -237,7 +237,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Da
 addEventListener('pageshow',e=>{if(e.persisted)resume()});
 addEventListener('online',resume);
 // a throw that never gets an answer also means the connection is gone
-setInterval(()=>{if(pending&&launch&&launch.n>480)resume()},1000);
+setInterval(()=>{if(pending&&launch&&!document.hidden&&Date.now()-launch.at>7000)resume()},1000);
 $('snd').onclick=()=>{sound=!sound;$('snd').textContent='Sound: '+(sound?'On':'Off')};
 $('invite').onclick=async()=>{
   const url=location.origin+'/?room='+state.code;
@@ -390,7 +390,7 @@ const speedOf=v=>v<.2?.52+v*.6:v<.6?.8+(v-.2)*.75:1.16+(v-.6)*.85;
 function fire(){
   const push=clamp01(Math.log(drag.v/.0005)/Math.log(8)),total=.7*drag.p+.3*push,power=speedOf(total),hook=drag.s||0;drag=null;
   meter(total,(hook?(hook<0?'↶ ':'↷ ')+'Hook '+Math.round(Math.abs(hook)*100)+'% · ':'')+'Speed ');meterT=setTimeout(()=>$('meter').hidden=true,2500);
-  launch={s:hook,x,a,v:6*power*[1.08,1,.9][WEIGHT[col]],n:0,bx:x,by:350};
+  launch={s:hook,x,a,v:6*power*[1.08,1,.9][WEIGHT[col]],n:0,bx:x,by:350,at:Date.now()};
   phase='idle';pending=true;wind=48;follow=0;drop=0;empty=true;[...$('balls').children].forEach(x=>x.setAttribute('aria-pressed',false));
   api('throw',{x,a,p:power,col,s:hook}).catch(()=>{pending=false;launch=null;wind=0;reset();render()});
   render();

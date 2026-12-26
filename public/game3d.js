@@ -300,13 +300,21 @@ function signs(){
   const n=window.laneNo?.()||2;
   for(let i=-1;i<2;i++){
     const no=n+i;let t=SIGNS[no];
-    if(t)gl.bindTexture(3553,t);else{t=SIGNS[no]=gl.createTexture();const c=document.createElement('canvas');c.width=512;c.height=128;const q=c.getContext('2d');
-      q.fillStyle='#c9cede';q.fillRect(0,0,512,128);q.fillStyle='#14102e';q.fillRect(8,8,496,112);
-      q.fillStyle='#fff';q.font='900 82px system-ui';q.textAlign='center';q.textBaseline='middle';q.fillText('LANE '+no,256,68);
+    if(t)gl.bindTexture(3553,t);else{t=SIGNS[no]=gl.createTexture();const c=document.createElement('canvas');c.width=768;c.height=224;const q=c.getContext('2d');
+      const grad=(stops)=>{const g=q.createLinearGradient(0,0,0,224);stops.forEach((v,k)=>g.addColorStop(k/(stops.length-1),v));return g},
+        panel=(m,r,fill)=>{q.fillStyle=fill;q.beginPath();q.roundRect?q.roundRect(m,m,768-2*m,224-2*m,r):q.rect(m,m,768-2*m,224-2*m);q.fill()};
+      q.fillStyle='#14081f';q.fillRect(0,0,768,224);
+      panel(4,34,grad(['#fff3b0','#d99a1e','#8a5a08','#f7cf5a']));panel(20,24,'#3a0d24');
+      panel(46,14,grad(['#ffe08a','#a86f10']));panel(52,10,grad(['#3b1a6e','#160a33','#2a0f52']));
+      for(let x=36;x<=732;x+=58)for(const y of[33,191]){q.fillStyle='#ffb84055';q.beginPath();q.arc(x,y,13,0,7);q.fill();q.fillStyle='#fff8dc';q.beginPath();q.arc(x,y,7,0,7);q.fill()}
+      for(const x of[33,735])for(const y of[84,140]){q.fillStyle='#fff8dc';q.beginPath();q.arc(x,y,7,0,7);q.fill()}
+      q.textAlign='center';q.textBaseline='middle';q.font='900 116px Bungee,system-ui';q.lineWidth=12;q.strokeStyle='#0b0420';q.strokeText('LANE '+no,384,116,500);
+      q.fillStyle=grad(['#fff','#fff','#ffe9a0','#ffb82e','#fff']);q.fillText('LANE '+no,384,116,500);
+      q.fillStyle='#ffd966';q.font='44px system-ui';for(const x of[96,672])q.fillText('\u2605',x,114);
       gl.bindTexture(3553,t);gl.texImage2D(3553,0,6408,6408,5121,c);gl.texParameteri(3553,10241,9729);gl.texParameteri(3553,10242,33071);gl.texParameteri(3553,10243,33071)}
-    const x=i*4.03,z=3-(3-MASK_Z+.4)*.65;
-    put(BOX,mul(T(x,2.53,z),S(2.3,.58,.04)),[1,1,1],31);
-    for(const d of[-.95,.95])box(x+d,3.9,z,.025,2.2,.025,[.3,.32,.38],9);
+    const x=i*5.33,z=3-(3-MASK_Z+.4)*.86;
+    put(BOX,mul(T(x,2.61,z),S(3.25,.95,.04)),[1,1,1],31);
+    for(const d of[-1.2,1.2])box(x+d,4.1,z,.035,2.2,.035,[.75,.6,.25],9);
   }
   gl.bindTexture(3553,laneTex);
 }
@@ -317,12 +325,13 @@ function bannerLamps(){
   }
 }
 function drawPin(o,b,lift=0){
+  b.up=lift;
   if(beach()&&b.crumbled){if(b.mound&&!b.swept)BX.heap(o,b.mound);return}
   if(b.gone||b.h<-1.6)return;
   // on the beach a knocked pin falls for a moment and then breaks into sand
   if(beach()&&b.hit&&b.ht>24&&lift===0){const q=pinPos(b);b.crumbled=true;b.mound={x:q.x,z:Math.max(END+.25,q.z)};BX.burst(o+q.x,.02,q.z,34,.055,.075);return}
   if(b.mark&&!beach())decal(o+wx(b.mark.x),wz(b.mark.y),b.mark.a,.3,.028,.45);
-  const up=Math.max(0,b.h+lift),fade=Math.max(0,1-up*(classic()&&!b.hit?.3:1.6));
+  const up=Math.max(0,b.h+lift),fade=classic()&&!b.hit?ramp(-up,-3.2,-2.5):Math.max(0,1-up*1.6);
   if(fade&&b.y>-92&&!b.back){const flat=Math.abs(Math.sin(b.t)),a=Math.atan2(b.dy,b.dx),q=pinPos(b),x=o+q.x,z=q.z;
     decal(x,z,a,.27+flat*.3,.27-flat*.05,.48*fade); // soft shadow
     if(flat<.3){decal(x-.03,z-.17,1.45,.34,.16,.34*fade);decal(x,z,0,.135,.135,.72*fade);}} // cast by the spotlight, plus contact
@@ -598,9 +607,9 @@ function reflections(mineBall){
   // two slightly shifted copies soften the image, as worn lacquer does
   for(const dx of low?[0]:[-.014,.014]){
     gl.depthMask(false);gl.uniform1f(uAl,low?.26:.155);
-    const flip=(o,b)=>{if(b.gone||b.h<-.1||Math.abs(Math.sin(b.t))>.8)return;put(PINM,mul(M1,pinM(o+dx,b,0)),[1,1,1],b.hit?5:2)};
-    if(!hold)mine.forEach(b=>flip(0,b));
-    for(const l of NBS){if(l.k===null)l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92)ball(l.o+wx(l.b.x)+dx,0,wz(l.b.y),hex(COLORS[l.col]||[45,95,200]))}
+    const flip=(o,b)=>{if(b.gone||b.h<-.1||Math.abs(Math.sin(b.t))>.8)return;put(PINM,mul(M1,pinM(o+dx,b,classic()?b.up||0:0)),[1,1,1],b.hit?5:2)};
+    if(!hold||classic()&&hold<=100)mine.forEach(b=>flip(0,b));
+    for(const l of NBS){if(l.k===null||classic()&&(!l.k||l.k>100))l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92)ball(l.o+wx(l.b.x)+dx,0,wz(l.b.y),hex(COLORS[l.col]||[45,95,200]))}
     if(mineBall)ball(wx(mineBall[0])+dx,0,wz(mineBall[1]),hex(mineBall[2]||[45,95,200]));
   }
   gl.depthMask(true);gl.disable(3042);gl.disable(2960);gl.uniform1f(uAl,1);gl.uniform1f(uRefl,0);
