@@ -142,16 +142,21 @@ function next(r){
   for(let i=0;i<r.players.length&&done(r,r.players[r.turn]);i++)r.turn=(r.turn+1)%r.players.length;
   arm(r);
 }
+function botIn(r,p,ms){
+  clearTimeout(r.timer);
+  r.timer=setTimeout(()=>{
+    try{api.throw(botShot(r,p),p)}
+    catch{next(r);send(r)}
+  },ms);
+}
 function arm(r){
   if(r.picking)return; // turns wait while the lane is being chosen
   clearTimeout(r.timer);
   if(r.over)return;
   const p=r.players[r.turn];
   if(p?.bot)p.next=crypto.randomInt(6); // chosen now, so the aimed ball is the thrown ball
-  if(p?.bot)r.timer=setTimeout(()=>{
-    try{api.throw(botShot(r,p),p)}
-    catch{next(r);send(r)}
-  },(r.theme||'classic')==='classic'?19500:22000); // leaves time to watch the computer get ready
+  r.hurried=false;
+  if(p?.bot)botIn(r,p,(r.theme||'classic')==='classic'?19500:22000); // fallback: the player's screen normally says sooner that it is ready
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
 }
 function leave(u){
@@ -180,6 +185,12 @@ function join(u,code,open,solo,rounds){
   return r;
 }
 const api={
+  // the screen has finished showing the last ball: the computer throws 2 seconds from now
+  ready(d,u){
+    const r=rooms.get(u.room),p=r?.players[r.turn];
+    if(p?.bot&&!r.hurried&&!r.over&&!r.picking&&(r.theme||'classic')==='classic'){r.hurried=true;botIn(r,p,Math.max(2000,(r.busy||0)-Date.now()+100))}
+    return{};
+  },
   // live aim: pass the shooter's position to everyone else in the room
   aim({x,a,pull,ph,col},u){
     const r=rooms.get(u.room);
