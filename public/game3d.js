@@ -697,6 +697,7 @@ function neighbourReturn(l){
     else if(r.t>=(classic()?122:160)){const s0=classic()?122:160,q=Math.min(1,(r.t-s0)/(BACK_END-160)),z=from+(OUT_Z-from)*q;ball(SHELF,z,r.c,z*5)}}
 }
 const NBS=[newLane(-6.2),newLane(6.2)];
+const girl=window.GirlBowler(gl,pr);let third=0,girlX=100;
 relayout('classic');{const c=laneTexture();gl.bindTexture(3553,laneTex);gl.texImage2D(3553,0,6408,6408,5121,c);gl.generateMipmap(3553)}
 neighbourTick=function(){
   if($('game').hidden||beach())return;
@@ -723,7 +724,7 @@ const gutE={};
 function drawBall(o,x,y,col,fall,spin,rest){
   const r=.31,over=y<-92;let h=r,z=wz(y);
   // the ball leaves the hand in the air, drops onto the lane and takes one small bounce
-  const q=(350-y)/70;if(rest){}else if(q<1)h+=1.3*(1-q*q);else if(q<1.6)h+=.22*Math.sin((q-1)/.6*Math.PI);
+  const q=(350-y)/70;if(rest){}else if(q<1)h+=(o===0&&window.girlOn?.7:1.3)*(1-q*q);else if(q<1.6)h+=.22*Math.sin((q-1)/.6*Math.PI);
   spin=(wz(350)-z)/r;
   if(!over&&x>=18&&x<=182)decal(o+wx(x),z,0,.38,.38,.6); // shadow
   if(over){z=Math.max(wz(-128),END-Math.min(fall,30)*.045);h=r-.0045*fall*fall}
@@ -899,6 +900,11 @@ draw=function(){
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
+  // Neon city is played from behind the bowler; once the ball is away the camera goes after it
+  const withGirl=themeId==='city'&&girl.ready;window.girlOn=withGirl;
+  third+=((withGirl&&!hold&&(!rolling||by>285)?1:0)-third)*.07;
+  if(third>.001&&look===view){const gx=wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.5*third;E[2]+=5.2*third;
+    look=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]))}
   V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);applyTheme();gl.uniform3fv(U('fg'),TH.fog);gl.clearColor(...TH.sky,1);gl.clear(17664);
   {const[x0,y0]=shown[0];if(!low&&!beach())reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55],bch=beach();
@@ -965,11 +971,19 @@ draw=function(){
   if(classic()){bannerLamps();signs()}
   if(bch)BX.lemur(hold?200-hold:0); // beach only: at rest beside the lane, sweeping while pins are set
   chipsDraw(n);if(bch)BX.drawSand(n);
+  let inHand=false;
+  if(withGirl&&!cine()&&!dramaOn()&&!(rolling&&camZ<-1.2)&&!hold){ // hidden once the camera has gone past her
+    const holding=wind>0||!frames&&!pending&&!hold&&!!held();
+    if(wind||holding||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
+    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012});
+    if(holding){inHand=true;const id=ballColor(who());
+      put(BALL,mul(T(...hand),S(.31,.31,.31)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0))}
+  }
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
   if(curT>=0){curT+=n;if(curT>110||(rolling&&y>0))curT=-1}
   else if(rolling&&fallT&&bx>=20&&bx<=180&&hardness()){curT=0;curX=wx(bx);tone(60,.4,.3,'sine',.15,30)}
-  if(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){if(!(bch&&rolling&&y<-68))drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);
+  if(!inHand&&!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&bx>-500){if(!(bch&&rolling&&y<-68))drawBall(0,bx,y,ballColor(who()),fallT,roll,!rolling);
     if(bch&&rolling&&y>-92)BX.trail(wx(bx),y);}
   if(bch){ // the moment the coconut reaches the end it flies off, in the same shot
     const[bx,y]=shown[0],fl=window.coconutFlight;

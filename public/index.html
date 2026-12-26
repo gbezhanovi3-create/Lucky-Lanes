@@ -965,6 +965,7 @@ function weightMark(R,col,side,lefty){
   g.globalAlpha=1;
 }
 function swing(){
+  if($('theme').value==='city'&&window.girlOn)return; // the neon lane has its own bowler
   const rel=follow>0&&!wind&&!hold&&$('style').value!=='ball',back=wind>0&&$('style').value!=='ball';
   if(!rel&&!back&&!held()&&!bareHand())return;
   const u=who();if(!u)return;
@@ -1228,6 +1229,7 @@ requestAnimationFrame(loop);
 <script src="/cat.js"></script>
 <script src="/beach.js"></script>
 <script src="/lemur.js"></script>
+<script src="/girl.js"></script>
 <script src="/game3d.js"></script>
 <script src="/emotes.js"></script>
 <script src="/extras.js"></script>
