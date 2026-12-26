@@ -59,7 +59,7 @@ window.GirlBowler=(gl,main)=>{
   })().catch(e=>console.error('girl model',e));
 
   const SIZE=3.6; // her height in lane units
-  const cache={};
+  const cache={};let pickAt=null;
   function paint(V,fresh){
     const was=gl.getParameter(gl.TEXTURE_BINDING_2D);
     gl.useProgram(pr);gl.uniformMatrix4fv(uV,false,V);gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -69,17 +69,21 @@ window.GirlBowler=(gl,main)=>{
     gl.disableVertexAttribArray(2);gl.useProgram(main);gl.bindTexture(gl.TEXTURE_2D,was);
   }
   // wind: 48..1 while the arm swings, follow: 30..1 after the release
-  function draw(V,{ballX,wind,follow,holding,breath,mood,k=0,time=0}){
+  function draw(V,{ballX,wind,follow,holding,breath,mood,k=0,time=0,now=0}){
+    // a new turn: she walks to the ball return, bends and takes the ball
+    if(holding&&!wind){if(pickAt===null)pickAt=now}else pickAt=null;
+    const p=pickAt===null?1:clamp((now-pickAt)/90),go=p<1?sm(p,0,.35)-sm(p,.65,1):0,dip=p<1?sm(p,.25,.48)-sm(p,.52,.72):0;
+    api.hasBall=p>=.5;
     const e=mood?mood.pose(time):null;
-    const key=wind||follow||mood?null:ballX+'|'+holding;
+    const key=wind||follow||mood||p<1?null:ballX+'|'+holding;
     if(key&&key===cache.key){paint(V,false);return cache.hand}
-    let th=0,el=.12,gz=1.55,lean=0,stride=0,ready2=holding&&!wind?1:0;
+    let th=0,el=.12,gz=2.25,lean=0,stride=0,ready2=holding&&!wind?1:0;
     if(ready2){th=.2;el=1.5}
     if(wind){const q=1-wind/48;
       th=q<.55?mix(.2,-1.2,sm(q,0,.55)):mix(-1.2,.6,sm(q,.55,1));el=mix(ready2?1.5:.6,.12,sm(q,0,.3));
-      gz=mix(1.55,.6,sm(q,0,1));stride=sm(q,.25,.9);lean=.42*sm(q,.2,.8)}
-    else if(follow){const n=1-follow/30;th=mix(.6,2.1,sm(n,0,.55));th=mix(th,1,sm(n,.6,1));gz=.6;stride=1;lean=.42-.15*n}
-    else if(!holding){gz=.6;th=.05}
+      gz=mix(2.25,1.3,sm(q,0,1));stride=sm(q,.25,.9);lean=.42*sm(q,.2,.8)}
+    else if(follow){const n=1-follow/30;th=mix(.6,2.1,sm(n,0,.55));th=mix(th,1,sm(n,.6,1));gz=1.3;stride=1;lean=.42-.15*n}
+    else if(!holding){gz=1.3;th=.05}
     const armDir=(s,t,inward)=>[s*inward,-Math.cos(t),Math.sin(t)];
     const T=[null];
     const chain=(j,a,b,d1,d2)=>{const r1=turn(sub(j[b],j[a]),d1),a2=j[a],b2=add(a2,r1(sub(j[b],a2)));
@@ -87,13 +91,14 @@ window.GirlBowler=(gl,main)=>{
     const arm=(j,s,t,bend,inward,fore)=>{const u=chain(j,'sh','el',armDir(s,t,inward),null),r2=turn(sub(j.tip,j.el),armDir(s,t+bend,fore??(ready2?.3:.04)));
       const second=p=>add(u.joint,r2(sub(p,j.el)));return[u.first,second]};
     let rightArm=arm(R,-1,th,el,.14),leftArm=ready2?arm(L,1,.3,1.35,-.05):arm(L,1,wind||follow?.45*stride:.02,.25,wind||follow?.75:.2);
-    if(e){stride=0;lean=(e.lean||0)*k;gz=.6;
+    if(e){stride=0;lean=(e.lean||0)*k;gz=1.3;
       const pose=(j,s,a)=>arm(j,s,mix(.1,a[0],k),mix(.2,a[1],k),mix(.2,a[2],k),a[3]);
       rightArm=pose(R,-1,e.R);leftArm=pose(L,1,e.L)}
+    if(dip){lean=1.15*dip;rightArm=arm(R,-1,mix(.2,.5,dip),mix(1.5,.1,dip),.25)}
     const legs=(j,t,knee)=>{const rot=(a,p,o)=>{const c=Math.cos(a),s=Math.sin(a),y=p[1]-o[1],z=p[2]-o[2];return[p[0],o[1]+y*c+z*s,o[2]+z*c-y*s]};
       const k2=rot(t,j.kn,j.hip);return[p=>rot(t,p,j.hip),p=>add(k2,sub(rot(t-knee,p,j.kn),j.kn))]};
     // left foot steps forward and takes the weight, the right one trails behind
-    const rl=legs(R,...(e?.legR||[-.6*stride,.35*stride])),ll=legs(L,...(e?.legL||[.75*stride,.95*stride]));
+    const step=go&&p!==.5?Math.sin(now*.3)*.35*(1-dip):0,rl=legs(R,...(e?.legR||(dip?[.5*dip,dip]:go?[step,Math.max(0,step)]:[-.6*stride,.35*stride]))),ll=legs(L,...(e?.legL||(dip?[.5*dip,dip]:go?[-step,Math.max(0,-step)]:[.75*stride,.95*stride])));
     T.push(...rightArm,...leftArm,...rl,...ll);
     const cl=Math.cos(lean),sl=Math.sin(lean),bend=(p,w)=>{if(!w)return p;const y=p[1],z=p[2];return[p[0],y*cl-z*sl,z*cl+y*sl]};
     const hp=(e?.head||0)*k,hc=Math.cos(hp),hs=Math.sin(hp),
@@ -105,7 +110,7 @@ window.GirlBowler=(gl,main)=>{
       if(upper(a)&&upper(b))q=bend(q,sm(p[1],-.02,.08));
       q=head(q);pos.push(q);if(q[1]<low)low=q[1]}
     // place her in the world: turned to face the pins, feet on the floor
-    const gx=(ballX-100)/40-.55,a=e?Math.PI*k+(e.spin||0):0,ca=Math.cos(a),sa=Math.sin(a),hop=(e?.hop||0)*k,sway=(e?.sway||0)*k,
+    const home=(ballX-100)/40-.55,gx=home+(2.3-home)*go;gz+=(.1-gz)*go;const a=e?Math.PI*k+(e.spin||0):0,ca=Math.cos(a),sa=Math.sin(a),hop=(e?.hop||0)*k,sway=(e?.sway||0)*k,
       world=q=>[gx+sway-(ca*q[0]+sa*q[2])*SIZE,(q[1]-low)*SIZE+hop,gz-(ca*q[2]-sa*q[0])*SIZE];
     const face=(x,y,z)=>world(bend(head([x,y,z]),1));
     api.face={x:gx,y:0,z:gz,eyes:[face(-.024,.395,.075),face(.04,.395,.075)],top:face(.008,.47,.02)};

@@ -96,7 +96,7 @@ function loop(now){
       const n=last.filter((p,i)=>i&&p[2]&&!start[i]?.[2]).length;
       const strike=/STRIKE|TURKEY/.test(ev),miss=!strike&&(/GUTTER/.test(ev)||!n);
       window.girlMood=null;
-      if($('theme').value==='city'&&window.girlOn&&(strike||miss))window.girlMood=Emotions.pick(strike?'joy':'sad'); // she reacts herself, no cut-in picture
+      if($('theme').value==='city'&&window.girlOn&&(strike||miss)){window.girlMood=Emotions.pick(strike?'joy':'sad');window.moodSound?.(window.girlMood.kind)} // she reacts herself, no cut-in picture
       else if(u&&(strike||miss))show(strike?'strike':'gutter',u,3000);else emoteWait=0; // other throws go straight to the ball return
     }
     if(!state.over)wasOver=false;

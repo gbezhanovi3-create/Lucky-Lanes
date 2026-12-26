@@ -444,7 +444,7 @@ function drawParty(){
   if(!party)return;
   const kind=partyKind(word),age=partyLen-party,fade=kind==='spare'?1:Math.min(1,party/25);
   g.save();g.globalAlpha=fade;g.textAlign='center';g.textBaseline='middle';
-  if(kind!=='gutter'){
+  if(kind!=='gutter'&&!(window.girlMood&&emoteWait)){
     g.save();g.translate(100,165);g.rotate(age*.012);g.globalAlpha=fade*.17*Math.min(1,age/15);
     for(let i=0;i<14;i++){g.rotate(Math.PI/7);g.fillStyle=`hsl(${i*26+age*3},100%,65%)`;g.beginPath();g.moveTo(0,0);g.lineTo(260,-24);g.lineTo(260,24);g.fill()}
     g.restore();
@@ -465,11 +465,11 @@ function drawParty(){
     else if(c.shape===1){g.beginPath();for(let k=0;k<10;k++){const q=k*Math.PI/5,d=k%2?c.w*.45:c.w;g.lineTo(Math.cos(q)*d,Math.sin(q)*d)}g.fill()}
     else g.fillRect(-c.w/2,-c.w*.8,c.w,c.w*1.6);
     g.restore()});
-  flyers.forEach(f=>{g.font=f.s+'px system-ui';g.fillStyle='#fff';g.save();g.translate(f.x+Math.sin(f.ph)*7,f.y);g.rotate(Math.sin(f.ph)*.4);g.fillText(f.icon,0,0);g.restore()});
+  if(!(window.girlMood&&emoteWait))flyers.forEach(f=>{g.font=f.s+'px system-ui';g.fillStyle='#fff';g.save();g.translate(f.x+Math.sin(f.ph)*7,f.y);g.rotate(Math.sin(f.ph)*.4);g.fillText(f.icon,0,0);g.restore()});
   // title: drops in with an elastic bounce, then pulses
   const t=kind==='spare'?1:Math.min(1,age/40),pop=t<1?1+Math.pow(2,-9*t)*Math.sin((t*10-.75)*2.094):1+Math.sin(age*.14)*.05;
   const m=word.match(/^(.*) (WINS \d+)$/),lines=m?[m[1],m[2]]:[kind==='strike'||kind==='turkey'||kind==='spare'?word:word.replace('GUTTER','GUTTER…')];
-  g.translate(100,165);g.scale(pop,pop);g.rotate(Math.sin(age*.09)*.05);
+  if(window.girlMood&&emoteWait)g.translate(100,82),g.scale(.55,.55);else g.translate(100,165);g.scale(pop,pop);g.rotate(Math.sin(age*.09)*.05);
   if(kind==='win'){g.font='46px system-ui';g.fillStyle='#fff';g.fillText('🏆',0,-52-Math.abs(Math.sin(age*.12))*10)}
   lines.forEach((s,i)=>{const y=(i-(lines.length-1)/2)*34;
     g.font=`900 ${kind==='gutter'?26:32}px Bungee,system-ui`;g.lineJoin='round';

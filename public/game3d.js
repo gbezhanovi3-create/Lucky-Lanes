@@ -744,7 +744,12 @@ function drawBall(o,x,y,col,fall,spin,rest){
 let V,pk=0,cheered=false,chase=0;
 // synthesised sound and music (no audio files needed)
 const live=()=>sound&&ac&&ac.state==='running';
-window.dramaQuiet=()=>dramaOn();window.tone=(...a)=>tone(...a);
+const reacting=()=>!!window.girlMood&&emoteWait>0;window.dramaQuiet=()=>dramaOn()||reacting();
+// neon lane reactions: a big bang for a strike, a slow sad tune for a gutter ball
+window.moodSound=kind=>{
+  if(kind==='joy'){tone(130,.9,.55,'sine',0,28);tone(90,.5,.35,'square',0,30);noiseSound(1.1,1800,.9,0,(d,n)=>{for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-5*i/n)});
+    [523,659,784,1047,784,1047].forEach((f,i)=>{tone(f,.28,.13,'square',.35+i*.13);tone(f/2,.28,.09,'triangle',.35+i*.13)})}
+  else[[440,.55],[415,.55],[392,.55],[330,1.3]].forEach(([f,len],i)=>{const at=.15+i*.55;tone(f,len,.16,'triangle',at,i<3?f*.985:f*.9);tone(f/2,len,.08,'sine',at)})};window.tone=(...a)=>tone(...a);
 // suspense cue: quickening heartbeat, rising strings and a drum roll that cuts out
 window.suspense=s=>{
   if(!live())return;window.suspenseStop();const own=ac.createGain();own.connect(out());bus=own;
@@ -798,6 +803,7 @@ const notes=(list,gap,d=.22,v=.14,type='square',at=0)=>list.forEach((f,i)=>tone(
 const cheer=(len,v)=>noiseSound(len,2600,v,0,(d,n)=>{let p=0;for(let i=0;i<n;i++){const w=Math.random()*2-1,env=Math.min(1,i/(n*.15))*(1-i/n);d[i]=((w-p)*.5+(Math.random()<.002?w*3:0))*env;p=w}}); // crowd and claps
 const whoosh=()=>{noiseSound(.45,1400,.5,0,(d,n)=>{for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n)**2});tone(420,.35,.08,'sine',0,110);tone(110,.18,.25,'sine',.32,50)};
 function party_(w){
+  if(themeId==='city'&&window.girlOn&&/STRIKE|TURKEY|GUTTER/.test(w)&&!/WINS|FINAL|DRAW/.test(w))return;
   if(/WINS|FINAL|DRAW/.test(w)){const lost=/WINS/.test(w)&&state?.over&&!state.local&&state.over.scores[0].id!==me;
     if(lost){notes([392,370,349],.28,.3,.14,'sawtooth');tone(330,.9,.14,'sawtooth',.84,247)}
     else{notes([523,523,523,659,784,659,784,1047],.13,.24);notes([262,330,392,523],.26,.4,.1,'triangle');cheer(3,.55)}}
@@ -812,9 +818,9 @@ let music=true,beat=0,songs=[],song=0;try{music=localStorage.getItem('music')!==
 const track=new Audio();track.volume=.45;
 const mb=document.createElement('button'),nb=document.createElement('button');nb.textContent='Next song';nb.hidden=true;$('snd').after(mb,nb);
 const label=()=>mb.textContent='Music: '+(music?'On':'Off');label();
-const sync=()=>{if(!songs.length)return;if(music&&!$('game').hidden&&!document.hidden){if(track.paused)track.play().catch(()=>{})}else track.pause()};
+const sync=()=>{if(!songs.length)return;if(music&&!reacting()&&!$('game').hidden&&!document.hidden){if(track.paused)track.play().catch(()=>{})}else track.pause()};
 const play=i=>{song=(i+songs.length)%songs.length;track.src='/music/'+encodeURIComponent(songs[song]);sync()};
-setInterval(()=>{dramaOn()?track.pause():sync()},100);
+setInterval(()=>{dramaOn()||reacting()?track.pause():sync()},100);
 track.onended=()=>play(song+1);nb.onclick=()=>play(song+1);
 mb.onclick=()=>{music=!music;label();try{localStorage.setItem('music',music?'on':'off')}catch{}sync()};
 fetch('/music/list').then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)&&l.length){songs=l;nb.hidden=l.length<2;play(Math.random()*l.length|0)}}).catch(()=>{});
@@ -909,11 +915,12 @@ draw=function(){
   // Neon city is played from behind the bowler; once the ball is away the camera goes after it
   const withGirl=themeId==='city'&&girl.ready;window.girlOn=withGirl;
   third+=((withGirl&&!hold&&(!rolling||by>285)?1:0)-third)*.07;
-  if(third>.001&&look===view){const gx=wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.5*third;E[2]+=5.2*third;
+  if(third>.001&&look===view){const gx=wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.5*third;E[2]+=(5.9-camZ)*third;
     look=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]))}
   // neon lane: after a strike or a gutter ball the camera closes in on the bowler's face
   const mood=withGirl&&emoteWait>0?window.girlMood:null,mk=mood?ramp(180-emoteWait,0,40):0;
-  if(mood){const shot=Emotions.camera(mood,180-emoteWait,f,girl.face?girl.face.x:wx(girlX),.6),to=shot.to,eye=shot.eye;
+  if(mood)third=1;
+  if(mood){const shot=Emotions.camera(mood,180-emoteWait,f,girl.face?girl.face.x:wx(girlX),girl.face?girl.face.z:1.3),to=shot.to,eye=shot.eye;
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
@@ -926,6 +933,7 @@ draw=function(){
     const N=state?.rounds||10,rows=(state?.players||[]).slice(0,2).map(u=>u.name.slice(0,9)+'  '+(totals(u.rolls||[],N).map(t=>t[1]).filter(Number).pop()||0));
     BX.gorillaBoard(clock,n,m,{rows,party,cheerWord:word,waiting:!!emoteWait||!!hold||cine(),word:party&&/STRIKE|SPARE|TURKEY/.test(word)?word:''});
   }else floors();
+  if(themeId==='city'&&girl.ready){gl.uniformMatrix4fv(uV,false,mul(V,T(0,-.004,6)));floors();gl.uniformMatrix4fv(uV,false,V)} // floor behind the bowler
   for(let i=-2;i<3&&!bch;i++){const o=i*6.2;
     for(const e of[-1,1]){
       put(GUTTER,mul(T(o+e*2.29,0,mid-.22),S(1,1,len+.44)),steel,9); // trough runs a touch past END, so it looks level with the deck from the bowler
@@ -987,8 +995,9 @@ draw=function(){
   if(withGirl&&(mood||!cine()&&!dramaOn()&&!(rolling&&camZ<-1.2)&&!hold)){ // hidden once the camera has gone past her
     const holding=wind>0||!frames&&!pending&&!hold&&!!held();
     if(wind||holding||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
-    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012,mood,k:mk,time:180-emoteWait});
-    if(holding){inHand=true;const id=ballColor(who());
+    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012,mood,k:mk,time:180-emoteWait,now:clock});
+    if(holding)inHand=true;
+    if(holding&&girl.hasBall){const id=ballColor(who());
       put(BALL,mul(T(...hand),S(.31,.31,.31)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0))}
   }
   const[bx,y]=shown[0];
@@ -1009,7 +1018,8 @@ draw=function(){
   const owner=ret?!!ret.mine:!thrower||thrower===me; // the beach has one chute, on the left
   for(const[x,mine]of bch?[[BX.CHUTE,owner]]:[[3.1,true],[-3.1,false]]){const u=mine?{id:me}:rival,out=[];
     if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);
-    returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them')}}
+    const near=themeId==='city'&&girl.ready&&!cine();if(near)gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,7)));
+    returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them');if(near)gl.uniformMatrix4fv(uV,false,V)}}
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
   rumble(!!rolling&&!dramaOn()&&!impact&&shown[0][0]>-500&&shown[0][1]>-92,shown[0][0],shown[0][1]);
