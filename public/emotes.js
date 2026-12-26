@@ -95,11 +95,15 @@ function loop(now){
       const{u,ev,last,start}=rolling;rolling=null;
       const n=last.filter((p,i)=>i&&p[2]&&!start[i]?.[2]).length;
       const strike=/STRIKE|TURKEY/.test(ev),miss=!strike&&(/GUTTER/.test(ev)||!n);
-      if(u&&(strike||miss))show(strike?'strike':'gutter',u,3000);else emoteWait=0; // other throws go straight to the ball return
+      window.girlMood=null;
+      if($('theme').value==='city'&&window.girlOn&&(strike||miss))window.girlMood=Emotions.pick(strike?'joy':'sad'); // she reacts herself, no cut-in picture
+      else if(u&&(strike||miss))show(strike?'strike':'gutter',u,3000);else emoteWait=0; // other throws go straight to the ball return
     }
     if(!state.over)wasOver=false;
   }
   if(cur&&now-cur.t0<cur.ms)draw(Math.max(now,cur.t0));else{end();cv.style.display='none'}
 }
 requestAnimationFrame(loop);
+// tap to skip her reaction
+$('c').addEventListener('pointerdown',()=>{if(window.girlMood&&emoteWait){emoteWait=0;window.girlMood=null}});
 })();

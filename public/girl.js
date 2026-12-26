@@ -19,7 +19,7 @@ window.GirlBowler=(gl,main)=>{
   const J=s=>({sh:[s*.092,.25,-.01],el:[s*.192,.14,-.015],tip:[s*.066,.068,.045],hip:[s*.058,0,0],kn:[s*.064,-.22,.005],an:[s*.072,-.43,-.01]});
   const R=J(-1),L=J(1);
   const segD=(p,a,b)=>{const d=sub(b,a),t=clamp(dot(sub(p,a),d)/dot(d,d));return[Math.hypot(...sub(p,add(a,mul(d,t)))),t]};
-  let P,UV,I,W,out,norm,ready=false;
+  let P,UV,I,W,out,norm,weld,ready=false;
   function weigh(p){ // up to two bones per vertex: 0 body, 1/2 right arm, 3/4 left arm, 5/6 right leg, 7/8 left leg
     const[x,y,z]=p,s=x<0?-1:1,j=s<0?R:L,o=s<0?0:2,leg=s<0?0:2;
     if(y<-.035){const k=sm(-y,.19,.25);return y>-.1?[0,5+leg,sm(-y,.035,.1)]:[5+leg,6+leg,k]}
@@ -37,7 +37,12 @@ window.GirlBowler=(gl,main)=>{
     const acc=(i,w)=>{const a=j.accessors[i],v=j.bufferViews[a.bufferView],T={5126:Float32Array,5125:Uint32Array,5123:Uint16Array}[a.componentType];
       return new T(d.slice(bin+(v.byteOffset||0)+(a.byteOffset||0),bin+(v.byteOffset||0)+(a.byteOffset||0)+a.count*w*T.BYTES_PER_ELEMENT))};
     P=acc(prim.attributes.POSITION,3);UV=acc(prim.attributes.TEXCOORD_0,2);const all=acc(prim.indices,1);
+    // a slightly trimmer, athletic waist
+    for(let i=0;i<P.length;i+=3)if(Math.abs(P[i])<.09){const g=Math.exp(-(((P[i+1]-.09)/.045)**2));P[i]*=1-.08*g;P[i+2]*=1-.05*g}
+    const seen=new Map();weld=[];for(let i=0;i<P.length/3;i++){const key=[0,1,2].map(c=>Math.round(P[i*3+c]*2000)).join();if(!seen.has(key))seen.set(key,i);weld.push(seen.get(key))}
     W=[];for(let i=0;i<P.length/3;i++)W.push(weigh([P[i*3],P[i*3+1],P[i*3+2]]));
+    for(let i=0;i<W.length;i++){const y=P[i*3+1],[a,b,k]=W[i];if((k>.5?b:a)||y<-.02||y>.115)continue;W[i]=[0,0,0];
+      const max=y<.04?.108-(y+.02)*.22:Math.max(.068,.095-(y-.04)*.4),x=Math.abs(P[i*3]);if(x>max)P[i*3]*=max/x}
     // triangles that glued her hands to her hips would stretch like gum once the arms move: leave them out
     const isArm=i=>{const[a,b,k]=W[i],n=k>.5?b:a;return n>0&&n<5};
     I=[];for(let i=0;i<all.length;i+=3){const t=[all[i],all[i+1],all[i+2]],n=t.filter(isArm).length;
@@ -54,8 +59,20 @@ window.GirlBowler=(gl,main)=>{
   })().catch(e=>console.error('girl model',e));
 
   const SIZE=3.6; // her height in lane units
+  const cache={};
+  function paint(V,fresh){
+    const was=gl.getParameter(gl.TEXTURE_BINDING_2D);
+    gl.useProgram(pr);gl.uniformMatrix4fv(uV,false,V);gl.bindTexture(gl.TEXTURE_2D,tex);
+    [[pb,out,3],[nb,norm,3],[ub,null,2]].forEach(([buf,data,n],i)=>{gl.bindBuffer(gl.ARRAY_BUFFER,buf);if(data&&fresh)gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,0,0)});
+    gl.drawArrays(gl.TRIANGLES,0,I.length);
+    gl.disableVertexAttribArray(2);gl.useProgram(main);gl.bindTexture(gl.TEXTURE_2D,was);
+  }
   // wind: 48..1 while the arm swings, follow: 30..1 after the release
-  function draw(V,{ballX,wind,follow,holding,breath}){
+  function draw(V,{ballX,wind,follow,holding,breath,mood,k=0,time=0}){
+    const e=mood?mood.pose(time):null;
+    const key=wind||follow||mood?null:ballX+'|'+holding;
+    if(key&&key===cache.key){paint(V,false);return cache.hand}
     let th=0,el=.12,gz=1.55,lean=0,stride=0,ready2=holding&&!wind?1:0;
     if(ready2){th=.2;el=1.5}
     if(wind){const q=1-wind/48;
@@ -67,35 +84,44 @@ window.GirlBowler=(gl,main)=>{
     const T=[null];
     const chain=(j,a,b,d1,d2)=>{const r1=turn(sub(j[b],j[a]),d1),a2=j[a],b2=add(a2,r1(sub(j[b],a2)));
       return{first:p=>add(a2,r1(sub(p,a2))),joint:b2,turn:d2}};
-    const arm=(j,s,t,bend,inward)=>{const u=chain(j,'sh','el',armDir(s,t,inward),null),r2=turn(sub(j.tip,j.el),armDir(s,t+bend,ready2?.3:.04));
+    const arm=(j,s,t,bend,inward,fore)=>{const u=chain(j,'sh','el',armDir(s,t,inward),null),r2=turn(sub(j.tip,j.el),armDir(s,t+bend,fore??(ready2?.3:.04)));
       const second=p=>add(u.joint,r2(sub(p,j.el)));return[u.first,second]};
-    const rightArm=arm(R,-1,th,el,.14),leftArm=ready2?arm(L,1,.3,1.35,-.05):arm(L,1,wind||follow?.45*stride:.02,.25,wind||follow?.75:.2);
+    let rightArm=arm(R,-1,th,el,.14),leftArm=ready2?arm(L,1,.3,1.35,-.05):arm(L,1,wind||follow?.45*stride:.02,.25,wind||follow?.75:.2);
+    if(e){stride=0;lean=(e.lean||0)*k;gz=.6;
+      const pose=(j,s,a)=>arm(j,s,mix(.1,a[0],k),mix(.2,a[1],k),mix(.2,a[2],k),a[3]);
+      rightArm=pose(R,-1,e.R);leftArm=pose(L,1,e.L)}
     const legs=(j,t,knee)=>{const rot=(a,p,o)=>{const c=Math.cos(a),s=Math.sin(a),y=p[1]-o[1],z=p[2]-o[2];return[p[0],o[1]+y*c+z*s,o[2]+z*c-y*s]};
       const k2=rot(t,j.kn,j.hip);return[p=>rot(t,p,j.hip),p=>add(k2,sub(rot(t-knee,p,j.kn),j.kn))]};
     // left foot steps forward and takes the weight, the right one trails behind
-    const rl=legs(R,-.6*stride,.35*stride),ll=legs(L,.75*stride,.95*stride);
+    const rl=legs(R,...(e?.legR||[-.6*stride,.35*stride])),ll=legs(L,...(e?.legL||[.75*stride,.95*stride]));
     T.push(...rightArm,...leftArm,...rl,...ll);
     const cl=Math.cos(lean),sl=Math.sin(lean),bend=(p,w)=>{if(!w)return p;const y=p[1],z=p[2];return[p[0],y*cl-z*sl,z*cl+y*sl]};
+    const hp=(e?.head||0)*k,hc=Math.cos(hp),hs=Math.sin(hp),
+      head=p=>{const w=sm(p[1],.27,.32);if(!w||!hp)return p;const y=p[1]-.3,z=p[2];return[p[0],mix(p[1],.3+y*hc-z*hs,w),mix(z,z*hc+y*hs,w)]};
     const at=(p,bone)=>bone?T[bone](p):p,upper=b=>b<5;
     const pos=[];let low=9;
     for(let i=0;i<W.length;i++){const p=[P[i*3],P[i*3+1],P[i*3+2]],[a,b,k]=W[i];
       let q=at(p,a);if(k)q=add(mul(q,1-k),mul(at(p,b),k));
       if(upper(a)&&upper(b))q=bend(q,sm(p[1],-.02,.08));
-      pos.push(q);if(q[1]<low)low=q[1]}
+      q=head(q);pos.push(q);if(q[1]<low)low=q[1]}
     // place her in the world: turned to face the pins, feet on the floor
-    const gx=(ballX-100)/40-.55,world=q=>[gx-q[0]*SIZE,(q[1]-low)*SIZE,gz-q[2]*SIZE+breath];
+    const gx=(ballX-100)/40-.55,a=e?Math.PI*k+(e.spin||0):0,ca=Math.cos(a),sa=Math.sin(a),hop=(e?.hop||0)*k,sway=(e?.sway||0)*k,
+      world=q=>[gx+sway-(ca*q[0]+sa*q[2])*SIZE,(q[1]-low)*SIZE+hop,gz-(ca*q[2]-sa*q[0])*SIZE];
+    const face=(x,y,z)=>world(bend(head([x,y,z]),1));
+    api.face={x:gx,y:0,z:gz,eyes:[face(-.024,.395,.075),face(.04,.395,.075)],top:face(.008,.47,.02)};
     const w=pos.map(world);
-    for(let i=0;i<I.length;i+=3){const A=w[I[i]],B=w[I[i+1]],C=w[I[i+2]],n=unit(cross(sub(B,A),sub(C,A)));
-      for(let k=0;k<3;k++){const v=w[I[i+k]],o=(i+k)*3;out[o]=v[0];out[o+1]=v[1];out[o+2]=v[2];norm[o]=n[0];norm[o+1]=n[1];norm[o+2]=n[2]}}
-    const was=gl.getParameter(gl.TEXTURE_BINDING_2D);
-    gl.useProgram(pr);gl.uniformMatrix4fv(uV,false,V);gl.bindTexture(gl.TEXTURE_2D,tex);
-    [[pb,out,3],[nb,norm,3],[ub,null,2]].forEach(([buf,data,n],i)=>{gl.bindBuffer(gl.ARRAY_BUFFER,buf);if(data)gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
-      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,0,0)});
-    gl.drawArrays(gl.TRIANGLES,0,I.length);
-    gl.disableVertexAttribArray(2);gl.useProgram(main);gl.bindTexture(gl.TEXTURE_2D,was);
+    const sum=[];
+    // while she reacts, drop the triangles that the pose would pull into spikes
+    const bad=i=>mood&&[[0,1],[1,2],[2,0]].some(([a,b])=>{const u=I[i+a],v=I[i+b],now=Math.hypot(...sub(w[u],w[v])),was=Math.hypot(P[u*3]-P[v*3],P[u*3+1]-P[v*3+1],P[u*3+2]-P[v*3+2])*SIZE;return now>was*1.8+.1});
+    for(let i=0;i<I.length;i+=3){const A=w[I[i]],n=cross(sub(w[I[i+1]],A),sub(w[I[i+2]],A));
+      for(let c=0;c<3;c++){const id=weld[I[i+c]];sum[id]=sum[id]?add(sum[id],n):n}}
+    I.forEach((v,i)=>{const n=unit(sum[weld[v]]),o=i*3;const at3=bad(i-i%3)?I[i-i%3]:v;
+      for(let c=0;c<3;c++){out[o+c]=w[at3][c];norm[o+c]=n[c]}});
+    paint(V,true);
     // where the ball sits in her right hand
     const hand=world(bend(rightArm[1](R.tip),1)),dir=unit(sub(hand,world(bend(rightArm[1](R.el),1))));
-    return add(hand,mul(dir,.2));
+    cache.key=key;return cache.hand=add(hand,mul(dir,.2));
   }
-  return{draw,get ready(){return ready}};
+  const api={draw,face:null,get ready(){return ready}};
+  return api;
 };

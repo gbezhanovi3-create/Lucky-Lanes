@@ -859,6 +859,12 @@ function motionBlur(rolling){
   g.globalCompositeOperation='destination-out';g.globalAlpha=1;g.fillStyle=hole;g.beginPath();g.arc(X,Y,R*1.05,0,7);g.fill();
   g.restore();
 }
+// her reaction effects, in screen space
+function moodFx(mood,face,t){
+  const at=p=>{const w=V[3]*p[0]+V[7]*p[1]+V[11]*p[2]+V[15];return[100+100*(V[0]*p[0]+V[4]*p[1]+V[8]*p[2]+V[12])/w,190-190*(V[1]*p[0]+V[5]*p[1]+V[9]*p[2]+V[13])/w]};
+  const[a,b]=face.eyes.map(at).sort((p,q)=>p[0]-q[0]);
+  Emotions.draw(g,mood,a,b,t);
+}
 draw=function(){
   const n=Math.min(4,clock-last);last=clock;ballScreen=null;
   Object.assign(cv.style,{left:C.offsetLeft+'px',top:C.offsetTop+'px',width:C.clientWidth+'px',height:C.clientHeight+'px'});
@@ -905,6 +911,12 @@ draw=function(){
   third+=((withGirl&&!hold&&(!rolling||by>285)?1:0)-third)*.07;
   if(third>.001&&look===view){const gx=wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.5*third;E[2]+=5.2*third;
     look=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]))}
+  // neon lane: after a strike or a gutter ball the camera closes in on the bowler's face
+  const mood=withGirl&&emoteWait>0?window.girlMood:null,mk=mood?ramp(180-emoteWait,0,40):0;
+  if(mood){const shot=Emotions.camera(mood,180-emoteWait,f,girl.face?girl.face.x:wx(girlX),.6),to=shot.to,eye=shot.eye;
+    const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
+    eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
   V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);applyTheme();gl.uniform3fv(U('fg'),TH.fog);gl.clearColor(...TH.sky,1);gl.clear(17664);
   {const[x0,y0]=shown[0];if(!low&&!beach())reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55],bch=beach();
@@ -972,10 +984,10 @@ draw=function(){
   if(bch)BX.lemur(hold?200-hold:0); // beach only: at rest beside the lane, sweeping while pins are set
   chipsDraw(n);if(bch)BX.drawSand(n);
   let inHand=false;
-  if(withGirl&&!cine()&&!dramaOn()&&!(rolling&&camZ<-1.2)&&!hold){ // hidden once the camera has gone past her
+  if(withGirl&&(mood||!cine()&&!dramaOn()&&!(rolling&&camZ<-1.2)&&!hold)){ // hidden once the camera has gone past her
     const holding=wind>0||!frames&&!pending&&!hold&&!!held();
     if(wind||holding||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
-    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012});
+    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012,mood,k:mk,time:180-emoteWait});
     if(holding){inHand=true;const id=ballColor(who());
       put(BALL,mul(T(...hand),S(.31,.31,.31)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0))}
   }
@@ -1004,6 +1016,7 @@ draw=function(){
   if(state&&!frames&&!hold&&state.turn!==turnWas){turnWas=state.turn;if(turnWas===me&&!state.over)notes([880,1175],.12,.2,.1,'sine')} // your turn
   // overlay: aim arrows, hand, scoreboard, celebration
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,C.width,C.height);g.setTransform(K,0,0,K,0,0);
+  if(mood&&mk>.8&&girl.face)moodFx(mood,girl.face,180-emoteWait);
   if(cine()){ // cinema frame only: no hand or scoreboard over the shot
     const fill=ret.t>=(classic()?124:150),cut=Math.max(0,1-(ret.t-(fill&&!beach()?(classic()?124:150):0))/14);
     if(cut){g.globalAlpha=cut;g.fillStyle='#05030c';g.fillRect(0,0,200,380);g.globalAlpha=1}
