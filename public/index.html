@@ -530,7 +530,7 @@ function tick(){
   if(pending&&launch&&wind){if(!--wind)follow=30}
   else if(pending&&launch){launch.n++;const d=Math.min(launch.v*3/ROLL*launch.n,295);launch.bx=Math.max(9,Math.min(191,launch.x+Math.sin(launch.a)*d+hookDrift(launch,launch.n*3/ROLL)));launch.by=350-Math.cos(launch.a)*d;shown[0]=[launch.bx,launch.by,0]}
   const speed=1;
-  if(phase==='pos'){t+=speed;x=100+Math.sin(t/28)*65;shown[0]=[x,350,0]}
+  if(phase==='pos'){if(!window.manual){t+=speed;x=100+Math.sin(t/28)*65}shown[0]=[x,350,0]}
   if(impact)impact.t++;
   if(frames&&!drama&&$('theme').value!=='beach')drama=findDrama(frames);
   if(frames&&!dramaOn()){

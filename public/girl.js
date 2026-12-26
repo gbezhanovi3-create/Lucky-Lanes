@@ -43,6 +43,8 @@ window.GirlBowler=(gl,main)=>{
     W=[];for(let i=0;i<P.length/3;i++)W.push(weigh([P[i*3],P[i*3+1],P[i*3+2]]));
     for(let i=0;i<W.length;i++){const y=P[i*3+1],[a,b,k]=W[i];if((k>.5?b:a)||y<-.02||y>.115)continue;W[i]=[0,0,0];
       const max=y<.04?.108-(y+.02)*.22:Math.max(.068,.095-(y-.04)*.4),x=Math.abs(P[i*3]);if(x>max)P[i*3]*=max/x}
+    // the new shorts (appended to the model) stay on the hips
+    for(let i=j.asset.extras?.body??W.length;i<W.length;i++)W[i]=[0,0,0];
     // triangles that glued her hands to her hips would stretch like gum once the arms move: leave them out
     const isArm=i=>{const[a,b,k]=W[i],n=k>.5?b:a;return n>0&&n<5};
     I=[];for(let i=0;i<all.length;i+=3){const t=[all[i],all[i+1],all[i+2]],n=t.filter(isArm).length;
@@ -69,13 +71,13 @@ window.GirlBowler=(gl,main)=>{
     gl.disableVertexAttribArray(2);gl.useProgram(main);gl.bindTexture(gl.TEXTURE_2D,was);
   }
   // wind: 48..1 while the arm swings, follow: 30..1 after the release
-  function draw(V,{ballX,wind,follow,holding,breath,mood,k=0,time=0,now=0}){
+  function draw(V,{ballX,wind,follow,holding,breath,mood,k=0,time=0,now=0,oz=0}){
     // a new turn: she walks to the ball return, bends and takes the ball
     if(holding&&!wind){if(pickAt===null)pickAt=now}else pickAt=null;
-    const p=pickAt===null?1:clamp((now-pickAt)/90),go=p<1?sm(p,0,.35)-sm(p,.65,1):0,dip=p<1?sm(p,.25,.48)-sm(p,.52,.72):0;
+    const p=pickAt===null?1:clamp((now-pickAt)/120),go=p<1?sm(p,0,.35)-sm(p,.65,1):0,dip=p<1?sm(p,.25,.48)-sm(p,.52,.72):0;
     api.hasBall=p>=.5;
     const e=mood?mood.pose(time):null;
-    const key=wind||follow||mood||p<1?null:ballX+'|'+holding;
+    const key=wind||follow||mood||p<1?null:ballX+'|'+holding+'|'+oz;
     if(key&&key===cache.key){paint(V,false);return cache.hand}
     let th=0,el=.12,gz=2.25,lean=0,stride=0,ready2=holding&&!wind?1:0;
     if(ready2){th=.2;el=1.5}
@@ -84,6 +86,7 @@ window.GirlBowler=(gl,main)=>{
       gz=mix(2.25,1.3,sm(q,0,1));stride=sm(q,.25,.9);lean=.42*sm(q,.2,.8)}
     else if(follow){const n=1-follow/30;th=mix(.6,2.1,sm(n,0,.55));th=mix(th,1,sm(n,.6,1));gz=1.3;stride=1;lean=.42-.15*n}
     else if(!holding){gz=1.3;th=.05}
+    if(!mood)gz+=oz*(wind?wind/48:follow?0:1); // joystick: forward and back
     const armDir=(s,t,inward)=>[s*inward,-Math.cos(t),Math.sin(t)];
     const T=[null];
     const chain=(j,a,b,d1,d2)=>{const r1=turn(sub(j[b],j[a]),d1),a2=j[a],b2=add(a2,r1(sub(j[b],a2)));

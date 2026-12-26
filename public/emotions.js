@@ -5,16 +5,16 @@ window.Emotions=(()=>{
   const both=a=>({R:a,L:a});
   const list={
     joy:{
-      jump:{cam:['full'],fx:'stars',pose:t=>({...both([2.15+S(t*.3)*.18,.7,.6]),hop:A(S(t*.16))*.3,head:-.1})},
+      jump:{cam:['full'],fx:'stars',pose:t=>({...both([2.15+S(t*.3)*.18,.7,.6]),hop:A(S(t*.16))*.3,head:-.1,legR:[.25*(1-A(S(t*.16))),.6*(1-A(S(t*.16)))],legL:[.25*(1-A(S(t*.16))),.6*(1-A(S(t*.16)))]})},
       dance:{cam:['full'],fx:'notes',pose:t=>({R:[1.3+S(t*.2)*.9,.8,.5],L:[1.3-S(t*.2)*.9,.8,.5],sway:S(t*.2)*.22,hop:A(S(t*.2))*.08,legR:[0,Math.max(0,S(t*.2))*.5],legL:[0,Math.max(0,-S(t*.2))*.5]})},
-      yes:{cam:['mid'],fx:'burst',pose:t=>{const p=sm(t,35,50);return{R:[1.7-1.3*p,1.6+.7*p,.25,-.1],L:rest,lean:.16*p,head:-.08}}},
+      yes:{cam:['mid'],fx:'burst',pose:t=>{const p=sm(t,35,50);return{R:[1.7-1.3*p,1.6+.7*p,.25,-.1],L:rest,lean:.16*p,head:-.08,legR:[.5*p,.9*p],hop:S(Math.PI*sm(t,50,80))*.15}}},
       spin:{cam:['full'],fx:'confetti',pose:t=>({...both([1.4,.3,1.3]),spin:Math.PI*2*sm(t,35,110),hop:S(Math.PI*sm(t,35,110))*.25})},
       kiss:{cam:['mid','face'],fx:'hearts',pose:t=>{const p=sm(t,55,80);return{R:[.75+.75*p,2.1-1.9*p,-.2+.3*p,-.2+.2*p],L:rest,head:-.06}}}},
     sad:{
       cry:{cam:['mid','face'],fx:'tears',pose:t=>({...both([.75+S(t*.5)*.04,2.1,-.22,-.22]),head:.38+S(t*.45)*.03,lean:.12})},
       angry:{cam:['full','face'],fx:'anger',pose:t=>{const k=Math.max(0,S(t*.22));return{...both([.25,.6,.45]),legR:[.7*k,1.2*k],head:.14,lean:.08,sway:S(t*1.3)*.02}}},
-      down:{cam:['full'],fx:'rain',pose:t=>({...both([.02,.05,.14]),head:.5,lean:.2,sway:S(t*.05)*.05})},
-      shock:{cam:['mid','face'],fx:'shock',pose:t=>({...both([1.7,1.75,.75,-.5]),lean:-.12*sm(t,0,30),head:-.1,sway:S(t*.9)*.015})},
+      down:{cam:['full'],fx:'rain',pose:t=>({...both([.02,.05,.14]),head:.5+S(t*.09)*.04,lean:.2+S(t*.09)*.03,sway:S(t*.05)*.05,legR:[.08,.2],legL:[.08,.2]})},
+      shock:{cam:['mid','face'],fx:'shock',pose:t=>({...both([1.5,1.6,.7,-.3]),lean:-.12*sm(t,0,30),head:-.1,sway:S(t*.9)*.015})},
       shy:{cam:['mid','face'],fx:'sweat',pose:t=>({R:[2.1,1.8+S(t*.55)*.12,.65,-.55],L:rest,head:.14,sway:S(t*.08)*.06})}}};
   const last={},other=(key,arr)=>{const a=arr.filter(v=>v!==last[key]);return last[key]=a[Math.random()*a.length|0]};
   function pick(kind,name){

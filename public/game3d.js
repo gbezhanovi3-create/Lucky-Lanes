@@ -149,6 +149,105 @@ const beach=()=>themeId==='beach';
 function skipPill(g){g.fillStyle='#000a';g.beginPath();g.roundRect?g.roundRect(64,303,72,24,12):g.rect(64,303,72,24);g.fill();g.fillStyle='#fff';g.font='700 11px system-ui';g.fillText('SKIP ⏭',100,316)}
 function put(me,M,c,m=0){if(beach()&&m>=10&&m<=16)m=22; /* every ball is a coconut here */gl.bindBuffer(34962,me.b);gl.vertexAttribPointer(ap,3,5126,false,24,0);gl.vertexAttribPointer(an,3,5126,false,24,12);gl.uniformMatrix4fv(uM,false,M);gl.uniform3fv(uc,c);gl.uniform1i(um,m);gl.drawArrays(4,0,me.n)}
 const box=(x,y,z,w,h,d,c,m)=>put(BOX,mul(T(x,y,z),S(w,h,d)),c,m);
+// the hall behind the neighbouring lanes, seen in the side shot: wall, signs, sofas, tables, people, lamps
+function lounge(side){
+  const M=lounge.m||(lounge.m={torso:lathe([[0,0],[.82,.02],[.7,.3],[.86,.6],[1,.82],[.78,.95],[.35,1],[0,1]],14),
+    limb:lathe([[0,0],[1,0],[.68,1],[0,1]],10),shade:lathe([[1,0],[.86,.3],[.22,1],[0,1]],18)});
+  const neon=themeId!=='classic',cheer=!!emoteWait&&/STRIKE|TURKEY/.test(word),t=clock,S_=Math.sin,Y0=-.25,
+    wall=neon?[.1,.06,.21]:[.3,.16,.08],trim=neon?[.1,.9,1]:[.95,.72,.3],pink=neon?[1,.25,.75]:[.85,.2,.15],
+    felt=neon?[.05,.52,.68]:[.05,.45,.22],wood=[.36,.19,.08],dark=[.12,.07,.05],brass=[.85,.66,.25],cue=[.9,.74,.45],
+    ball=(x,y,z,a,b,c,col)=>put(BALL,mul(T(side*x,y,z),S(a,b,c)),col),
+    cyl=(x,y,z,r,h,col)=>put(CYL,mul(T(side*x,y,z),S(r,h,r)),col),
+    // a rounded, tapering rod between two points (dx is the distance from the lanes)
+    rod=(p,q,r,col,caps=true)=>{const a=[side*p[0],p[1],p[2]],b=[side*q[0],q[1],q[2]],v=b.map((n,i)=>n-a[i]),len=Math.hypot(...v)||1,u=v.map(n=>n/len),
+      s=Math.abs(u[1])<.99?[u[2],0,-u[0]]:[1,0,0],l=Math.hypot(...s),x=s.map(n=>n/l),z=[x[1]*u[2]-x[2]*u[1],x[2]*u[0]-x[0]*u[2],x[0]*u[1]-x[1]*u[0]];
+      put(M.limb,[x[0]*r,x[1]*r,x[2]*r,0,v[0],v[1],v[2],0,z[0]*r,z[1]*r,z[2]*r,0,...a,1],col);
+      if(caps){put(BALL,mul(T(...a),S(r,r,r)),col);put(BALL,mul(T(...b),S(r*.68,r*.68,r*.68)),col)}};
+  const SHIRT=[[.2,.5,.95],[.95,.75,.15],[.9,.28,.42],[.18,.72,.52],[.66,.3,.82],[.92,.92,.95],[.95,.45,.1]],
+    SKIN=[[.95,.73,.58],[.72,.5,.36],[.86,.62,.46]],HAIR=[[.18,.09,.05],[.05,.04,.04],[.66,.4,.13],[.4,.13,.06]];
+  // one person: n picks the colours; yaw 0 faces away from the lanes, PI faces the camera
+  const person=(n,x,z,yaw,o={})=>{const c=Math.cos(yaw),s=S_(yaw),lean=o.lean||0,step=o.step||0,jump=cheer?Math.abs(S_(t*.2+n))*.22:0,y=Y0+jump,
+      _s=shade(x,z,.55,.55),W=(f,h,w)=>[x+f*c-w*s,y+h,z+f*s+w*c],shirt=SHIRT[n%7],skin=SKIN[n%3],hair=HAIR[n%4],pants=n%2?[.13,.18,.34]:[.2,.2,.24];
+    for(const r of[-1,1]){const g=step*r,knee=W(g*.3+.04,.56+Math.max(0,g)*.08,r*.13),foot=W(g*.62,.1+Math.max(0,g)*.14,r*.15);
+      rod(W(0,1.02,r*.11),knee,.12,pants);rod(knee,foot,.09,pants);
+      const toe=W(g*.62+.09,.07+Math.max(0,g)*.14,r*.15);ball(toe[0],toe[1],toe[2],.14,.08,.11,[.93,.93,.95])}
+    const hip=W(0,.98,0),neck=W(lean,1.66-lean*.25,0),v=[side*(neck[0]-hip[0]),neck[1]-hip[1],neck[2]-hip[2]],len=Math.hypot(...v),u=v.map(q=>q/len),
+      wx=[-side*s,0,c],d=[wx[1]*u[2]-wx[2]*u[1],wx[2]*u[0]-wx[0]*u[2],wx[0]*u[1]-wx[1]*u[0]];
+    put(M.torso,[d[0]*.17,d[1]*.17,d[2]*.17,0,v[0],v[1],v[2],0,wx[0]*.27,wx[1]*.27,wx[2]*.27,0,side*hip[0],hip[1],hip[2],1],shirt);
+    const head=W(lean*1.25,1.93-lean*.3,0),at=(f,h,w)=>[head[0]+f*c-w*s,head[1]+h,head[2]+f*s+w*c];
+    rod(neck,head,.075,skin,false);ball(...head,.19,.22,.19,skin);ball(...at(-.05,.07,0),.21,.2,.21,hair);
+    if(n%3===1)ball(...at(-.17,-.08,0),.13,.26,.19,hair); // longer hair
+    for(const r of[-1,1]){ball(...at(.175,.02,r*.07),.028,.034,.028,[.07,.04,.04]);ball(...at(-.01,0,r*.19),.035,.055,.035,skin)}
+    ball(...at(.19,-.04,0),.035,.04,.035,skin);ball(...at(.165,-.105,0),.03,.018,.05,[.65,.22,.22]);
+    const hands=cheer?[[.1,2.3,-.55],[.1,2.3,.55]]:o.hands||[[.05+step*.3,.98,-.4],[.05-step*.3,.98,.4]];
+    hands.forEach(([f,h,w],i)=>{const r=i?1:-1,sh=W(lean,1.55-lean*.25,r*.28),ha=W(f,h,w),
+        el=[(sh[0]+ha[0])/2-.1*c,(sh[1]+ha[1])/2-.08,(sh[2]+ha[2])/2+.12*r*c];
+      rod(sh,el,.09,shirt);rod(el,ha,.065,skin);ball(...ha,.075,.075,.075,skin)});
+    return W};
+  // floor and back wall with glowing arches
+  box(side*17.5,-.36,-22,17,.2,68,neon?[.085,.05,.17]:[.2,.07,.07]);
+  for(let z=-26;z<=10;z+=2.4)rod([9.4,-.25,z],[25.6,-.25,z],.025,neon?[.35,.1,.6]:[.36,.14,.1],false);
+  box(side*26,4.5,-22,.4,10,68,wall);
+  for(let i=0;i<8;i++){const z=7-i*4.4,c=i%2?trim:pink,pts=Array.from({length:9},(_,k)=>{const a=k/8*Math.PI;return[25.7,2.6+S_(a)*1.5,z+Math.cos(a)*1.5]});
+    pts.slice(1).forEach((p,k)=>rod(pts[k],p,.09,c));rod([25.7,.4,z-1.5],pts[8],.09,c);rod([25.7,.4,z+1.5],pts[0],.09,c);
+    ball(25.6,2.5,z,.1,.7,.7,[.05,.05,.12]);ball(25.45,2.3,z-.2,.14,.42,.27,[.96,.96,.96]);ball(25.45,2.9,z-.2,.12,.22,.15,[.96,.96,.96]);
+    ball(25.4,2.68,z-.2,.14,.06,.17,[.9,.1,.1]);ball(25.45,2.2,z+.38,.2,.33,.33,i%2?[1,.8,.15]:[.25,.85,1])}
+  const shade=(x,z,rx,rz)=>glow(BALL,mul(T(side*x,Y0+.012,z),S(rx,.008,rz)),[0,0,0],0,.42); // soft floor shadow
+  // billiard tables with a player making a shot while a friend waits
+  const COL=[[1,.8,.1],[.85,.08,.08],[.1,.2,.8],[.07,.07,.07],[1,.45,.05],[.5,.1,.6]];
+  for(let i=0;i<4;i++){const x=12.6,z=2-i*6.2,H=.78,_s=shade(12.6,z,1.25,2),p=((t+i*67)%220)/220,
+      aim=p<.55?S_(p*60)*.14:p<.62?.14-(p-.55)*6:-.28,go=Math.max(0,Math.min(1,(p-.6)/.18)),hit=Math.max(0,Math.min(1,(p-.73)/.22));
+    for(const a of[-.62,.62])for(const b of[-1.35,1.35]){rod([x+a,Y0,z+b],[x+a,H-.15,z+b],.14,wood);ball(x+a,H+.1,z+b,.15,.15,.15,brass)}
+    box(side*x,H-.04,z,1.5,.24,2.9,dark);box(side*x,H+.1,z,1.42,.05,2.82,felt);
+    for(const a of[-.78,.78])rod([x+a,H+.13,z-1.45],[x+a,H+.13,z+1.45],.1,wood,true);
+    for(const b of[-1.48,1.48])rod([x-.78,H+.13,z+b],[x+.78,H+.13,z+b],.1,wood,true);
+    const bx=z+.75-go*1.35;ball(x,H+.21,go<1?bx:z-.6+hit*.15,.085,.085,.085,[.96,.96,.96]);
+    if(hit<1)ball(x-hit*.66,H+.21,z-.72-hit*.6,.085,.085,.085,COL[i%6]);
+    for(let k=0;k<5;k++)ball(x+[-.45,.35,.5,-.2,.15][k],H+.2,z+[-.1,.3,-1,1.1,-.35][k],.08,.08,.08,COL[(i+k+1)%6]);
+    person(i*2+1,x,z+1.95,-Math.PI/2,{lean:.5,hands:[[.72+aim,1.2,-.1],[1.18+aim*.2,1.2,.08]]});
+    rod([x+.1,H+.42,z+2.25-aim],[x,H+.24,z+.86-aim],.028,cue);
+    const W=person(i*2+2,x+1.5,z-1.5,Math.PI,{hands:[[.3,1.25+S_(t*.04+i)*.05,-.25],[.15,.98,.4]]});
+    rod(W(.34,.05,-.27),W(.3,2.15,-.25),.026,cue);
+    rod([x,6,z-.8],[x,3.35,z-.8],.015,[.3,.3,.34],false);rod([x,6,z+.8],[x,3.35,z+.8],.015,[.3,.3,.34],false);
+    for(const b of[-.8,.8]){put(M.shade,mul(T(side*x,2.95,z+b),S(.48,.42,.48)),neon?pink:[.1,.42,.24]);ball(x,2.98,z+b,.2,.1,.2,[1,.96,.75])}}
+  // entertainment centre toward the pin end: arcade cabinets, air hockey, a dance floor, darts
+  const glowC=[[1,.25,.75],[.15,.9,1],[1,.8,.15],[.35,1,.4]],blink=k=>glowC[(k+(t>>4))%4];
+  for(let i=0;i<7;i++){const z=-19-i*3.3,x=19.2,c=glowC[i%4];shade(x,z,.8,.9);
+    for(const w of[-.45,0,.45]){rod([x,Y0,z+w],[x,1.35,z+w],.27,[.1,.08,.2]);rod([x+.1,1.35,z+w],[x+.2,2.45,z+w],.25,[.1,.08,.2])}
+    rod([x-.3,1.22,z-.6],[x-.3,1.22,z+.6],.13,c);rod([x-.1,2.62,z-.6],[x-.1,2.62,z+.6],.17,blink(i));
+    for(let k=0;k<3;k++)rod([x-.16,1.65+k*.22,z-.45],[x-.12,1.65+k*.22,z+.45],.09,blink(i+k));
+    ball(x-.5,1.43,z-.2,.07,.12,.07,[.9,.1,.1]);for(const w of[.1,.3])ball(x-.5,1.37,z+w,.06,.05,.06,c);
+    if(i%2===0)person(i+2,18.05,z,0,{hands:[[.55,1.3+S_(t*.3+i)*.05,-.2],[.55,1.3-S_(t*.27+i)*.05,.2]]})}
+  for(let i=0;i<2;i++){const z=-20-i*7.5,x=13.2,H=.75,pz=Math.sin(t*.075+i*2)*1.15,px=Math.sin(t*.11+i)*.45;shade(x,z,1.1,1.8);
+    for(const a of[-.6,.6])for(const b of[-1.2,1.2])rod([x+a,Y0,z+b],[x+a,H,z+b],.13,[.15,.3,.75]);
+    box(side*x,H,z,1.4,.2,2.8,[.16,.2,.5]);box(side*x,H+.11,z,1.22,.03,2.62,[.85,.95,1]);
+    for(const a of[-.68,.68])rod([x+a,H+.14,z-1.38],[x+a,H+.14,z+1.38],.09,glowC[i]);
+    for(const b of[-1.38,1.38])rod([x-.68,H+.14,z+b],[x+.68,H+.14,z+b],.09,glowC[i]);
+    ball(x+px,H+.16,z+pz,.11,.035,.11,[1,.3,.1]);
+    for(const e of[-1,1]){const reach=[x+px*.7,H+.24,z+e*1.05];ball(...reach,.15,.09,.15,e<0?[.9,.1,.1]:[.1,.3,.9]);
+      person(i*2+(e>0),x+px*.5,z+e*1.95,-e*Math.PI/2,{lean:.3,hands:[[.85,H+.3,px*.3*e],[.1,1,.38]]})}}
+  for(let i=0;i<12;i++)for(let k=0;k<3;k++)ball(14.6+k*1.1,Y0+.02,-33-i*1.05,.5,.012,.48,glowC[(i+k*2+(t>>5))%4]);
+  for(let i=0;i<4;i++){const z=-34.5-i*2.8,a=t*.16+i*1.7;
+    person(i+1,15.3+(i%2)*1.4,z+S_(a*.5)*.4,Math.PI+S_(a*.3)*.8,{step:S_(a)*.22,hands:[[.25,1.5+S_(a)*.7,-.55],[.25,1.5-S_(a)*.7,.55]]})}
+  rod([16,6.5,-38],[16,4.6,-38],.02,[.4,.4,.45],false);ball(16,4.3,-38,.45,.45,.45,[.85,.9,1]);
+  for(let k=0;k<14;k++){const a=k*.45+t*.04;ball(16+Math.cos(a)*.43,4.3+S_(k*2.1)*.25,-38+S_(a)*.43,.07,.07,.07,blink(k))}
+  for(let i=0;i<4;i++){const z=-31-i*4.6;[[.75,[.08,.08,.08]],[.55,[.95,.9,.8]],[.36,[.85,.1,.1]],[.18,[.1,.6,.2]],[.07,[1,.8,.1]]].forEach(([r,c],k)=>ball(25.6-k*.04,2.7,z,.06,r,r,c))}
+  // people strolling across the hall, in both directions
+  for(let i=0;i<4;i++){const dir=i%2?1:-1,z=((t*.022*dir+i*9.3)%34+34)%34-25,a=t*.13+i;
+    person(i+3,16.2+(i%2)*1.1,z,dir*Math.PI/2,{step:S_(a)*.55})}
+  // the bar: counter, shelves of bottles, a bartender and guests on stools
+  rod([21.4,.95,-27],[21.4,.95,9],.16,brass);for(let z=-26;z<=8;z+=.55)rod([21.55,Y0,z],[21.55,.9,z],.2,z%1.1>-.5?wood:dark,false);
+  for(const h of[1.5,2.25]){rod([25.3,h,-27],[25.3,h,9],.06,brass,false);
+    for(let z=-24;z<=6;z+=.7){const c=COL[Math.abs(Math.round(z*3+h*5))%6];cyl(25.2,h+.25,z,.11,.36,c);cyl(25.2,h+.52,z,.04,.2,c)}}
+  for(let i=0;i<4;i++){const z=4-i*7.5;person(i+5,23,z+S_(t*.012+i*2)*1.6,Math.PI,{hands:[[.45,1.25+S_(t*.09+i)*.08,-.2],[.45,1.2,.2]]})}
+  for(let i=0;i<7;i++){const z=5.5-i*4.3,sip=Math.max(0,S_(t*.03+i*1.9));cyl(20.6,.35,z,.07,1.1,[.6,.6,.66]);cyl(20.6,.93,z,.36,.14,pink);
+    if(i%2===0){person(i,20.55,z,0,{hands:[[.55,1.15+sip*.6,-.15],[.5,1.15,.3]]});cyl(21.1,1.2+sip*.6,z-.15,.07,.2,[1,.6,.15])}}
+  // potted plants
+  for(const[x,z]of[[15,-1.1],[15,-7.3],[15,-13.5],[15,-19.7],[19,-4],[19,-12.6],[19,4.4]]){
+    shade(x,z,.75,.75);rod([x,Y0,z],[x,.45,z],.24,[.75,.36,.2]);cyl(x,.46,z,.34,.1,[.85,.48,.26]);
+    for(let n=0;n<10;n++){const a=n*2.4,r=.25+(n%3)*.17,top=[x+Math.cos(a)*r,1+(n%4)*.27+S_(t*.02+n)*.03,z+S_(a)*r];
+      rod([x,.45,z],top,.028,[.13,.38,.11],false);ball(...top,.17,.09,.27,n%2?[.1,.52,.18]:[.2,.7,.25])}}
+}
 const K3=1/40;let EXTRA=20;const wx=x=>(x-100)*K3,wz=y=>(y-350)*K3-EXTRA*Math.max(0,Math.min(1,(350-y)/322));let END=wz(-92);
 const SPOTS=rack().slice(1),hex=c=>c.map(v=>v/255);
 const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:-1,h:0,vh:0,p:0,r:i*2.4,rv:0,rs:0,ox:0,oz:0,yr:0,mark:null,hit:false,gone:!up,back:0,bv:0,drop:0,ht:0,crumbled:false,swept:false,mound:null});
@@ -909,6 +1008,7 @@ draw=function(){
     const bz=END+(-9.7-END)*Math.min(130,Math.max(0,ret.t))/130;
     const view2=beach()?BX.shot(ret):null;
     const eye=view2?view2.eye:fill?[x-side*(5.7-.5*ramp(ret.t,185,270)+(beach()?1.2:0)),beach()?2.6:2.1,beach()?-6.2:-6.9]:[x-side*(beach()?2.1:1.5),2.7,-5.2],to=view2?view2.to:fill?[x,.45,beach()?-7.8:-7]:[x,.4,Math.min(-9,bz)];
+    if(!view2&&fill){const k=ramp(ret.t,150,270);eye[2]+=4.2-1.6*k;eye[1]+=1.1;to[2]-=.9} // angled, drifting view: the hall's depth shows
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
@@ -934,6 +1034,7 @@ draw=function(){
     BX.gorillaBoard(clock,n,m,{rows,party,cheerWord:word,waiting:!!emoteWait||!!hold||cine(),word:party&&/STRIKE|SPARE|TURKEY/.test(word)?word:''});
   }else floors();
   if(themeId==='city'&&girl.ready){gl.uniformMatrix4fv(uV,false,mul(V,T(0,-.004,6)));floors();gl.uniformMatrix4fv(uV,false,V)} // floor behind the bowler
+  if(cine()&&!beach())lounge(ret.mine?1:-1);
   for(let i=-2;i<3&&!bch;i++){const o=i*6.2;
     for(const e of[-1,1]){
       put(GUTTER,mul(T(o+e*2.29,0,mid-.22),S(1,1,len+.44)),steel,9); // trough runs a touch past END, so it looks level with the deck from the bowler
@@ -945,9 +1046,9 @@ draw=function(){
     if(Math.abs(i)>1){SPOTS.forEach((_,k)=>{ring(o,k);drawPin(o,body(k))});machine(o,0,[],[])}
   }
   if(party&&!bch)for(const o of[-6.2,0,6.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
-  if(!bch)box(0,6,END-2.2,30,12,.1,TH.wall,3);
+  if(!bch)box(0,6,END-2.2,cine()?18:30,12,.1,TH.wall,3);
   for(const l of bch?[]:NBS){
-    neighbourReturn(l);
+    {const dz=themeId==='city'&&girl.ready&&!cine()?13:4.4;gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,dz)));neighbourReturn(l);gl.uniformMatrix4fv(uV,false,V)}
     machine(l.o,l.k||0,l.keep||[],l.pins);
     l.pins.forEach((p,i)=>{if(!p.gone&&!p.hit)ring(l.o,i)});
     if(!l.k)l.pins.forEach(p=>{if(!p.gone)drawPin(l.o,p)});
@@ -995,7 +1096,7 @@ draw=function(){
   if(withGirl&&(mood||!cine()&&!dramaOn()&&!(rolling&&camZ<-1.2)&&!hold)){ // hidden once the camera has gone past her
     const holding=wind>0||!frames&&!pending&&!hold&&!!held();
     if(wind||holding||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
-    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012,mood,k:mk,time:180-emoteWait,now:clock});
+    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
     if(holding)inHand=true;
     if(holding&&girl.hasBall){const id=ballColor(who());
       put(BALL,mul(T(...hand),S(.31,.31,.31)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0))}
@@ -1018,7 +1119,7 @@ draw=function(){
   const owner=ret?!!ret.mine:!thrower||thrower===me; // the beach has one chute, on the left
   for(const[x,mine]of bch?[[BX.CHUTE,owner]]:[[3.1,true],[-3.1,false]]){const u=mine?{id:me}:rival,out=[];
     if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);
-    const near=themeId==='city'&&girl.ready&&!cine();if(near)gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,7)));
+    const near=themeId==='city'&&girl.ready&&!cine();if(near)gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,9)));
     returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them');if(near)gl.uniformMatrix4fv(uV,false,V)}}
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
@@ -1052,3 +1153,29 @@ draw=function(){
   drawParty();
 };
 })();
+
+// neon lane: a joystick that walks the bowler. Left/right moves the throwing spot, up/down only moves her.
+{const pad=document.createElement('div'),knob=document.createElement('div');let jx=0,jy=0,id=null;
+  pad.id='stick';pad.setAttribute('aria-label','Move');
+  pad.style.cssText='position:fixed;width:92px;height:92px;border-radius:50%;background:#0d0a2488;border:2px solid #00f0ffaa;touch-action:none;z-index:4;display:none';
+  knob.style.cssText='position:absolute;left:25px;top:25px;width:38px;height:38px;border-radius:50%;background:#ff3fc8cc;border:2px solid #fff';
+  pad.append(knob);document.body.append(pad);
+  const move=e=>{const r=pad.getBoundingClientRect();let X=(e.clientX-r.left-46)/32,Y=(e.clientY-r.top-46)/32;const d=Math.max(1,Math.hypot(X,Y));jx=X/d;jy=Y/d;knob.style.transform=`translate(${jx*26}px,${jy*26}px)`};
+  const stop=()=>{id=null;jx=jy=0;knob.style.transform=''};
+  pad.onpointerdown=e=>{e.preventDefault();e.stopPropagation();id=e.pointerId;try{pad.setPointerCapture(id)}catch{}
+    if(phase==='idle'){phase='pos';t=0;hold=party=0;reset();drop=0}
+    if(phase==='pos')window.manual=true;
+    move(e)};
+  pad.onpointermove=e=>{if(e.pointerId===id)move(e)};pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=stop;
+  setInterval(()=>{
+    const on=!cine()&&!$('game').hidden&&$('theme').value==='city'&&!!window.girlOn&&!!canAct()&&!wind&&!hold&&!emoteWait;
+    pad.style.display=on?'block':'none';
+    if(frames||pending||hold){window.manual=false}
+    if(state?.over||$('game').hidden)window.girlZ=0;
+    if(!on){stop();return}
+    const c=$('c').getBoundingClientRect();pad.style.left=c.left+10+'px';pad.style.top=c.bottom-190+'px';
+    if(id===null)return;
+    window.girlZ=Math.max(-.9,Math.min(1.1,(window.girlZ||0)+jy*.05));
+    if(Math.abs(jx)>.2&&phase==='pos'){window.manual=true;x=Math.max(35,Math.min(165,x+jx*2.2));shown[0]=[x,350,0]}
+  },33);
+}
