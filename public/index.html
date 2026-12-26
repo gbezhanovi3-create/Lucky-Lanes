@@ -487,16 +487,23 @@ function celebrate(){
   navigator.vibrate?.(/WINS|FINAL|STRIKE|TURKEY/.test(ev)?[100,60,100,60,300]:ev==='GUTTER'?120:[60,40,60]);
 }
 // what the other player is doing before their throw
-let peer=null,pose={x:100,a:0,pull:0,ph:'idle'},poseT=0,poseBy=null;
+let readySent='',peer=null,pose={x:100,a:0,pull:0,ph:'idle'},poseT=0,poseBy=null;
 const watching=()=>state&&!state.over&&state.turn!==me&&!frames&&!pending&&!hold&&!away();
 function poseTick(){
   if(canAct()&&clock%(phase==='idle'?30:10)===0&&state.players.some(p=>p.id!==me&&p.id!=='bot'))api('aim',{x,a,pull:drag?.p||0,ph:phase,col}).catch(()=>{});
   if(!watching()){poseBy=null;return}
   if(poseBy!==state.turn){poseBy=state.turn;poseT=0;pose={x:100,a:0,pull:0,ph:'idle'};peer=null}
+  const quick=$('theme').value==='classic';
+  if(quick&&state.turn==='bot'){
+    if(emoteWait||(ret&&ret.t<270)){poseT=0;return} // still showing the last ball
+    const key=state.code+':'+state.players.map(p=>(p.rolls||[]).length).join();
+    if(readySent!==key){readySent=key;api('ready').catch(()=>{readySent=''})}
+  }
   poseT++;
   let to=pose;
   if(state.turn==='bot'){ // steps into place, lines up the shot, pulls back
-    to={x:poseT<25?100:100+Math.sin(poseT/33)*(poseT<90?45:8),a:poseT<90?0:Math.sin(poseT/25)*.07,pull:clamp01((poseT-160)/55),ph:poseT<25?'idle':poseT<90?'pos':'ang'};
+    const[go,aim,back,len]=quick?[10,50,60,50]:[25,90,160,55];
+    to={x:poseT<go?100:100+Math.sin(poseT/33)*(poseT<aim?45:8),a:poseT<aim?0:Math.sin(poseT/25)*.07,pull:clamp01((poseT-back)/len),ph:poseT<go?'idle':poseT<aim?'pos':'ang'};
   }else if(peer?.by===state.turn)to=peer;
   pose={x:pose.x+(to.x-pose.x)*.15,a:pose.a+(to.a-pose.a)*.15,pull:pose.pull+(to.pull-pose.pull)*.15,ph:to.ph};
   shown[0]=[pose.x,350,0];
