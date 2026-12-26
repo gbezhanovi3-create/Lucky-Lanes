@@ -41,12 +41,12 @@ function result(players,n){
   return all.length<2?'FINAL '+best:top.length>1?'DRAW '+best:top[0][0]+' WINS '+best;
 }
 const WEIGHT=[1,2,1,0,2,0]; // by ball colour: blue 1, fire 2, green 1, orange 0, purple 2, pink 0 (0 light, 2 heavy)
-function simulate(x,a,hard,keep,power=1,spin=0,wt=1,sand=false){
+function simulate(x,a,hard,keep,power=1,spin=0,wt=1,sand=false,long=false){
   const raw=power,drag=raw>1.38?.985:raw>1.15?.972:raw<.7?.9:raw<.9?.945:.96; // hard throws scatter pins further, soft ones topple them
   const pins=[];
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:28-r*28,vx:0,vy:0,r:7,m:1,down:false});
   pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
-  a+=(Math.random()-.5)*(hard?.14:.03);
+  a+=(Math.random()-.5)*(hard?.14:long?.055:.03); // the longer classic lane is less forgiving
   const ball={x,y:350,vx:Math.sin(a)*6*power*[1.08,1,.9][wt],vy:-Math.cos(a)*6*power*[1.08,1,.9][wt],r:raw>1.38?16:13,m:(raw>1.38?26:raw>1.15?18:4)*[.65,1,1.6][wt],gut:false},frames=[];
   ball.vx-=spin*1.2*power;
   const hit=(p,q)=>{
@@ -151,7 +151,7 @@ function arm(r){
   if(p?.bot)r.timer=setTimeout(()=>{
     try{api.throw(botShot(r,p),p)}
     catch{next(r);send(r)}
-  },22000); // leaves time to watch the computer get ready
+  },(r.theme||'classic')==='classic'?19500:22000); // leaves time to watch the computer get ready
   else if(!r.solo)r.timer=setTimeout(()=>{next(r);send(r)},60000);
 }
 function leave(u){
@@ -268,7 +268,7 @@ const api={
     const n=r.rounds;
     const[f,ball]=frameAt(u.rolls,n),fresh=!u.standing;
     const hook=Number.isFinite(spin)?Math.max(-1,Math.min(1,spin)):0;
-    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,hook,WEIGHT[thrown],r.theme==='beach');
+    const s=simulate(Math.max(35,Math.min(165,x)),Math.max(-.3,Math.min(.3,a)),false,u.standing,Number.isFinite(p)?Math.max(.5,Math.min(1.5,p)):1,hook,WEIGHT[thrown],r.theme==='beach',(r.theme||'classic')==='classic');
     u.rolls.push(s.n);
     const cleared=!s.left.length;
     u.streak=cleared&&fresh?(u.streak||0)+1:0;
