@@ -92,7 +92,7 @@ function simulate(x,a,hard,keep,power=1,spin=0,wt=1,sand=false,long=false){
     left:pins.map((p,i)=>i).filter(i=>!pins[i].down&&(!keep||keep.includes(i)))};
 }
 
-const THEME_IDS=['classic','winter','space','city','beach'];
+const THEME_IDS=['classic','beach'];
 // the host (the room's creator) chooses the lane on entering the table
 function startPick(r){
   r.players.forEach(p=>p.pick=null);r.picking=true;
