@@ -94,7 +94,7 @@ window.GirlBowler=(gl,main)=>{
     P=acc(prim.attributes.POSITION,3);UV=acc(prim.attributes.TEXCOORD_0,2);const all=acc(prim.indices,1);
     const seen=new Map();weld=[];for(let i=0;i<P.length/3;i++){const key=[0,1,2].map(c=>Math.round(P[i*3+c]*2000)).join();if(!seen.has(key))seen.set(key,i);weld.push(seen.get(key))}
     W=[];for(let i=0;i<P.length/3;i++)W.push(weigh([P[i*3],P[i*3+1],P[i*3+2]]));
-    const head=[];for(let i=0;i<P.length/3;i++)head.push(P[i*3+1]>.285);slimHead();
+    const head=[];for(let i=0;i<P.length/3;i++)head.push(P[i*3+1]>.285);
     I=Array.from(all);
     // the ringlets are the vertices painted from the strand patch of the texture
     lock=W.map((_,i)=>UV[i*2]>.108&&UV[i*2]<.157&&UV[i*2+1]<.048);
