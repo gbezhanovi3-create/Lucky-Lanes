@@ -418,8 +418,9 @@ $('c').onpointerup=e=>{
 $('c').after($('unlock'));
 function placeUnlock(){
   const b=$('unlock'),c=$('c');if(b.hidden)return;
-  const[X,Y]=P(x,350),k=c.clientWidth/200;
-  b.style.left=c.offsetLeft+(X-42<14?X+42:X-42)*k+'px';b.style.top=c.offsetTop+(Y-30)*k+'px';
+  // under the ball: the one in her hand on the classic lane, otherwise the one on the lane
+  const held=$('theme').value==='classic'&&window.heldBall,p=P(x,350),[X,Y,r]=held||[p[0],p[1],14],k=c.clientWidth/200;
+  b.style.left=c.offsetLeft+Math.max(14,Math.min(186,X))*k+'px';b.style.top=c.offsetTop+Math.min(350,Y+r+17)*k+'px';
 }
 addEventListener('resize',placeUnlock);
 $('unlock').onclick=()=>{if(!canAct()||phase!=='ang')return;phase='pos';a=0;drag=null;$('meter').hidden=true;render()};

@@ -623,7 +623,7 @@ const THEMES={
 THEMES.beach={fog:[.66,.84,.89],sky:[.45,.73,.90],wall:[.45,.3,.14],trim:null};
 let themeId='classic',TH=THEMES.classic;
 // the classic lane is longer than the others
-function relayout(v){const c=v==='classic';EXTRA=c?26:20;END=wz(-92);MASK_Z=wz(-14)+1.5;LEN=4-END;
+function relayout(v){const c=v==='classic';EXTRA=c?38:20;END=wz(-92);MASK_Z=wz(-14)+1.5;LEN=4-END;
   gl.uniform1f(U('END_Z'),END);gl.uniform1f(U('LEN_Z'),LEN);gl.uniform1f(U('cl'),c?1:0)}
 const classic=()=>themeId==='classic';
 function applyTheme(){
@@ -992,7 +992,7 @@ draw=function(){
   // the ball landing gives the view a short bump
   if(!rolling)landed=false;else if(!landed&&by<280){landed=true;shake=1;tone(80,.25,.25,'triangle',0,40)}
   const E=[leanX*.35*chase*(1-Math.abs(hookNow())*(1-near))*(1-.6*near)+Math.sin((impact?impact.t:0)*2.3)*.075*jolt,3.3-1.6*chase+.12*near+Math.sin(clock*1.9)*.07*shake+Math.sin((impact?impact.t:0)*3.1+1)*.06*jolt,3+camZ],t=-.33+.08*chase+.008*near+Math.sin((impact?impact.t:0)*2.7)*.006*jolt,c=Math.cos(t),s=Math.sin(t),f=cine()?1.48:(1.48-.2*chase)*(1-near)+1.24*near+.08*slowK,
-   proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.012,-1,0,0,-.604,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
+   proj=[f*1.9,0,0,0,0,f,0,0,0,0,-1.005,-1,0,0,-.601,0],view=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]));
   // separate shots: follow the ball home, then watch it fill the gap from the side
   let look=view;
   if(dramaOn()){ // glide in on the last standing pin, then back out
@@ -1046,6 +1046,7 @@ draw=function(){
       if(TH.trim)box(o+e*1.985,.006,mid,.024,.012,len,TH.trim[(e+1)/2],3);
     }
     backWall(o,i);decor(o,i);
+    if(classic())for(const e of[-1,1]){box(o+e*2.29,-.04,4.1,.64,.1,12.6,[.46,.29,.15],0);box(o+e*2.29,.012,-2.2,.64,.006,.07,[.75,.77,.8],9)}
     if(Math.abs(i)>1){SPOTS.forEach((_,k)=>{ring(o,k);drawPin(o,body(k))});machine(o,0,[],[])}
   }
   if(party&&!bch)for(const o of[-6.2,0,6.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
@@ -1104,7 +1105,12 @@ draw=function(){
     inHand=want!==null;
     window.girlBusy=girl.busy;window.girlHas=girl.hasBall&&!girl.busy;
     if(girl.hasBall){const id=girl.hand;
-      put(BALL,mul(T(...hand),S(.3,.3,.3)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0))}
+      put(BALL,mul(T(...hand),S(.3,.3,.3)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0));
+      for(const h of girl.holes)put(BALL,mul(T(...hand.map((v,i)=>v+(h[i]-v)*.89)),S(.036,.036,.036)),[.015,.015,.02],3);
+      const w=V[3]*hand[0]+V[7]*hand[1]+V[11]*hand[2]+V[15];
+      window.heldBall=[100+100*(V[0]*hand[0]+V[4]*hand[1]+V[8]*hand[2]+V[12])/w,190-190*(V[1]*hand[0]+V[5]*hand[1]+V[9]*hand[2]+V[13])/w,190*Math.abs(V[5])*.3/w]}
+    else window.heldBall=null
+    if(!$('unlock').hidden)placeUnlock();
   }
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
