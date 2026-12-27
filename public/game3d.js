@@ -902,7 +902,7 @@ const notes=(list,gap,d=.22,v=.14,type='square',at=0)=>list.forEach((f,i)=>tone(
 const cheer=(len,v)=>noiseSound(len,2600,v,0,(d,n)=>{let p=0;for(let i=0;i<n;i++){const w=Math.random()*2-1,env=Math.min(1,i/(n*.15))*(1-i/n);d[i]=((w-p)*.5+(Math.random()<.002?w*3:0))*env;p=w}}); // crowd and claps
 const whoosh=()=>{noiseSound(.45,1400,.5,0,(d,n)=>{for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n)**2});tone(420,.35,.08,'sine',0,110);tone(110,.18,.25,'sine',.32,50)};
 function party_(w){
-  if(themeId==='city'&&window.girlOn&&/STRIKE|TURKEY|GUTTER/.test(w)&&!/WINS|FINAL|DRAW/.test(w))return;
+  if(classic()&&window.girlOn&&/STRIKE|TURKEY|GUTTER/.test(w)&&!/WINS|FINAL|DRAW/.test(w))return;
   if(/WINS|FINAL|DRAW/.test(w)){const lost=/WINS/.test(w)&&state?.over&&!state.local&&state.over.scores[0].id!==me;
     if(lost){notes([392,370,349],.28,.3,.14,'sawtooth');tone(330,.9,.14,'sawtooth',.84,247)}
     else{notes([523,523,523,659,784,659,784,1047],.13,.24);notes([262,330,392,523],.26,.4,.1,'triangle');cheer(3,.55)}}
@@ -1012,12 +1012,12 @@ draw=function(){
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
-  // Neon city is played from behind the bowler; once the ball is away the camera goes after it
-  const withGirl=themeId==='city'&&girl.ready;window.girlOn=withGirl;
+  // the classic lane is played from behind the bowler; once the ball is away the camera goes after it
+  const withGirl=classic()&&girl.ready;window.girlOn=withGirl;
   third+=((withGirl&&!hold&&(!rolling||by>285)?1:0)-third)*.07;
   if(third>.001&&look===view){const gx=wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.5*third;E[2]+=(5.9-camZ)*third;
     look=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]))}
-  // neon lane: after a strike or a gutter ball the camera closes in on the bowler's face
+  // classic lane: after a strike or a gutter ball the camera closes in on the bowler's face
   const mood=withGirl&&emoteWait>0?window.girlMood:null,mk=mood?ramp(180-emoteWait,0,40):0;
   if(mood)third=1;
   if(mood){const shot=Emotions.camera(mood,180-emoteWait,f,girl.face?girl.face.x:wx(girlX),girl.face?girl.face.z:1.3),to=shot.to,eye=shot.eye;
@@ -1033,7 +1033,7 @@ draw=function(){
     const N=state?.rounds||10,rows=(state?.players||[]).slice(0,2).map(u=>u.name.slice(0,9)+'  '+(totals(u.rolls||[],N).map(t=>t[1]).filter(Number).pop()||0));
     BX.gorillaBoard(clock,n,m,{rows,party,cheerWord:word,waiting:!!emoteWait||!!hold||cine(),word:party&&/STRIKE|SPARE|TURKEY/.test(word)?word:''});
   }else floors();
-  if(themeId==='city'&&girl.ready){gl.uniformMatrix4fv(uV,false,mul(V,T(0,-.004,6)));floors();gl.uniformMatrix4fv(uV,false,V)} // floor behind the bowler
+  if(classic()&&girl.ready){gl.uniformMatrix4fv(uV,false,mul(V,T(0,-.004,6)));floors();gl.uniformMatrix4fv(uV,false,V)} // floor behind the bowler
   if(cine()&&!beach())lounge(ret.mine?1:-1);
   for(let i=-2;i<3&&!bch;i++){const o=i*6.2;
     for(const e of[-1,1]){
@@ -1048,7 +1048,7 @@ draw=function(){
   if(party&&!bch)for(const o of[-6.2,0,6.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
   if(!bch)box(0,6,END-2.2,cine()?18:30,12,.1,TH.wall,3);
   for(const l of bch?[]:NBS){
-    {const dz=themeId==='city'&&girl.ready&&!cine()?13:4.4;gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,dz)));neighbourReturn(l);gl.uniformMatrix4fv(uV,false,V)}
+    {const dz=classic()&&girl.ready&&!cine()?13:4.4;gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,dz)));neighbourReturn(l);gl.uniformMatrix4fv(uV,false,V)}
     machine(l.o,l.k||0,l.keep||[],l.pins);
     l.pins.forEach((p,i)=>{if(!p.gone&&!p.hit)ring(l.o,i)});
     if(!l.k)l.pins.forEach(p=>{if(!p.gone)drawPin(l.o,p)});
@@ -1092,12 +1092,13 @@ draw=function(){
   if(classic()){bannerLamps();signs()}
   if(bch)BX.lemur(hold?200-hold:0); // beach only: at rest beside the lane, sweeping while pins are set
   chipsDraw(n);if(bch)BX.drawSand(n);
-  let inHand=false;
+  let inHand=false;window.girlHas=false;
   if(withGirl&&(mood||!cine()&&!dramaOn()&&!(rolling&&camZ<-1.2)&&!hold)){ // hidden once the camera has gone past her
     const holding=wind>0||!frames&&!pending&&!hold&&!!held();
     if(wind||holding||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
-    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
+    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
     if(holding)inHand=true;
+    window.girlHas=holding&&girl.hasBall;
     if(holding&&girl.hasBall){const id=ballColor(who());
       put(BALL,mul(T(...hand),S(.31,.31,.31)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0))}
   }
@@ -1119,7 +1120,7 @@ draw=function(){
   const owner=ret?!!ret.mine:!thrower||thrower===me; // the beach has one chute, on the left
   for(const[x,mine]of bch?[[BX.CHUTE,owner]]:[[3.1,true],[-3.1,false]]){const u=mine?{id:me}:rival,out=[];
     if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);
-    const near=themeId==='city'&&girl.ready&&!cine();if(near)gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,9)));
+    const near=classic()&&girl.ready&&!cine();if(near)gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,9)));
     returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them');if(near)gl.uniformMatrix4fv(uV,false,V)}}
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
@@ -1167,8 +1168,11 @@ draw=function(){
     if(phase==='pos')window.manual=true;
     move(e)};
   pad.onpointermove=e=>{if(e.pointerId===id)move(e)};pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=stop;
+  // anything laid over the lane (a menu, the shop, the lane picker) hides the stick
+  const covered=()=>{const c=$('c').getBoundingClientRect(),was=pad.style.display;pad.style.display='none';
+    const top=document.elementFromPoint(c.left+56,c.bottom-144);pad.style.display=was;return !!top&&top!==$('c')};
   setInterval(()=>{
-    const on=!cine()&&!$('game').hidden&&$('theme').value==='city'&&!!window.girlOn&&!!canAct()&&!wind&&!hold&&!emoteWait;
+    const on=!cine()&&!$('game').hidden&&$('theme').value==='classic'&&!!window.girlOn&&!!canAct()&&!state?.picking&&!wind&&!hold&&!emoteWait&&!!window.girlHas&&!drag&&!covered();
     pad.style.display=on?'block':'none';
     if(frames||pending||hold){window.manual=false}
     if(state?.over||$('game').hidden)window.girlZ=0;

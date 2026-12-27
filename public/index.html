@@ -100,7 +100,7 @@ body{font-family:Outfit,system-ui,sans-serif}
   <select id="hand"><option value="">Right hand</option><option value="1">Left hand</option></select>
   <select id="style"><option value="glove">Hand: Glove</option><option value="ball">Ball only</option></select>
   <select id="rounds"><option value="10" selected>10 rounds</option><option value="5">5 rounds</option><option value="1">1 round (quick game)</option></select>
-  <select id="theme" aria-label="Lane theme"><option value="classic" selected>Classic</option><option value="winter">New Year</option><option value="space">Space</option><option value="city">Neon city</option><option value="beach">Beach / პლიაჟი</option></select>
+  <select id="theme" aria-label="Lane theme"><option value="classic" selected>Classic</option><option value="beach">Beach / პლიაჟი</option></select>
   <script>{const s=document.getElementById('theme');try{const v=localStorage.getItem('theme');if(v)for(const o of s.options)o.defaultSelected=o.value===v}catch{}
     s.parentNode.addEventListener('click',()=>{try{localStorage.setItem('theme',s.value)}catch{}})}</script>
   <button class="big" id="solo">Play with computer</button>
@@ -965,7 +965,7 @@ function weightMark(R,col,side,lefty){
   g.globalAlpha=1;
 }
 function swing(){
-  if($('theme').value==='city'&&window.girlOn)return; // the neon lane has its own bowler
+  if($('theme').value==='classic'&&window.girlOn)return; // the classic lane has its own bowler
   const rel=follow>0&&!wind&&!hold&&$('style').value!=='ball',back=wind>0&&$('style').value!=='ball';
   if(!rel&&!back&&!held()&&!bareHand())return;
   const u=who();if(!u)return;
