@@ -220,7 +220,7 @@ function connect(){
   es.addEventListener('chat',onChat);es.addEventListener('gift',onGift);
   es.addEventListener('aim',e=>{peer={...JSON.parse(e.data),at:clock}});
   es.onerror=e=>{if(e.target===es&&es.readyState===2)recover()};
-  es.onmessage=e=>{if(resync){resync=false;reset();drop=0}const old=state;state=JSON.parse(e.data);if(!state.frames&&frames){state.by=old.by;state.ev=old.ev;state.col=old.col;state.pw=old.pw;state.hook=old.hook} // a room update must not disturb a replay
+  es.onmessage=e=>{if(resync){resync=false;reset();drop=0}const old=state;state=JSON.parse(e.data);if(!old||old.over&&!state.over)unpicked=true;if(!state.frames&&frames){state.by=old.by;state.ev=old.ev;state.col=old.col;state.pw=old.pw;state.hook=old.hook} // a room update must not disturb a replay
     if(state.frames){replaying=false;window.replayRack?.();drama=null;emoteWait=0;reset();shown=rack();drop=0;frames=state.frames;f=0;hold=0;
     if(pending&&launch&&state.by===me&&wind){offX=offY=0}
     else if(pending&&launch&&state.by===me){f=Math.min(Math.min(launch.v*3/ROLL*launch.n,295)/launch.v/3,frames.length-1);const b=frames[Math.floor(f)][0];offX=launch.bx-b[0];offY=launch.by-b[1];shown=frames[Math.floor(f)];wind=0}
@@ -336,12 +336,12 @@ function render(){
   if(!mine||busy)drag=null;
   $('c').style.touchAction=mine&&!busy?'none':'auto';
   $('hint').textContent=busy?'Rolling…':state.over?'Game over':!mine?(state.players.find(p=>p.id===state.turn)?.name||'Opponent')+' is getting ready…':away()?($('theme').value==='classic'?'':'Your ball is coming back\u2026'):bare()?'Tap a ball to pick it up':{idle:'Pick a colour, then tap the lane',pos:'Tap to lock the ball',ang:'Pull back, push up and curve your finger to hook'}[phase];
-  $('balls').hidden=!mine||!!busy||phase!=='idle';
+  $('balls').hidden=!mine||!!busy||(phase!=='idle'&&!($('theme').value==='classic'&&phase==='pos'));
   $('unlock').hidden=!mine||!!busy||state.over||phase!=='ang';
   placeUnlock();
 }
 const COLORS=[null,[215,35,45],[25,160,80],[245,125,20],[75,75,85],[235,60,160]];
-COLORS.forEach((c,n)=>{const b=Object.assign(document.createElement('button'),{ariaLabel:'Ball colour '+(n+1)});b.style.background=`radial-gradient(circle at 34% 28%,#fff 0,#fff9 7%,transparent 24%),radial-gradient(circle at 40% 36%,${c?`rgb(${c})`:'#3b5fd0'} 30%,#000c 108%),${c?`rgb(${c})`:'#3b5fd0'}`;b.setAttribute('aria-pressed',n===col);b.onclick=()=>{if(away())return;empty=false;col=n;handCache={};[...$('balls').children].forEach((x,i)=>x.setAttribute('aria-pressed',i===n));render()};$('balls').append(b)});
+COLORS.forEach((c,n)=>{const b=Object.assign(document.createElement('button'),{ariaLabel:'Ball colour '+(n+1)});b.style.background=`radial-gradient(circle at 34% 28%,#fff 0,#fff9 7%,transparent 24%),radial-gradient(circle at 40% 36%,${c?`rgb(${c})`:'#3b5fd0'} 30%,#000c 108%),${c?`rgb(${c})`:'#3b5fd0'}`;b.setAttribute('aria-pressed',n===col);b.onclick=()=>{if(away())return;empty=false;unpicked=false;col=n;if(phase==='pos'){phase='idle';window.manual=false}handCache={};[...$('balls').children].forEach((x,i)=>x.setAttribute('aria-pressed',i===n));render()};$('balls').append(b)});
 // tap to start, tap to lock, then pull down like a slingshot and let go
 let drag=null;
 const canAct=()=>state&&!state.over&&state.turn===me&&!frames&&!pending&&!emoteWait;
@@ -398,7 +398,7 @@ function fire(){
 $('c').onpointerdown=e=>{
   if(e.isPrimary&&dramaOn()){drama.t=DRAMA;window.suspenseStop?.();return} // skip the last-pin moment
   if(e.isPrimary&&skippable()){skipWait();return}
-  if(!e.isPrimary||!canAct()||away()||bare())return;
+  if(!e.isPrimary||!canAct()||away()||bare()||window.girlBusy)return;
   e.target.setPointerCapture(e.pointerId);
   drag={x:e.clientX,y:e.clientY,a0:a,p:0,deep:0,ok:false,aiming:phase==='ang'};
 };
@@ -943,8 +943,8 @@ const beachShot=()=>$('theme').value==='beach'&&!!ret&&ret.t<270&&!emoteWait;
 const cine=()=>!!ret&&ret.t>=0&&ret.t<270&&!frames&&!pending&&(beachShot()||(!hold&&$('theme').value!=='beach'));
 const bareHand=()=>bare()&&!away()&&phase==='idle'&&!frames&&!pending&&!hold&&!state.over&&$('style').value!=='ball';
 // after a throw the hand stays empty until the player picks a ball again
-let empty=false,wasAway=false;
-const bare=()=>empty&&state?.turn===me;
+let empty=false,unpicked=true,wasAway=false; // unpicked: on the classic lane a new game starts with empty hands
+const bare=()=>(empty||unpicked&&$('theme').value==='classic')&&state?.turn===me;
 const held=()=>state&&!away()&&!bare()&&$('style').value!=='ball'&&!hold&&(released()||(!pending&&(wind>0||(!frames&&!state.over))));
 let swingX=100,swingTilt=0; // the hand turns with the aim and keeps that turn into the swing
 // the weight is engraved on the ball: wrapped round the sphere and tinted to match it

@@ -797,6 +797,9 @@ function neighbourReturn(l){
 }
 const NBS=[newLane(-6.2),newLane(6.2)];
 const girl=window.GirlBowler(gl,pr);let third=0,girlX=100;
+const PUSH=6.3; // how far the return machine is drawn towards the pins
+// where a ball rests on the classic rack, so she can reach for that very one
+const rackSpot=(c,mine)=>{const i=(PARK[mine?'me':'them']?.order||[5,4,3,2,1,0]).indexOf(c);return[mine?3.1:-3.1,.6,-5.62-Math.max(0,i)*.45+PUSH]};
 relayout('classic');{const c=laneTexture();gl.bindTexture(3553,laneTex);gl.texImage2D(3553,0,6408,6408,5121,c);gl.generateMipmap(3553)}
 neighbourTick=function(){
   if($('game').hidden||beach())return;
@@ -1015,7 +1018,7 @@ draw=function(){
   // the classic lane is played from behind the bowler; once the ball is away the camera goes after it
   const withGirl=classic()&&girl.ready;window.girlOn=withGirl;
   third+=((withGirl&&!hold&&(!rolling||by>285)?1:0)-third)*.07;
-  if(third>.001&&look===view){const gx=wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.5*third;E[2]+=(5.9-camZ)*third;
+  if(third>.001&&look===view){const gx=girl.ready?girl.x*.8:wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.5*third;E[2]+=(5.9-camZ)*third;
     look=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]))}
   // classic lane: after a strike or a gutter ball the camera closes in on the bowler's face
   const mood=withGirl&&emoteWait>0?window.girlMood:null,mk=mood?ramp(180-emoteWait,0,40):0;
@@ -1092,15 +1095,16 @@ draw=function(){
   if(classic()){bannerLamps();signs()}
   if(bch)BX.lemur(hold?200-hold:0); // beach only: at rest beside the lane, sweeping while pins are set
   chipsDraw(n);if(bch)BX.drawSand(n);
-  let inHand=false;window.girlHas=false;
+  let inHand=false;window.girlHas=window.girlBusy=false;
   if(withGirl&&(mood||!cine()&&!dramaOn()&&!(rolling&&camZ<-1.2)&&!hold)){ // hidden once the camera has gone past her
-    const holding=wind>0||!frames&&!pending&&!hold&&!!held();
-    if(wind||holding||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
-    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,holding,breath:Math.sin(clock/28)*.012,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
-    if(holding)inHand=true;
-    window.girlHas=holding&&girl.hasBall;
-    if(holding&&girl.hasBall){const id=ballColor(who());
-      put(BALL,mul(T(...hand),S(.31,.31,.31)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0))}
+    const want=wind>0?col:!frames&&!pending&&!hold&&!state?.over&&!away()&&!bare()&&who()?ballColor(who())||0:null;
+    if(wind||want!==null||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
+    const mine=state?.turn===me;
+    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,want,spot:c=>rackSpot(c,mine),instant:!mine,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
+    inHand=want!==null;
+    window.girlBusy=girl.busy;window.girlHas=girl.hasBall&&!girl.busy;
+    if(girl.hasBall){const id=girl.hand;
+      put(BALL,mul(T(...hand),S(.3,.3,.3)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0))}
   }
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
@@ -1119,8 +1123,9 @@ draw=function(){
   // mine stands on the right, the opponent's on the left
   const owner=ret?!!ret.mine:!thrower||thrower===me; // the beach has one chute, on the left
   for(const[x,mine]of bch?[[BX.CHUTE,owner]]:[[3.1,true],[-3.1,false]]){const u=mine?{id:me}:rival,out=[];
-    if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);
-    const near=classic()&&girl.ready&&!cine();if(near)gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,9)));
+    if(classic()&&girl.ready&&!frames&&!pending){if(girl.hand!==null&&(state?.turn===me)===mine)out.push(girl.hand)}
+    else if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);
+    const near=classic()&&girl.ready&&!cine();if(near)gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,PUSH)));
     returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them');if(near)gl.uniformMatrix4fv(uV,false,V)}}
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
@@ -1179,7 +1184,7 @@ draw=function(){
     if(!on){stop();return}
     const c=$('c').getBoundingClientRect();pad.style.left=c.left+10+'px';pad.style.top=c.bottom-190+'px';
     if(id===null)return;
-    window.girlZ=Math.max(-.9,Math.min(1.1,(window.girlZ||0)+jy*.05));
-    if(Math.abs(jx)>.2&&phase==='pos'){window.manual=true;x=Math.max(35,Math.min(165,x+jx*2.2));shown[0]=[x,350,0]}
-  },33);
+    window.girlZ=Math.max(-.9,Math.min(1.1,(window.girlZ||0)+jy*.025));
+    if(Math.abs(jx)>.04&&phase==='pos'){window.manual=true;x=Math.max(35,Math.min(165,x+jx*1.1));shown[0]=[x,350,0]}
+  },16);
 }
