@@ -798,6 +798,26 @@ function neighbourReturn(l){
 }
 const NBS=[newLane(-6.2),newLane(6.2)];
 const girl=window.GirlBowler(gl,pr);let third=0,girlX=100;
+let BT=null,BT_K=0,heldNow=0;const BT_END=250,mix1=(a,b,t)=>a+(b-a)*t;
+window.backThrow=()=>{if(!BT&&girl.back)BT={t0:performance.now(),col:heldNow,from:[girl.x,.8,3]}};
+// the room behind you: a first version, to be filled later
+function backRoom(t){
+  const Z=14,hit=Math.max(0,t-130),C=[[1,.25,.4],[.2,.8,1],[1,.8,.15],[.45,.9,.35],[.75,.4,1]];
+  box(0,-.14,13,20,.22,16,[.2,.1,.32],0);box(0,3,21,20,6,.3,[.17,.11,.34],0);
+  for(const x of[-10,10])box(x,3,13,.3,6,16,[.13,.09,.27],0);
+  for(let i=0;i<9;i++){box(-8+i*2,4.6+.25*Math.sin(clock*.05+i),20.8,.9,.16,.08,C[i%5],3);box(-9.8,1.2,6+i*1.6,.06,.12,.9,C[(i+2)%5],3);box(9.8,1.2,6+i*1.6,.06,.12,.9,C[(i+2)%5],3)}
+  // a tower of coloured blocks that flies apart
+  for(let r=0,n=0;r<4;r++)for(let i=0;i<4-r;i++,n++){const x0=(i-(3-r)/2)*.72,y0=.3+r*.6,q=hit/60,
+      x=x0*(1+q*4),y=Math.max(.3,y0+q*(3.5+n%3)-q*q*5),z=Z+q*(2+n%4*.7);
+    put(BOX,mul(T(x,y,z),mul(R(.6,.8,q*(n%2?5:-4)),S(.6,.55,.6))),C[n%5],0)}
+  // balloons that float up when the tower goes
+  for(let i=0;i<14;i++){const x=(i-6.5)*.95,y=1+((i*37)%7)*.18+Math.sin(clock*.04+i)*.12+hit*.025*(1+i%3*.4),z=17+(i%3)*.7;
+    put(BALL,mul(T(x,y,z),S(.32,.4,.32)),C[i%5],3);box(x,y-.7,z,.015,.6,.015,[.8,.8,.85],0)}
+  if(hit)for(let i=0;i<60;i++){const a=i*2.4,q=hit/90,x=Math.cos(a)*q*(1+i%5),y=1.5+q*(2+i%4)-q*q*3,z=Z+Math.sin(a)*q*3;
+    if(y>0)box(x,y,z,.09,.09,.02,C[i%5],3)}
+  if(BT&&t>=60){const k=Math.min(1,(t-60)/70),f=BT.from;
+    put(BALL,mul(T(mix1(f[0],0,k),Math.max(.3,f[1]*(1-k*4)),mix1(f[2],Z,k)+Math.min(3,hit*.05)),S(.3,.3,.3)),[.2,.45,.9],10)}
+}
 const PUSH=6.3; // how far the return machine is drawn towards the pins
 // where a ball rests on the classic rack, so she can reach for that very one
 const rackSpot=(c,mine)=>{const i=(PARK[mine?'me':'them']?.order||[5,4,3,2,1,0]).indexOf(c);return[mine?3.1:-3.1,.6,-5.62-Math.max(0,i)*.45+PUSH]};
@@ -1022,6 +1042,13 @@ draw=function(){
   if(third>.001&&look===view){const gx=girl.ready?girl.x*.8:wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.5*third;E[2]+=(5.9-camZ)*third;
     look=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]))}
   // classic lane: after a strike or a gutter ball the camera closes in on the bowler's face
+  // throwing behind you: its own little animation, and the camera swings round to see it
+  const bt=BT?(performance.now()-BT.t0)/16.7:0;if(BT&&(bt>BT_END||!withGirl)){if(BT.col!==null)girl.keep(BT.col);BT=null}
+  BT_K+=((BT?1:0)-BT_K)*.08;
+  if(BT_K>.002){const a=BT_K*Math.PI,k=BT_K*BT_K*(3-2*BT_K),gz=girl.face?girl.face.z:2.3,
+      eye=[girl.x*.6+1.3*k-Math.sin(a)*5.5,3.1,gz+Math.cos(a)*5.5],cy=Math.cos(a),sy=Math.sin(a);
+    eye.forEach((v,i)=>E[i]=mix1(E[i],v,k));
+    look=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],mul([cy,0,-sy,0,0,1,0,0,sy,0,cy,0,0,0,0,1],T(-E[0],-E[1],-E[2])))}
   const mood=withGirl&&emoteWait>0?window.girlMood:null,mk=mood?ramp(180-emoteWait,0,40):0;
   if(mood)third=1;
   if(mood){const shot=Emotions.camera(mood,180-emoteWait,f,girl.face?girl.face.x:wx(girlX),girl.face?girl.face.z:1.3),to=shot.to,eye=shot.eye;
@@ -1106,9 +1133,11 @@ draw=function(){
     const want=wind>0?col:!frames&&!pending&&!hold&&!state?.over&&!away()&&!bare()&&who()?ballColor(who())||0:null;
     if(wind||want!==null||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
     const mine=state?.turn===me;
-    const hand=girl.draw(V,{ballX:girlX,wind,follow:wind?0:follow,want,spot:c=>rackSpot(c,mine),instant:!mine,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
+    const gw=BT?(bt<48?48-bt:0):wind,gf=BT?(bt>=48&&bt<78?78-bt:0):follow;
+    const hand=girl.draw(V,{ballX:girlX,wind:gw,follow:gw?0:gf,want:BT?(bt<48?BT.col:null):want,spot:c=>rackSpot(c,mine),instant:!mine,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
     inHand=want!==null;
-    window.girlBusy=girl.busy;window.girlHas=girl.hasBall&&!girl.busy;
+    window.girlBusy=girl.busy||!!BT;window.girlHas=girl.hasBall&&!girl.busy;
+    window.girlBack=girl.back&&mine;if(!BT)heldNow=want;else if(bt<48)BT.from=[...hand];
     if(girl.hasBall){const id=girl.hand;
       put(BALL,mul(T(...hand),S(.3,.3,.3)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0));
       for(const h of girl.holes)put(BALL,mul(T(...hand.map((v,i)=>v+(h[i]-v)*.89)),S(.036,.036,.036)),[.015,.015,.02],3);
@@ -1117,6 +1146,7 @@ draw=function(){
     else window.heldBall=null
     if(!$('unlock').hidden)placeUnlock();
   }
+  if(classic()&&BT_K>.002)backRoom(BT?bt:0);
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
   if(curT>=0){curT+=n;if(curT>110||(rolling&&y>0))curT=-1}

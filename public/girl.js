@@ -123,12 +123,13 @@ window.GirlBowler=(gl,main)=>{
   // wind: 48..1 while the arm swings, follow: 30..1 after the release.
   // want: the colour she should be holding (null: none). spot(c): where that ball sits on the return rack.
   const gait={phase:0,amp:0,dir:1,yaw:0},pos={x:null,z:0,vx:0,vz:0};
-  let carry=0,twist=0,grip=0,pull=0,left=0,leftV=0,last=0,held=null,trip=null;
+  let faceBack=false,waveT=0,carry=0,twist=0,grip=0,pull=0,left=0,leftV=0,last=0,held=null,trip=null;
   const rot=(a,p,o)=>{const c=Math.cos(a),s=Math.sin(a),y=p[1]-o[1],z=p[2]-o[2];return[p[0],o[1]+y*c+z*s,o[2]+z*c-y*s]};
   const lerp3=(a,b,t)=>unit([mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]);
   function draw(V,{ballX,wind,follow,want=null,spot,instant=false,mood,k=0,time=0,now=0,oz=0,aim=false,draw:drawn=0}){
     const ms=performance.now(),dt=Math.min(.05,Math.max(.001,(ms-last)/1000)),fresh=ms-last>400;last=ms;
-    const e=mood?mood.pose(time):null,home={x:(ballX-100)/40-.55,z:wind?mix(2.25,1.3,sm(1-wind/48,0,1))+oz*wind/48:follow||mood?1.3:2.25+oz};
+    const e=mood?mood.pose(time):null,home={x:(ballX-100)/40-.55,z:wind&&!faceBack?mix(2.25,1.3,sm(1-wind/48,0,1))+oz*wind/48:(follow&&!faceBack)||mood?1.3:2.25+oz};
+    if(instant||mood||trip)faceBack=false;
     if(pos.x===null||fresh){pos.x=home.x;pos.z=home.z;pos.vx=pos.vz=0;gait.amp=0;trip=null}
     // the ball trip: put the old ball back in its own place, take the new one, walk back
     if(wind||follow||mood){trip=null;if(wind)held=want;else held=null}
@@ -159,7 +160,8 @@ window.GirlBowler=(gl,main)=>{
     // she turns the way she is going; coming back with the joystick she turns round, faces you and walks forward
     let yaw=0;
     if(trip&&trip.step!=='walk'&&ball)yaw=Math.atan2(-(ball[0]-pos.x),-(ball[2]-pos.z))+.35;
-    else if(moving){const back=pos.vz>Math.abs(pos.vx)*.6&&!trip;gait.dir=1;yaw=Math.atan2(-pos.vx,-pos.vz);if(!trip&&!back)yaw=clamp(yaw,-1.15,1.15)}
+    else if(moving){const back=pos.vz>Math.abs(pos.vx)*.6&&!trip;gait.dir=1;yaw=Math.atan2(-pos.vx,-pos.vz);if(!trip){if(back)faceBack=true;else if(pos.vz<-.15)faceBack=false;if(!faceBack)yaw=clamp(yaw,-1.15,1.15)}}
+    else if(faceBack)yaw=Math.PI; // she stays turned to you until you walk her forward again
     {let d=yaw-gait.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));gait.yaw+=d*(1-Math.exp(-dt*9))}
     if(gait.amp)gait.phase+=dt*clamp(speed*4,5.5,10)*gait.dir;
     // the arm with the ball follows the finger; the free arm swings forward with a little weight of its own
@@ -171,9 +173,10 @@ window.GirlBowler=(gl,main)=>{
     {const to=trip&&held!==null&&trip.step!=='down'?1:0;carry+=(to-carry)*(1-Math.exp(-dt*5));if(Math.abs(to-carry)<.01||wind||follow||mood||fresh)carry=to}
     // one wrist angle for the whole time she handles a ball: on top of it when picking up, never turned during the throw
     {const to=!mood&&(held!==null||wind||follow||(trip&&trip.step==='down'))?1:0;twist+=(to-twist)*(1-Math.exp(-dt*(to?7:3)));if(Math.abs(to-twist)<.01||fresh)twist=to}
-    if(wind)gait.yaw=0;
+    if(wind)gait.yaw=faceBack?Math.PI:0;
+    api.back=faceBack&&!trip&&Math.cos(gait.yaw)<-.9;
     api.hand=held;api.hasBall=held!==null;api.busy=!!trip;api.x=pos.x+.55;
-    const key=wind||follow||mood||trip||(grip>0&&grip<1)||gait.amp||(carry>0&&carry<1)||(twist>0&&twist<1)||pull||left||Math.abs(gait.yaw)>.01?null:pos.x.toFixed(3)+'|'+pos.z.toFixed(3)+'|'+held+'|'+Math.floor(now/4);
+    const key=wind||follow||mood||trip||faceBack||(grip>0&&grip<1)||gait.amp||(carry>0&&carry<1)||(twist>0&&twist<1)||pull||left||Math.abs(gait.yaw)>.01?null:pos.x.toFixed(3)+'|'+pos.z.toFixed(3)+'|'+held+'|'+Math.floor(now/4);
     if(key&&key===cache.key){paint(V,false);return cache.hand}
 
     let th=.04,el=.16,lean=0,stride=0;
@@ -199,7 +202,7 @@ window.GirlBowler=(gl,main)=>{
     const rl=leg(R,-1,0,lr),ll=leg(L,1,Math.PI,lf);
     let rd1=armDir(-1,th-swing*(held===null?1:.35),held===null?.15:.23),rd2=armDir(-1,th+el-swing*(held===null?1:.35)+.18*A,held===null?.08:.14),
       leftArm=arm(L,1,mix(.04,1.42,left)+(wind||follow?.35*stride:0)+swing*(1-clamp(left)),mix(.16,.22,left)+.18*A+.22*A*Math.max(0,-sway),mix(.15,.42,left)+(wind||follow?.45*stride:0),mix(.08,.3,left),breathe);
-    const a=e?Math.PI*k+(e.spin||0):gait.yaw*(1-stride),ca=Math.cos(a),sa=Math.sin(a),hop=(e?.hop||0)*k,side=(e?.sway||0)*k;
+    const a=e?Math.PI*k+(e.spin||0):gait.yaw*(faceBack?1:1-stride),ca=Math.cos(a),sa=Math.sin(a),hop=(e?.hop||0)*k,side=(e?.sway||0)*k;
     const cl=Math.cos(lean),sl=Math.sin(lean),bend=(p,w)=>{if(!w)return p;const y=p[1],z=p[2];return[p[0],y*cl-z*sl,z*cl+y*sl]};
     const palmTurn=(dir,want)=>{const r=turn(sub(R.tip,R.el),dir),v1=r(PALM),v2=r(cross(AXIS,PALM));return Math.atan2(dot(want,v2),dot(want,v1))};
     const K=palmTurn(armDir(-1,.2,.15),[0,0,-1]); // palm back when hanging = palm down when reaching forward
@@ -217,6 +220,9 @@ window.GirlBowler=(gl,main)=>{
       rd1=lerp3(rd1,d1,reach);rd2=lerp3(rd2,d2,reach);
     }
     let rightArm=limb(R,-1,rd1,rd2,breathe);
+    // facing you: every few seconds she waves with her free hand
+    waveT=api.back&&!moving&&!wind&&!follow&&!aim?waveT+dt:0;
+    {const c=waveT%5,w=sm(c,1.5,2)*(1-sm(c,3.4,3.9));if(w)leftArm=arm(L,1,mix(.04,1.1,w),mix(.16,1.7,w),mix(.15,.75,w),mix(.08,.5+.4*Math.sin(waveT*9),w))}
     if(e){stride=0;lean=(e.lean||0)*k;
       const pose=(j,s,a)=>arm(j,s,mix(.04,a[0],k),mix(.16,a[1],k),mix(.15,a[2],k),a[3]);
       rightArm=pose(R,-1,e.R);leftArm=pose(L,1,e.L)}
@@ -265,6 +271,6 @@ window.GirlBowler=(gl,main)=>{
     api.holes=holeAt.map(inHand);
     cache.key=key;return cache.hand=world(tilt(rightArm[1](ballNow),1));
   }
-  const api={draw,holes:[],face:null,hand:null,busy:false,x:0,get ready(){return ready}};
+  const api={draw,back:false,keep:c=>{held=c;trip=null},holes:[],face:null,hand:null,busy:false,x:0,get ready(){return ready}};
   return api;
 };
