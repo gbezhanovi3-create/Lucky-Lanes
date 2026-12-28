@@ -8,7 +8,6 @@ window.Emotions=(()=>{
       jump:{cam:['full'],fx:'stars',pose:t=>({...both([2.15+S(t*.3)*.18,.7,.6]),hop:A(S(t*.16))*.3,head:-.1,legR:[.25*(1-A(S(t*.16))),.6*(1-A(S(t*.16)))],legL:[.25*(1-A(S(t*.16))),.6*(1-A(S(t*.16)))]})},
       dance:{cam:['full'],fx:'notes',pose:t=>({R:[1.3+S(t*.2)*.9,.8,.5],L:[1.3-S(t*.2)*.9,.8,.5],sway:S(t*.2)*.22,hop:A(S(t*.2))*.08,legR:[0,Math.max(0,S(t*.2))*.5],legL:[0,Math.max(0,-S(t*.2))*.5]})},
       yes:{cam:['mid'],fx:'burst',pose:t=>{const p=sm(t,35,50);return{R:[1.7-1.3*p,1.6+.7*p,.25,-.1],L:rest,lean:.16*p,head:-.08,legR:[.5*p,.9*p],hop:S(Math.PI*sm(t,50,80))*.15}}},
-      spin:{cam:['full'],fx:'confetti',pose:t=>({...both([1.4,.3,1.3]),spin:Math.PI*2*sm(t,35,110),hop:S(Math.PI*sm(t,35,110))*.25})},
       kiss:{cam:['mid','face'],fx:'hearts',pose:t=>{const p=sm(t,55,80);return{R:[.75+.75*p,2.1-1.9*p,-.2+.3*p,-.2+.2*p],L:rest,head:-.06}}}},
     sad:{
       cry:{cam:['mid','face'],fx:'tears',pose:t=>({...both([.75+S(t*.5)*.04,2.1,-.22,-.22]),head:.38+S(t*.45)*.03,lean:.12})},
@@ -19,8 +18,13 @@ window.Emotions=(()=>{
   const last={},other=(key,arr)=>{const a=arr.filter(v=>v!==last[key]);return last[key]=a[Math.random()*a.length|0]};
   function pick(kind,name){
     name=name||other(kind,Object.keys(list[kind]));const e=list[kind][name];
-    return{kind,name,fx:e.fx,cam:e.cam,pose:e.pose,yaw:other('yaw',[-.45,0,.45]),high:other('high'+kind,kind==='joy'?[0,-.6]:[0,.8])};
+    return{kind,name,fx:e.fx,cam:e.cam,pose:alive(e.pose),yaw:other('yaw',[-.45,0,.45]),high:other('high'+kind,kind==='joy'?[0,-.6]:[0,.8])};
   }
+  // follow-through: the left side trails a moment, the body never freezes, hops land softly
+  const alive=f=>t=>{const a=f(t),b=f(Math.max(0,t-6)),hop=((f(Math.max(0,t-3)).hop||0)+(a.hop||0)+(f(t+3).hop||0))/3,
+    arm=(v,p)=>[v[0]+S(t*.075+p)*.045,v[1]+S(t*.09+p+1)*.06,v[2],v[3]];
+    return{...a,R:arm(a.R,0),L:arm(b.L,1.7),hop,head:(a.head||0)+S(t*.065)*.03,sway:(a.sway||0)+S(t*.042)*.018,
+      lean:(a.lean||0)+S(t*.085)*.012+hop*.12}};
   // distance (times focal length) and the height the camera looks at
   const SHOT={full:[3.1,2.1],mid:[2.1,2.6],face:[1.55,2.95]};
   const camera=(m,t,f,x,z)=>{const name=m.cam[m.cam.length>1&&t>95?1:0],[d,y]=SHOT[name],D=d*f,yaw=m.yaw+(.7-m.yaw)*(1-sm(t,0,40));

@@ -124,7 +124,8 @@ em+=rc*rim*.9;if(cl>.5)em=vec3(0.);}
   if(m==8){o=c;a=al*(.25+.75*L.y);} // neon: glows by itself
 }
 if(refl>.5)a*=clamp(1.+W.y*.8,0.,1.)*(.55+1.6*pow(1.-max(v.y,0.),3.));
-gl_FragColor=vec4(mix(o,fg,smoothstep(40.,62.,length(E-W)-(cl>.5?6.:0.))),a);}`));
+if(cl<.5&&m!=31)o=o*1.22+vec3(.022,.018,.026);
+gl_FragColor=vec4(mix(o,fg,smoothstep(55.,90.,length(E-W))),a);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
 const U=k=>gl.getUniformLocation(pr,k),uRefl=U('refl'),uImp=U('imp'),uSway=U('sway'),uPoke=U('poke'),uTm=U('tm'),uV=U('V'),uM=U('M'),uc=U('c'),um=U('m'),uE=U('E'),ap=gl.getAttribLocation(pr,'p'),an=gl.getAttribLocation(pr,'n');
 gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
@@ -397,7 +398,7 @@ function banners(){
 const SIGNS={};
 function signs(){
   const n=window.laneNo?.()||2;
-  for(let i=-1;i<2;i++){
+  for(let i=-2;i<3;i++){
     const no=n+i;let t=SIGNS[no];
     if(t)gl.bindTexture(3553,t);else{t=SIGNS[no]=gl.createTexture();const c=document.createElement('canvas');c.width=768;c.height=224;const q=c.getContext('2d');
       const grad=(stops)=>{const g=q.createLinearGradient(0,0,0,224);stops.forEach((v,k)=>g.addColorStop(k/(stops.length-1),v));return g},
@@ -616,7 +617,7 @@ const laneTex=gl.createTexture();{gl.bindTexture(3553,laneTex);gl.texImage2D(355
   const x=gl.getExtension('EXT_texture_filter_anisotropic');if(x)gl.texParameterf(3553,x.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
 // lane themes: wood tint, fog, sky, back wall, neon trim and falling particles
 const THEMES={
-  classic:{fog:[.03,.02,.07],sky:[.04,.02,.1],wall:[.09,.06,.18],trim:null},
+  classic:{fog:[.1,.08,.17],sky:[.13,.09,.25],wall:[.23,.17,.4],trim:null},
   winter:{tint:['#cfe8ff',.38],fog:[.05,.09,.18],sky:[.06,.11,.22],wall:[.07,.13,.27],trim:[[1,.2,.25],[.2,.9,.45]],flake:'#ffffff'},
   space:{tint:['#0c0838',.78],fog:[.008,.005,.03],sky:[.008,.005,.03],wall:[.015,.01,.05],trim:[[.6,.3,1],[.2,.9,1]],flake:'#cfd8ff'},
   city:{tint:['#35085a',.68],fog:[.09,.02,.1],sky:[.13,.03,.14],wall:[.16,.04,.17],trim:[[1,.2,.7],[.15,1,.95]]}};
@@ -1093,7 +1094,11 @@ draw=function(){
     rackSet(frames?'ROLLING':'IDLE_READY',m);
   }
   if(!bch)banners();
-  if(classic()){bannerLamps();signs()}
+  if(classic()){bannerLamps();signs();
+    // lamps down both sides of every lane, each with a soft pool of light on the floor
+    for(const x of[-15.5,-9.3,-3.1,3.1,9.3,15.5])for(let z=3;z>END;z-=4.5){
+      box(x,.035,z,.09,.05,1.1,[1,.86,.58],3);glow(DISC,mul(T(x,.02,z),S(.75,1,1.6)),[1,.86,.6],8,.32)}
+  }
   if(bch)BX.lemur(hold?200-hold:0); // beach only: at rest beside the lane, sweeping while pins are set
   chipsDraw(n);if(bch)BX.drawSand(n);
   let inHand=false;window.girlHas=window.girlBusy=false;

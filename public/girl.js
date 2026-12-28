@@ -17,7 +17,9 @@ window.GirlBowler=(gl,main)=>{
   const turn=(a,b)=>{a=unit(a);b=unit(b);const v=cross(a,b),c=Math.max(-.999,dot(a,b)),k=1/(1+c);
     return q=>add(add(mul(q,c),cross(v,q)),mul(v,dot(v,q)*k))};
   // joints in model space (she faces +z, so her right side is -x)
-  const J=s=>({sh:[s*.088,.247,-.022],el:[s*.166,.14,-.022],tip:[s*.268,-.008,-.004],hip:[s*.058,0,0],kn:[s*.064,-.22,.0],an:[s*.074,-.43,-.02]});
+  const J=s=>({sh:[s*.093,.288,-.022],el:[s*.175,.155,-.022],tip:[s*.297,-.03,0],hip:[s*.056,-.015,0],kn:[s*.052,-.222,0],an:[s*.056,-.425,-.02]});
+  // the hand in the proportions the grip was designed for, and back again
+  const HW=[-.2686,.0145,.0128],HC=[-.2435,.0275,.031],toGrip=p=>p.map((v,i)=>HC[i]+(v-HW[i])*1.1),fromGrip=p=>p.map((v,i)=>HW[i]+(v-HC[i])/1.1);
   const R=J(-1),L=J(1);
   const segD=(p,a,b)=>{const d=sub(b,a),t=clamp(dot(sub(p,a),d)/dot(d,d));return[Math.hypot(...sub(p,add(a,mul(d,t)))),t]};
   let headV,P,UV,I,W,out,norm,weld,acc_n,verts,placed,lock,ready=false;
@@ -25,27 +27,18 @@ window.GirlBowler=(gl,main)=>{
     const[x,y,z]=p,s=x<0?-1:1,j=s<0?R:L,o=s<0?0:2,leg=s<0?0:2;
     // arms hang clear of the body in the A-pose, so distance to the arm bones is enough
     const[du,tu]=segD(p,j.sh,j.el),[df]=segD(p,j.el,add(j.tip,mul(sub(j.tip,j.el),.45))),ax=Math.abs(x);
-    if(ax>.145&&y<.12){const t=segD(p,j.el,add(j.tip,mul(sub(j.tip,j.el),.45)))[1]*1.45;return[2+o,11+o/2,sm(t,.66,.86)]} // forearm into wrist and hand
-    const line=y>.245?.074:y>.2?.096-(y-.2)*.49:.118-(y-.12)*.275;
-    if(y<.29&&y>.1&&ax>line&&Math.min(du,df)<(y>.19?.06:.05)){
+    if(ax>.148&&y<.132){const t=segD(p,j.el,add(j.tip,mul(sub(j.tip,j.el),.45)))[1]*1.45;return[2+o,11+o/2,sm(t,.66,.86)]} // forearm into wrist and hand
+    const line=y>.29?.082:y>.24?.098-(y-.24)*.32:.098-(.24-y)*.2;
+    if(y<.33&&y>.11&&ax>line&&Math.min(du,df)<(y>.23?.062:.055)){
       if(tu<.5&&du<=df)return[0,1+o,1];
       return[1+o,2+o,sm(du-df,-.018,.018)];
     }
     // hips: the leg takes over gradually, and less so near the middle, so the shorts fold without notches
-    if(y<-.4)return[6+leg,9+leg/2,sm(-y,.415,.445)];
-    if(y<-.1)return[5+leg,6+leg,sm(-y,.19,.25)];
-    if(y<.03){const k=sm(-y,-.03,.1);return[0,5+leg,mix(k*sm(ax,-.02,.05),k,sm(-y,.06,.1))]}
+    if(y<-.4)return[6+leg,9+leg/2,sm(-y,.41,.44)];
+    if(y<-.11)return[5+leg,6+leg,sm(-y,.195,.255)];
+    if(y<.015){const k=sm(-y,-.015,.11);return[0,5+leg,mix(k*sm(ax,-.02,.05),k,sm(-y,.075,.11))]}
     return[0,0,0];
   }
-  // her face as she should look: a narrower jaw that tapers to the chin, a slim neck. Width only, so nothing is stretched.
-  const WIDTH=[[.262,1],[.285,.84],[.3,.78],[.31,.69],[.322,.73],[.336,.78],[.35,.84],[.37,.89],[.4,.91],[.43,.93],[.5,.93]];
-  function slimHead(){for(let i=0;i<P.length;i+=3){const x=P[i],y=P[i+1],z=P[i+2];if(y<=.262)continue;
-    let n=1;while(n<WIDTH.length-1&&WIDTH[n][0]<y)n++;const[a,ka]=WIDTH[n-1],[b,kb]=WIDTH[n],
-      w=sm(z,-.09,-.03)*(1-sm(Math.abs(x),.082,.11));
-    P[i]=-.002+(x+.002)*mix(1,mix(ka,kb,clamp((y-a)/(b-a))),w);
-    // clean line under the chin, and less puff at the cheeks
-    P[i+2]=z-.007*sm(y,.272,.29)*(1-sm(y,.296,.308))*sm(z,0,.025)-.006*sm(y,.31,.33)*(1-sm(y,.345,.365))*sm(Math.abs(x),.015,.04)*sm(z,.02,.05)}}
-
   // the right hand: joint axis, the palm's facing, and the ball it grips. Lengths in model units.
   const AXIS=unit(sub(R.tip,R.el)),BR=.3/3.6;
   let G,GW,TW,ballAt,holeAt=[],PALM,ALONG;
@@ -53,17 +46,17 @@ window.GirlBowler=(gl,main)=>{
   // bend the hand round the ball: middle finger, ring finger and thumb go into its three holes,
   // every other part of the hand is laid on the surface and can never pass through it
   function buildGrip(){
-    const at=i=>[P[i*3],P[i*3+1],P[i*3+2]],ids=[];
-    for(let i=0;i<P.length/3;i++){const[x,y]=at(i);if(x<-.17&&y<.06&&(W[i][0]===2||W[i][1]===11))ids.push(i)}
-    const isThumb=i=>P[i*3+2]>.052&&P[i*3+1]<.012,band=z=>z<.019?0:z<.0305?1:z<.042?2:3; // pinky, ring, middle, index
-    const line=(set,top,bottom)=>{const pts=[];for(let y=top;y>bottom-.004;y-=.007){let n=0,sx=0,sz=0;for(const i of set)if(Math.abs(P[i*3+1]-y)<.0055){n++;sx+=P[i*3];sz+=P[i*3+2]}
+    const at=i=>toGrip([P[i*3],P[i*3+1],P[i*3+2]]),ids=[];
+    for(let i=0;i<P.length/3;i++){const x=P[i*3],y=P[i*3+1];if(x<-.245&&y<.045&&(W[i][0]===2||W[i][1]===11))ids.push(i)}
+    const isThumb=i=>at(i)[2]>.052&&at(i)[1]<.012,band=z=>z<.019?0:z<.0305?1:z<.042?2:3; // pinky, ring, middle, index
+    const line=(set,top,bottom)=>{const pts=[];for(let y=top;y>bottom-.004;y-=.007){let n=0,sx=0,sz=0;for(const i of set){const c=at(i);if(Math.abs(c[1]-y)<.0055){n++;sx+=c[0];sz+=c[2]}}
       if(n)pts.push([sx/n,y,sz/n])}return pts};
     const near=(pts,p)=>{let best,d0=9,l=0;for(let s=0;s<pts.length-1;s++){const a=pts[s],b=pts[s+1],tx=b[0]-a[0],ty=b[1]-a[1],len=Math.hypot(tx,ty),
         k=clamp(((p[0]-a[0])*tx+(p[1]-a[1])*ty)/(len*len),s?0:-1,s<pts.length-2?1:1.6),dx=p[0]-a[0]-tx*k,dy=p[1]-a[1]-ty*k,d=Math.hypot(dx,dy);
       if(d<d0){d0=d;best={l:l+k*len,up:(-dx*ty+dy*tx)/len,z:a[2]+(b[2]-a[2])*clamp(k)}}l+=len}return best};
     const palm=line(ids.filter(i=>!isThumb(i)),.032,-.024),wrist=palm[0],knuckle=palm[palm.length-1];
     ALONG=unit([knuckle[0]-wrist[0],knuckle[1]-wrist[1],0]);PALM=[-ALONG[1],ALONG[0],0];
-    const fingers=[0,1,2,3].map(f=>[...palm,...line(ids.filter(i=>!isThumb(i)&&P[i*3+1]<-.026&&band(P[i*3+2])===f),-.031,-.062)]);
+    const fingers=[0,1,2,3].map(f=>[...palm,...line(ids.filter(i=>!isThumb(i)&&at(i)[1]<-.026&&band(at(i)[2])===f),-.031,-.062)]);
     const thumbSet=ids.filter(isThumb),thumb=[near(palm,[-.245,.016,.05]),...line(thumbSet,.008,-.026)].map(p=>p.length?p:[-.243,.016,.05]);
     const len=pts=>pts.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1]),0),palmLen=len(palm),thumbBase=near(palm,thumb[0]).l;
     const U0=.03,MID=.033;
@@ -71,7 +64,7 @@ window.GirlBowler=(gl,main)=>{
     const onBall=(u,w,h)=>{const t=add(mul(ALONG,u-U0),[0,0,w]),d=Math.hypot(...t),th=d/BR,dir=add(mul(PALM,-Math.cos(th)),mul(unit(t),Math.sin(th)));
       return add(ballAt,mul(dir,BR+h))};
     G=new Float32Array(P.length);GW=new Float32Array(P.length/3);TW=new Float32Array(P.length/3);
-    for(let i=0;i<P.length/3;i++){const p=at(i);if(p[0]<0&&(W[i][0]===2||W[i][1]===11))TW[i]=sm(dot(sub(p,R.el),AXIS)/Math.hypot(...sub(R.tip,R.el)),.05,.72)}
+    for(let i=0;i<P.length/3;i++){const p=[P[i*3],P[i*3+1],P[i*3+2]];if(p[0]<0&&(W[i][0]===2||W[i][1]===11))TW[i]=sm(dot(sub(p,R.el),AXIS)/Math.hypot(...sub(R.tip,R.el)),.05,.72)}
     for(const i of ids){const p=at(i),low=p[1]<-.026,f=band(p[2]);
       const q=near(low?fingers[f]:palm,p),half=mix(.009,.0055,sm(q.l,palmLen-.012,palmLen+.008));
       let u=q.l,w=(p[2]-MID)*1.08,h=clamp(half-q.up,0,.02);
@@ -80,9 +73,9 @@ window.GirlBowler=(gl,main)=>{
       const tk=sm(p[2],.044,.058)*sm(-p[1],-.024,-.004);
       if(tk){const t=near(thumb,p),k=t.l/len(thumb);u=mix(u,thumbBase+t.l,tk);w=mix(w,.02+.014*sm(k,0,.6)+(p[2]-t.z)*.8,tk);
         h=mix(h,clamp(.0065-t.up,0,.015)-.024*sm(k,.56,.8),tk)}
-      const to=onBall(u,w,h);G[i*3]=to[0];G[i*3+1]=to[1];G[i*3+2]=to[2];GW[i]=sm(u,.004,.026)}
+      const to=fromGrip(onBall(u,w,h));G[i*3]=to[0];G[i*3+1]=to[1];G[i*3+2]=to[2];GW[i]=sm(u,.004,.026)}
     const thumbTip=thumbBase+len(thumb)*.68,reach=f=>palmLen+(len(fingers[f])-palmLen)*.66;
-    holeAt=[onBall(reach(1),(.0245-MID)*1.08,0),onBall(reach(2),(.036-MID)*1.08,0),onBall(thumbTip,.034,0)];
+    holeAt=[onBall(reach(1),(.0245-MID)*1.08,0),onBall(reach(2),(.036-MID)*1.08,0),onBall(thumbTip,.034,0)].map(fromGrip);ballAt=fromGrip(ballAt);
   }
 
   (async()=>{
@@ -94,13 +87,13 @@ window.GirlBowler=(gl,main)=>{
     P=acc(prim.attributes.POSITION,3);UV=acc(prim.attributes.TEXCOORD_0,2);const all=acc(prim.indices,1);
     const seen=new Map();weld=[];for(let i=0;i<P.length/3;i++){const key=[0,1,2].map(c=>Math.round(P[i*3+c]*2000)).join();if(!seen.has(key))seen.set(key,i);weld.push(seen.get(key))}
     W=[];for(let i=0;i<P.length/3;i++)W.push(weigh([P[i*3],P[i*3+1],P[i*3+2]]));
-    const head=[];for(let i=0;i<P.length/3;i++)head.push(P[i*3+1]>.285);
+    const head=[];for(let i=0;i<P.length/3;i++)head.push(P[i*3+1]>.35);
     I=Array.from(all);
     // the ringlets are the vertices painted from the strand patch of the texture
-    lock=W.map((_,i)=>UV[i*2]>.108&&UV[i*2]<.157&&UV[i*2+1]<.048);
+    lock=W.map(()=>false); // ponytail moves with the head
     // shoulders and armpits: spread the arm weight across neighbours, so nothing creases or tears there
     const nb=new Map();for(let t=0;t<I.length;t+=3)for(let c=0;c<3;c++){const a=weld[I[t+c]],b=weld[I[t+(c+1)%3]];if(!nb.has(a))nb.set(a,new Set());if(!nb.has(b))nb.set(b,new Set());nb.get(a).add(b);nb.get(b).add(a)}
-    const free=[...nb.keys()].filter(i=>{const ax=Math.abs(P[i*3]),y=P[i*3+1];return ax>.055&&ax<.165&&y>.09&&y<.29&&!(W[i][0]>0&&W[i][1]>0)}); // the elbow keeps its own blend
+    const free=[...nb.keys()].filter(i=>{const ax=Math.abs(P[i*3]),y=P[i*3+1];return ax>.065&&ax<.175&&y>.17&&y<.33&&!(W[i][0]>0&&W[i][1]>0)}); // the elbow keeps its own blend
     let k=W.map(([a,b,v])=>a===0&&b>=1&&b<5?v:a>=1&&a<5?1:0);
     for(let n=0;n<14;n++){const next=k.slice();for(const i of free){let t=0;for(const m of nb.get(i))t+=k[m];next[i]=(k[i]+t/nb.get(i).size)/2}k=next}
     const moved=new Set(free);for(let i=0;i<W.length;i++){const w=weld[i];if(moved.has(w))W[i]=k[w]>.001?[0,P[i*3]<0?1:3,k[w]]:[0,0,0]}
@@ -130,7 +123,7 @@ window.GirlBowler=(gl,main)=>{
   // wind: 48..1 while the arm swings, follow: 30..1 after the release.
   // want: the colour she should be holding (null: none). spot(c): where that ball sits on the return rack.
   const gait={phase:0,amp:0,dir:1,yaw:0},pos={x:null,z:0,vx:0,vz:0};
-  let grip=0,pull=0,left=0,leftV=0,last=0,held=null,trip=null;
+  let carry=0,twist=0,grip=0,pull=0,left=0,leftV=0,last=0,held=null,trip=null;
   const rot=(a,p,o)=>{const c=Math.cos(a),s=Math.sin(a),y=p[1]-o[1],z=p[2]-o[2];return[p[0],o[1]+y*c+z*s,o[2]+z*c-y*s]};
   const lerp3=(a,b,t)=>unit([mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]);
   function draw(V,{ballX,wind,follow,want=null,spot,instant=false,mood,k=0,time=0,now=0,oz=0,aim=false,draw:drawn=0}){
@@ -150,7 +143,7 @@ window.GirlBowler=(gl,main)=>{
       if(trip.step==='walk'){if(far<.05){if(trip.goal==='home')trip=null;else{trip.step='down';trip.t=0}}}
       else{trip.t+=dt;
         if(trip.step==='down'){reach=sm(trip.t,0,.6);
-          if(trip.t>=.75){held=trip.goal==='take'?trip.c:null;trip.step='up';trip.t=0}}
+          if(trip.t>=1.05){held=trip.goal==='take'?trip.c:null;trip.step='up';trip.t=0}}
         else{reach=1-sm(trip.t,0,.55);
           if(trip.t>=.55){trip.step='walk';trip.goal=held===want?'home':held===null?'take':'put';trip.c=held===null?want:held}}}
     }
@@ -173,10 +166,14 @@ window.GirlBowler=(gl,main)=>{
     if(!wind){const to=aim&&held!==null?drawn:0;pull+=(to-pull)*(1-Math.exp(-dt*10));if(Math.abs(to-pull)<.004)pull=to}
     {const to=held!==null&&((aim&&!wind)||(wind&&wind>19))?.45+.55*pull:0;leftV+=((to-left)*38-leftV*10.5)*dt;left+=leftV*dt;
       if(Math.abs(to-left)<.003&&Math.abs(leftV)<.01){left=to;leftV=0}}
-    {const to=held!==null&&!mood?1:trip&&trip.step==='down'&&trip.goal==='take'?sm(trip.t,.2,.6):0;
+    {const to=held!==null&&!mood?1:trip&&trip.step==='down'&&trip.goal==='take'?sm(trip.t,.55,.95):0; // fingers close once the hand rests on the ball
       grip+=(to-grip)*(1-Math.exp(-dt*(to>grip?18:8)));if(Math.abs(to-grip)<.01||fresh||mood)grip=to}
+    {const to=trip&&held!==null&&trip.step!=='down'?1:0;carry+=(to-carry)*(1-Math.exp(-dt*5));if(Math.abs(to-carry)<.01||wind||follow||mood||fresh)carry=to}
+    // one wrist angle for the whole time she handles a ball: on top of it when picking up, never turned during the throw
+    {const to=!mood&&(held!==null||wind||follow||(trip&&trip.step==='down'))?1:0;twist+=(to-twist)*(1-Math.exp(-dt*(to?7:3)));if(Math.abs(to-twist)<.01||fresh)twist=to}
+    if(wind)gait.yaw=0;
     api.hand=held;api.hasBall=held!==null;api.busy=!!trip;api.x=pos.x+.55;
-    const key=wind||follow||mood||trip||(grip>0&&grip<1)||gait.amp||pull||left||Math.abs(gait.yaw)>.01?null:pos.x.toFixed(3)+'|'+pos.z.toFixed(3)+'|'+held+'|'+Math.floor(now/4);
+    const key=wind||follow||mood||trip||(grip>0&&grip<1)||gait.amp||(carry>0&&carry<1)||(twist>0&&twist<1)||pull||left||Math.abs(gait.yaw)>.01?null:pos.x.toFixed(3)+'|'+pos.z.toFixed(3)+'|'+held+'|'+Math.floor(now/4);
     if(key&&key===cache.key){paint(V,false);return cache.hand}
 
     let th=.04,el=.16,lean=0,stride=0;
@@ -184,7 +181,8 @@ window.GirlBowler=(gl,main)=>{
     if(wind){const q=1-wind/48,from=mix(.04,-1.75,pull),low=Math.min(-1.2,from);th=q<.55?mix(from,low,sm(q,0,.55)):mix(low,.7,sm(q,.55,1));el=.08;
       stride=sm(q,.25,.9);lean=mix(.34*pull,.42,sm(q,.2,.8))}
     else if(follow){const n=1-follow/30;th=mix(.7,2.1,sm(n,0,.55));th=mix(th,1,sm(n,.6,1));stride=1;lean=.42-.15*n}
-    if(reach){lean=1.18*reach}
+    if(carry){th=mix(th,.12,carry);el=mix(el,1.35,carry)}
+    if(reach){lean=.82*reach} // a soft bend: the knees do the rest
     const A=gait.amp*(1-stride),sway=Math.sin(gait.phase),swing=.38*A*sway*gait.dir,breathe=Math.sin(ms/900)*.012;
     const armDir=(s,t,inward)=>unit([s*inward,-Math.cos(t),Math.sin(t)]);
     const limb=(j,s,d1,d2,flex)=>{const r1=turn(sub(j.el,j.sh),d1),elbow=add(j.sh,r1(sub(j.el,j.sh))),r2=turn(sub(j.tip,j.el),d2);
@@ -196,14 +194,15 @@ window.GirlBowler=(gl,main)=>{
     // walk cycle: legs alternate, the knee bends while the leg comes through, the foot rolls heel to toe
     const leg=(j,sgn,off,lunge)=>{const ph=gait.phase+off,sw=Math.sin(ph),lift=Math.max(0,Math.cos(ph)*gait.dir);
       return legs(j,lunge[0]+.48*A*sw,lunge[1]+A*(.07+.95*lift),A*(.24*sw-.2*lift)*gait.dir-(sgn<0?.45*stride:0))};
-    const lr=e?.legR||(reach?[1.05*reach,1.95*reach]:[-.6*stride+.16*pull,.35*stride+.3*pull]),
-      lf=e?.legL||(reach?[.72*reach,1.55*reach]:[.75*stride+.3*pull,.95*stride+.36*pull]);
+    const lr=e?.legR||(reach?[.78*reach,1.4*reach]:[-.6*stride+.16*pull,.35*stride+.3*pull]),
+      lf=e?.legL||(reach?[.6*reach,1.15*reach]:[.75*stride+.3*pull,.95*stride+.36*pull]);
     const rl=leg(R,-1,0,lr),ll=leg(L,1,Math.PI,lf);
     let rd1=armDir(-1,th-swing*(held===null?1:.35),held===null?.15:.23),rd2=armDir(-1,th+el-swing*(held===null?1:.35)+.18*A,held===null?.08:.14),
-      leftArm=arm(L,1,mix(.04,1.42,left)+(wind||follow?.35*stride:0)+swing*(1-clamp(left)),mix(.16,.22,left)+.18*A,mix(.15,.42,left)+(wind||follow?.45*stride:0),mix(.08,.3,left),breathe);
+      leftArm=arm(L,1,mix(.04,1.42,left)+(wind||follow?.35*stride:0)+swing*(1-clamp(left)),mix(.16,.22,left)+.18*A+.22*A*Math.max(0,-sway),mix(.15,.42,left)+(wind||follow?.45*stride:0),mix(.08,.3,left),breathe);
     const a=e?Math.PI*k+(e.spin||0):gait.yaw*(1-stride),ca=Math.cos(a),sa=Math.sin(a),hop=(e?.hop||0)*k,side=(e?.sway||0)*k;
     const cl=Math.cos(lean),sl=Math.sin(lean),bend=(p,w)=>{if(!w)return p;const y=p[1],z=p[2];return[p[0],y*cl-z*sl,z*cl+y*sl]};
     const palmTurn=(dir,want)=>{const r=turn(sub(R.tip,R.el),dir),v1=r(PALM),v2=r(cross(AXIS,PALM));return Math.atan2(dot(want,v2),dot(want,v1))};
+    const K=palmTurn(armDir(-1,.2,.15),[0,0,-1]); // palm back when hanging = palm down when reaching forward
     // bend down and put the hand exactly on the ball: two-bone reach towards its place on the rack
     if(reach&&ball){
       let floor=9;for(const[j,f]of[[R,rl],[L,ll]])for(const z of[-.05,.08])floor=Math.min(floor,f[2]([j.an[0],-.5,z])[1]);
@@ -213,7 +212,7 @@ window.GirlBowler=(gl,main)=>{
       for(let it=0;it<14;it++){const v=sub(goal,R.sh),d=clamp(Math.hypot(...v),Math.abs(l1-l2)+.01,l1+l2-.002),n=unit(v),c=clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1),
           perp=unit(sub(pole,mul(n,dot(pole,n))));
         d1=add(mul(n,c),mul(perp,Math.sqrt(1-c*c)));d2=unit(sub(mul(n,d),mul(d1,l1)));
-        const arm=limb(R,-1,d1,d2,0),got=arm[1](spin(ballAt,palmTurn(d2,[0,-cl,sl]),R.el));
+        const arm=limb(R,-1,d1,d2,0),got=arm[1](spin(ballAt,K,R.el));
         goal=add(goal,mul(sub(t,got),.7))}
       rd1=lerp3(rd1,d1,reach);rd2=lerp3(rd2,d2,reach);
     }
@@ -221,13 +220,11 @@ window.GirlBowler=(gl,main)=>{
     if(e){stride=0;lean=(e.lean||0)*k;
       const pose=(j,s,a)=>arm(j,s,mix(.04,a[0],k),mix(.16,a[1],k),mix(.15,a[2],k),a[3]);
       rightArm=pose(R,-1,e.R);leftArm=pose(L,1,e.L)}
-    // with the ball the palm faces forward (under it in the swing); picking up, it faces down onto it
-    const sw=th-swing*.35,roll=grip&&!e?palmTurn(rd2,lerp3([0,Math.sin(sw),Math.cos(sw)],[0,-cl,sl],reach))*(reach?1:grip):0,
-      ballNow=spin(ballAt,roll,R.el);
+    const roll=e?0:K*twist,ballNow=spin(ballAt,roll,R.el);
     const T=[null,rightArm[0],rightArm[1],leftArm[0],leftArm[1],rl[0],rl[1],ll[0],ll[1],rl[2],ll[2],rightArm[2],leftArm[2]];
     const c2=Math.cos(lean),s2=Math.sin(lean),tilt=(p,w)=>{if(!w)return p;const y=p[1],z=p[2];return[p[0],y*c2-z*s2,z*c2+y*s2]};
-    const hp=(e?.head||0)*k-.62*reach,hc=Math.cos(hp),hs=Math.sin(hp),NY=.29,NZ=-.03,
-      neck=(y,z)=>sm(y-Math.max(0,z)*.12,.258,.298), // the chin belongs wholly to the head
+    const hp=(e?.head||0)*k-.45*reach,hc=Math.cos(hp),hs=Math.sin(hp),NY=.35,NZ=-.025,
+      neck=(y,z)=>Math.max(sm(y-Math.max(0,z)*.12,.328,.368),z<-.055?sm(y,.27,.3):0), // the chin belongs wholly to the head
       head=p=>{const w=neck(p[1],p[2]);if(!w||!hp)return p;const y=p[1]-NY,z=p[2]-NZ;return[p[0],mix(p[1],NY+y*hc-z*hs,w),mix(p[2],NZ+z*hc+y*hs,w)]};
     // every bone move is affine: turn each into twelve numbers once, then skin without allocating
     const mat=f=>{const o=f([0,0,0]),x=f([1,0,0]),y=f([0,1,0]),z=f([0,0,1]);return[x[0]-o[0],y[0]-o[0],z[0]-o[0],o[0],x[1]-o[1],y[1]-o[1],z[1]-o[1],o[1],x[2]-o[2],y[2]-o[2],z[2]-o[2],o[2]]};
@@ -238,18 +235,19 @@ window.GirlBowler=(gl,main)=>{
     // ringlets hang: as she bends they keep falling towards the floor
     const hc2=Math.cos(-lean*.4),hs2=Math.sin(-lean*.4),piv=tilt([0,.41,-.03],1);
     for(let i=0;i<n;i++){let x=P[i*3],y=P[i*3+1],z=P[i*3+2];const[a0,b,kk]=W[i];
+      if(reach&&y>-.13&&y<.05&&z<-.03&&Math.abs(x)<.14)z+=(-.03-z)*.5*reach*sm(y,-.13,-.07)*(1-sm(y,0,.05)); // seat stays in shape as she bends
       if(GW[i]&&grip){const t=GW[i]*grip;x+=(G[i*3]-x)*t;y+=(G[i*3+1]-y)*t;z+=(G[i*3+2]-z)*t}
       if(roll&&TW[i]){const s=spin([x,y,z],roll*TW[i],R.el);x=s[0];y=s[1];z=s[2]}
       q[0]=x;q[1]=y;q[2]=z;if(a0)apply(M[a0],x,y,z,q,1);else if(b>4)apply(Mt,x,y,z,q,sm(y,-.02,.08));
       if(kk){r[0]=x;r[1]=y;r[2]=z;if(b)apply(M[b],x,y,z,r,1);q[0]+=(r[0]-q[0])*kk;q[1]+=(r[1]-q[1])*kk;q[2]+=(r[2]-q[2])*kk}
-      if(hp&&y>.24&&!a0)apply(Mh,q[0],q[1],q[2],q,neck(y,z));
+      if(hp&&y>.27&&!a0)apply(Mh,q[0],q[1],q[2],q,neck(y,z));
       if((a0<5||a0>10)&&(b<5||b>10))apply(Mt,q[0],q[1],q[2],q,a0&&b?1:sm(y,-.02,.08)); // the arms lean as a whole, however low the hands hang
       if(lock[i]&&lean){const t=sm(.42-y,0,.11),dy=q[1]-piv[1],dz=q[2]-piv[2];q[1]+=t*(dy*hc2-dz*hs2-dy);q[2]+=t*(dz*hc2+dy*hs2-dz)}
       v[i*3]=q[0];v[i*3+1]=q[1];v[i*3+2]=q[2];if(q[1]<low)low=q[1]}
     // place her in the world: turned the way she walks, feet on the floor
     const gx=pos.x,gz=pos.z,world=p=>[gx+side-(ca*p[0]+sa*p[2])*SIZE,(p[1]-low)*SIZE+hop,gz-(ca*p[2]-sa*p[0])*SIZE];
     const face=(x,y,z)=>world(tilt(head([x,y,z]),1));
-    api.face={x:gx,y:0,z:gz,eyes:[face(-.026,.373,.054),face(.018,.373,.054)],top:face(-.004,.447,0)};
+    api.face={x:gx,y:0,z:gz,eyes:[face(-.02,.43,.05),face(.018,.43,.05)],top:face(0,.5,0)};
     for(let i=0;i<n*3;i+=3){const X=v[i],Y=v[i+1],Z=v[i+2];w[i]=gx+side-(ca*X+sa*Z)*SIZE;w[i+1]=(Y-low)*SIZE+hop;w[i+2]=gz-(ca*Z-sa*X)*SIZE}
     // while she reacts, drop the triangles that the pose would pull into spikes
     const bad=i=>mood&&[[0,1],[1,2],[2,0]].some(([a,b])=>{const u=I[i+a]*3,t=I[i+b]*3,now=Math.hypot(w[u]-w[t],w[u+1]-w[t+1],w[u+2]-w[t+2]),was=Math.hypot(P[u]-P[t],P[u+1]-P[t+1],P[u+2]-P[t+2])*SIZE;return now>was*1.8+.1});
