@@ -49,7 +49,7 @@ async function googleUser(access){
 }
 function profile(u){let p=profiles.get(u.key);if(!p){p={name:u.name,best:null,coins:0,owned:[],trail:''};profiles.set(u.key,p)}return p}
 const SHOP={gold:30,ice:60,rainbow:100,fire:150};
-const wallet=p=>({coins:p.coins,owned:p.owned,trail:p.trail,best:p.best,prices:SHOP,ach:p.ach||[],daily:p.day!==today()});
+const wallet=p=>({coins:p.coins,owned:p.owned,trail:p.trail,best:p.best,prices:SHOP,ach:p.ach||[],daily:p.day!==today(),streak:p.day===today()?p.streak||1:p.day===today(1)?(p.streak||0)+1:1});
 const today=(back=0)=>new Date(Date.now()+4*3600e3-back*864e5).toISOString().slice(0,10); // Georgian date
 const ACH={strike:10,turkey:30,hard:50,games10:40};
 function award(p,id){p.ach||=[];if(!p.ach.includes(id)){p.ach.push(id);p.coins+=ACH[id];saveDB()}}
