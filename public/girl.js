@@ -1,6 +1,11 @@
-// The third-person bowler on the classic lane. girl.glb carries her skeleton and skin weights
-// (16 bones); the walk, the ball pick-up, the throw and her reactions are posed here.
-window.GirlBowler=(gl,main)=>{
+// The third-person bowlers on the classic lane: girl.glb and boy.glb carry a skeleton and skin weights
+// (16 bones); the walk, the ball pick-up, the throw and the reactions are posed here.
+const BOWLERS={ // size: height in lane units; spread: how far the arms hang clear of the body
+  f:{model:'/girl.glb',size:3.6,spread:0,eye:[.018,.42,.062],
+    joints:{sh:[.112,.262,-.018],el:[.16,.125,-.015],wr:[.218,.018,.01],tip:[.246,-.05,.025],hip:[.06,-.035,0],kn:[.069,-.227,0],an:[.08,-.434,-.022]}},
+  m:{model:'/boy.glb',size:3.78,spread:.11,eye:[.021,.42,.07],
+    joints:{sh:[.122,.255,-.012],el:[.172,.135,.004],wr:[.228,.015,.035],tip:[.264,-.055,.065],hip:[.062,-.06,-.005],kn:[.069,-.24,-.008],an:[.078,-.432,-.043]}}};
+window.GirlBowler=(gl,main,kind='f')=>{
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
   gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute vec2 u;uniform mat4 V;varying vec3 N;varying vec2 U;void main(){U=u;N=n;gl_Position=V*vec4(p,1.);}`));
   gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D t;varying vec3 N;varying vec2 U;
@@ -17,8 +22,10 @@ window.GirlBowler=(gl,main)=>{
   // rotation that carries direction a onto direction b
   const turn=(a,b)=>{a=unit(a);b=unit(b);const v=cross(a,b),c=Math.max(-.999,dot(a,b)),k=1/(1+c);
     return q=>add(add(mul(q,c),cross(v,q)),mul(v,dot(v,q)*k))};
-  // joints in model space (she faces +z, so her right side is -x)
-  const J=s=>({sh:[s*.112,.262,-.018],el:[s*.16,.125,-.015],wr:[s*.218,.018,.01],tip:[s*.246,-.05,.025],hip:[s*.06,-.035,0],kn:[s*.069,-.227,0],an:[s*.08,-.434,-.022]});
+  // joints in model space (they face +z, so the right side is -x). Both characters share every movement;
+  // only the measurements differ.
+  const S=BOWLERS[kind];
+  const J=s=>Object.fromEntries(Object.entries(S.joints).map(([n,[x,y,z]])=>[n,[s*x,y,z]]));
   const R=J(-1),L=J(1);
   // bone numbers used below, by the names in the file
   const BONE={hips:0,upperArmR:1,foreArmR:2,upperArmL:3,foreArmL:4,thighR:5,shinR:6,thighL:7,shinL:8,footR:9,footL:10,handR:11,handL:12,chest:13,head:14,hair:15};
@@ -48,7 +55,7 @@ window.GirlBowler=(gl,main)=>{
   }
 
   (async()=>{
-    const r=await fetch('/girl.glb');if(!r.ok)return;
+    const r=await fetch(S.model);if(!r.ok)return;
     const d=await r.arrayBuffer(),dv=new DataView(d),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(d,20,len))),bin=28+len;
     const prim=j.meshes[0].primitives[0],A=prim.attributes;
     const acc=(i,w)=>{const a=j.accessors[i],v=j.bufferViews[a.bufferView],T={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array}[a.componentType],
@@ -71,9 +78,9 @@ window.GirlBowler=(gl,main)=>{
     gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.bindTexture(gl.TEXTURE_2D,was);ready=true;
-  })().catch(e=>console.error('girl model',e));
+  })().catch(e=>console.error('bowler model',e));
 
-  const SIZE=3.6; // her height in lane units
+  const SIZE=S.size;
   const cache={};
   function paint(V,fresh){
     const was=gl.getParameter(gl.TEXTURE_BINDING_2D);
@@ -164,8 +171,8 @@ window.GirlBowler=(gl,main)=>{
     const lr=e?.legR||(reach?[1.05*reach,1.9*reach]:[-.6*stride+.16*pull,.35*stride+.3*pull]),
       lf=e?.legL||(reach?[.8*reach,1.55*reach]:[.75*stride+.3*pull,.95*stride+.36*pull]);
     const rl=leg(R,-1,0,lr),ll=leg(L,1,Math.PI,lf);
-    let rd1=armDir(-1,th-swing*(held===null?1:.35),held===null?.15:.23),rd2=armDir(-1,th+el-swing*(held===null?1:.35)+.18*A,held===null?.08:.14),
-      leftArm=arm(L,1,mix(.04,1.42,left)+(wind||follow?.35*stride:0)+swing*(1-clamp(left)),mix(.16,.22,left)+.18*A+.22*A*Math.max(0,-sway),mix(.15,.42,left)+(wind||follow?.45*stride:0),mix(.08,.3,left),breathe);
+    let rd1=armDir(-1,th-swing*(held===null?1:.35),(held===null?.15:.23)+S.spread),rd2=armDir(-1,th+el-swing*(held===null?1:.35)+.18*A,(held===null?.08:.14)+S.spread*.6),
+      leftArm=arm(L,1,mix(.04,1.42,left)+(wind||follow?.35*stride:0)+swing*(1-clamp(left)),mix(.16,.22,left)+.18*A+.22*A*Math.max(0,-sway),mix(.15,.42,left)+(wind||follow?.45*stride:0)+S.spread,mix(.08,.3,left)+S.spread*.6,breathe);
     const a=e?Math.PI*k+(e.spin||0):gait.yaw*(faceBack?1:1-stride),ca=Math.cos(a),sa=Math.sin(a),hop=(e?.hop||0)*k,side=(e?.sway||0)*k;
     const cl=Math.cos(lean),sl=Math.sin(lean),bend=(p,w)=>{if(!w)return p;const y=p[1],z=p[2];return[p[0],y*cl-z*sl,z*cl+y*sl]};
     const palmTurn=(dir,want)=>{const r=turn(sub(R.tip,R.el),dir),v1=r(PALM),v2=r(cross(AXIS,PALM));return Math.atan2(dot(want,v2),dot(want,v1))};
@@ -225,7 +232,7 @@ window.GirlBowler=(gl,main)=>{
     // place her in the world: turned the way she walks, feet on the floor
     const gx=pos.x,gz=pos.z,world=p=>[gx+side-(ca*p[0]+sa*p[2])*SIZE,(p[1]-low)*SIZE+hop,gz-(ca*p[2]-sa*p[0])*SIZE];
     const face=(x,y,z)=>world(tilt(head([x,y,z]),1));
-    api.face={x:gx,y:0,z:gz,eyes:[face(-.018,.42,.062),face(.018,.42,.062)],top:face(0,.5,0)};
+    api.face={x:gx,y:0,z:gz,eyes:[face(-S.eye[0],S.eye[1],S.eye[2]),face(...S.eye)],top:face(0,.5,0)};
     for(let i=0;i<n*3;i+=3){const X=v[i],Y=v[i+1],Z=v[i+2];w[i]=gx+side-(ca*X+sa*Z)*SIZE;w[i+1]=(Y-low)*SIZE+hop;w[i+2]=gz-(ca*Z-sa*X)*SIZE}
     // smooth normals in typed arrays
     const sum=acc_n||(acc_n=new Float32Array(n*3));sum.fill(0);
@@ -239,6 +246,8 @@ window.GirlBowler=(gl,main)=>{
     api.holes=holeAt.map(inHand);
     cache.key=key;return cache.hand=world(tilt(rightArm[1](ballNow),1));
   }
-  const api={draw,back:false,keep:c=>{held=c;trip=null},holes:[],face:null,hand:null,busy:false,x:0,get ready(){return ready}};
+  // the other character has bowled in between: start again from the spot, with empty hands
+  const reset=()=>{held=null;trip=null;pos.x=null;carry=grip=twist=pull=left=leftV=waveT=still=0;faceBack=false;last=0;cache.key=null};
+  const api={draw,reset,back:false,keep:c=>{held=c;trip=null},holes:[],face:null,hand:null,busy:false,x:0,get ready(){return ready}};
   return api;
 };
