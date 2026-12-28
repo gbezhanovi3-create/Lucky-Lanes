@@ -3,7 +3,8 @@ let botLevel='medium';
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 async function ensureLogin(){
   if(token)return;
-  const u=await api('login',{name:$('name').value,key:store.get('key')});token=u.token;me=u.id;store.set('key',u.key);
+  const access=await window.googleToken?.();
+  const u=await api('login',{name:$('name').value,key:store.get('key'),access});token=u.token;me=u.id;store.set('key',u.key);
 }
 // ---------- language ----------
 const lang=store.get('lang')||(navigator.language?.startsWith('ka')?'ka':'en');
