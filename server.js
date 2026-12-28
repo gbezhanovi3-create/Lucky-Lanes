@@ -46,8 +46,8 @@ function simulate(x,a,hard,keep,power=1,spin=0,wt=1,sand=false,long=false){
   const pins=[];
   for(let r=0;r<4;r++)for(let i=0;i<=r;i++)pins.push({x:100+(i-r/2)*32,y:28-r*28,vx:0,vy:0,r:7,m:1,down:false});
   pins.forEach((p,i)=>{if(keep&&!keep.includes(i)){p.x=-999;p.y=-999-i*30}});
-  a+=(Math.random()-.5)*(hard?.14:long?.09:.03); // the longer classic lane is less forgiving
-  const ball={x,y:350,vx:Math.sin(a)*6*power*[1.08,1,.9][wt],vy:-Math.cos(a)*6*power*[1.08,1,.9][wt],r:raw>1.38?16:13,m:(raw>1.38?26:raw>1.15?18:4)*[.65,1,1.6][wt],gut:false},frames=[];
+  a+=(Math.random()-.5)*(hard?.18:long?.15:.05); // the longer classic lane is less forgiving
+  const ball={x,y:350,vx:Math.sin(a)*6*power*[1.08,1,.9][wt],vy:-Math.cos(a)*6*power*[1.08,1,.9][wt],r:raw>1.38?13.5:12,m:(raw>1.38?17:raw>1.15?13:4)*[.65,1,1.6][wt],gut:false},frames=[];
   ball.vx-=spin*1.2*power;
   const hit=(p,q)=>{
     let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),o=p.r+q.r-d;
@@ -58,8 +58,8 @@ function simulate(x,a,hard,keep,power=1,spin=0,wt=1,sand=false,long=false){
     p.x-=dx*o/2;p.y-=dy*o/2;q.x+=dx*o/2;q.y+=dy*o/2;
     const v=(p.vx-q.vx)*dx+(p.vy-q.vy)*dy;
     if(v<=0)return;
-    const j=(raw>1.38?2.05:1.85)*(long?.9:1)*v/(1/p.m+1/q.m);
-    p.vx-=j*dx/p.m;p.vy-=j*dy/p.m;q.vx+=j*dx/q.m;q.vy+=j*dy/q.m;p.down=q.down=true;
+    const j=(raw>1.38?1.8:1.7)*(long?.9:1)*v/(1/p.m+1/q.m);
+    p.vx-=j*dx/p.m;p.vy-=j*dy/p.m;q.vx+=j*dx/q.m;q.vy+=j*dy/q.m;if(v>.7||p.down||q.down)p.down=q.down=true; // a light touch only rocks a pin
   };
   for(let t=0;t<230;t++){
     if(!ball.gut){
