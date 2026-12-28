@@ -156,10 +156,10 @@ window.GirlBowler=(gl,main)=>{
     const speed=Math.hypot(pos.vx,pos.vz),moving=!wind&&!follow&&!mood&&speed>.05;
     gait.amp+=((moving?Math.min(1,.5+speed*.35):0)-gait.amp)*(1-Math.exp(-dt*(moving?10:7)));
     if(gait.amp<.01&&!moving)gait.amp=0;
-    // she turns the way she is going; a step back is walked backwards, facing the pins
+    // she turns the way she is going; coming back with the joystick she turns round, faces you and walks forward
     let yaw=0;
     if(trip&&trip.step!=='walk'&&ball)yaw=Math.atan2(-(ball[0]-pos.x),-(ball[2]-pos.z))+.35;
-    else if(moving){const back=pos.vz>Math.abs(pos.vx)*.6&&!trip;gait.dir=back?-1:1;yaw=Math.atan2(-pos.vx*gait.dir,-pos.vz*gait.dir);if(!trip)yaw=clamp(yaw,-1.15,1.15)}
+    else if(moving){const back=pos.vz>Math.abs(pos.vx)*.6&&!trip;gait.dir=1;yaw=Math.atan2(-pos.vx,-pos.vz);if(!trip&&!back)yaw=clamp(yaw,-1.15,1.15)}
     {let d=yaw-gait.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));gait.yaw+=d*(1-Math.exp(-dt*9))}
     if(gait.amp)gait.phase+=dt*clamp(speed*4,5.5,10)*gait.dir;
     // the arm with the ball follows the finger; the free arm swings forward with a little weight of its own
@@ -182,7 +182,7 @@ window.GirlBowler=(gl,main)=>{
       stride=sm(q,.25,.9);lean=mix(.34*pull,.42,sm(q,.2,.8))}
     else if(follow){const n=1-follow/30;th=mix(.7,2.1,sm(n,0,.55));th=mix(th,1,sm(n,.6,1));stride=1;lean=.42-.15*n}
     if(carry){th=mix(th,.12,carry);el=mix(el,1.35,carry)}
-    if(reach){lean=.82*reach} // a soft bend: the knees do the rest
+    if(reach){lean=1.15*reach} // a soft bend: the knees do the rest
     const A=gait.amp*(1-stride),sway=Math.sin(gait.phase),swing=.38*A*sway*gait.dir,breathe=Math.sin(ms/900)*.012;
     const armDir=(s,t,inward)=>unit([s*inward,-Math.cos(t),Math.sin(t)]);
     const limb=(j,s,d1,d2,flex)=>{const r1=turn(sub(j.el,j.sh),d1),elbow=add(j.sh,r1(sub(j.el,j.sh))),r2=turn(sub(j.tip,j.el),d2);
@@ -194,8 +194,8 @@ window.GirlBowler=(gl,main)=>{
     // walk cycle: legs alternate, the knee bends while the leg comes through, the foot rolls heel to toe
     const leg=(j,sgn,off,lunge)=>{const ph=gait.phase+off,sw=Math.sin(ph),lift=Math.max(0,Math.cos(ph)*gait.dir);
       return legs(j,lunge[0]+.48*A*sw,lunge[1]+A*(.07+.95*lift),A*(.24*sw-.2*lift)*gait.dir-(sgn<0?.45*stride:0))};
-    const lr=e?.legR||(reach?[.78*reach,1.4*reach]:[-.6*stride+.16*pull,.35*stride+.3*pull]),
-      lf=e?.legL||(reach?[.6*reach,1.15*reach]:[.75*stride+.3*pull,.95*stride+.36*pull]);
+    const lr=e?.legR||(reach?[1.05*reach,1.9*reach]:[-.6*stride+.16*pull,.35*stride+.3*pull]),
+      lf=e?.legL||(reach?[.8*reach,1.55*reach]:[.75*stride+.3*pull,.95*stride+.36*pull]);
     const rl=leg(R,-1,0,lr),ll=leg(L,1,Math.PI,lf);
     let rd1=armDir(-1,th-swing*(held===null?1:.35),held===null?.15:.23),rd2=armDir(-1,th+el-swing*(held===null?1:.35)+.18*A,held===null?.08:.14),
       leftArm=arm(L,1,mix(.04,1.42,left)+(wind||follow?.35*stride:0)+swing*(1-clamp(left)),mix(.16,.22,left)+.18*A+.22*A*Math.max(0,-sway),mix(.15,.42,left)+(wind||follow?.45*stride:0),mix(.08,.3,left),breathe);
@@ -206,7 +206,7 @@ window.GirlBowler=(gl,main)=>{
     // bend down and put the hand exactly on the ball: two-bone reach towards its place on the rack
     if(reach&&ball){
       let floor=9;for(const[j,f]of[[R,rl],[L,ll]])for(const z of[-.05,.08])floor=Math.min(floor,f[2]([j.an[0],-.5,z])[1]);
-      const X=(pos.x-ball[0])/SIZE,Z=(pos.z-ball[2])/SIZE,m=[ca*X-sa*Z,(ball[1]+.04)/SIZE+floor,sa*X+ca*Z],
+      const X=(pos.x-ball[0])/SIZE,Z=(pos.z-ball[2])/SIZE,m=[ca*X-sa*Z,(ball[1]+.01)/SIZE+floor,sa*X+ca*Z],
         t=[m[0],m[1]*cl+m[2]*sl,m[2]*cl-m[1]*sl],l1=Math.hypot(...sub(R.el,R.sh)),l2=Math.hypot(...sub(ballAt,R.el)),pole=[-.7,0,-1];
       let goal=t,d1,d2;
       for(let it=0;it<14;it++){const v=sub(goal,R.sh),d=clamp(Math.hypot(...v),Math.abs(l1-l2)+.01,l1+l2-.002),n=unit(v),c=clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1),
