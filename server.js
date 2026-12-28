@@ -1,10 +1,52 @@
 // Lucky Lanes online server. No dependencies.
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const users=new Map(),rooms=new Map();
-// profiles (best score, coins, shop items) are kept in a JSON file so they survive a restart
-const DB=process.env.DATA_FILE||path.join(__dirname,'data.json'),profiles=new Map();
-try{for(const[k,v]of Object.entries(JSON.parse(fs.readFileSync(DB,'utf8'))))profiles.set(k,v)}catch(e){if(e.code!=='ENOENT'){console.error('Cannot read '+DB,e.message);process.exit(1)}}
-function saveDB(){try{fs.writeFileSync(DB+'.tmp',JSON.stringify(Object.fromEntries(profiles)));fs.renameSync(DB+'.tmp',DB)}catch(e){console.error('Save failed',e.message)}}
+// profiles (best score, coins, shop items): in Supabase when SUPABASE_URL and SUPABASE_SECRET_KEY are set, else in a JSON file
+const SB=(process.env.SUPABASE_URL||'').replace(/\/+$/,''),SECRET=process.env.SUPABASE_SECRET_KEY||'',PUBLIC=process.env.SUPABASE_PUBLISHABLE_KEY||'';
+const CLOUD=!!(SB&&SECRET);
+const DB=process.env.DATA_FILE||path.join(__dirname,'data.json'),profiles=new Map(),saved=new Map();
+if(!CLOUD)try{for(const[k,v]of Object.entries(JSON.parse(fs.readFileSync(DB,'utf8'))))profiles.set(k,v)}catch(e){if(e.code!=='ENOENT'){console.error('Cannot read '+DB,e.message);process.exit(1)}}
+async function rest(query,opts={}){
+  const headers={apikey:SECRET,'Content-Type':'application/json',...opts.headers};
+  if(SECRET.startsWith('eyJ'))headers.Authorization='Bearer '+SECRET; // old style service_role key
+  const r=await fetch(SB+'/rest/v1/profiles'+query,{...opts,headers,signal:AbortSignal.timeout(10000)});
+  if(!r.ok)throw new Error('Supabase '+r.status+' '+await r.text());
+  return r;
+}
+let loaded=false,saving=false,again=false;
+async function loadCloud(){
+  try{
+    const rows=[];
+    for(let from=0;;from+=1000){const page=await(await rest('?select=key,data&order=key&limit=1000&offset='+from)).json();rows.push(...page);if(page.length<1000)break}
+    for(const{key,data}of rows){profiles.set(key,data);saved.set(key,JSON.stringify(data))}
+    loaded=true;console.log('Loaded '+rows.length+' profiles from Supabase');
+  }catch(e){console.error('Load failed, will retry:',e.message);setTimeout(loadCloud,30000)} // nothing is written until a load succeeds
+}
+async function saveCloud(){
+  if(!loaded)return;
+  if(saving){again=true;return}
+  saving=true;
+  try{
+    const rows=[];
+    for(const[key,data]of profiles){const json=JSON.stringify(data);if(saved.get(key)!==json)rows.push({key,json})}
+    if(rows.length){
+      await rest('?on_conflict=key',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:'['+rows.map(r=>'{"key":'+JSON.stringify(r.key)+',"data":'+r.json+'}').join()+']'});
+      rows.forEach(r=>saved.set(r.key,r.json));
+    }
+    for(const key of[...saved.keys()])if(!profiles.has(key)){await rest('?key=eq.'+encodeURIComponent(key),{method:'DELETE'});saved.delete(key)}
+  }catch(e){console.error('Save failed',e.message);setTimeout(saveCloud,10000)}
+  saving=false;
+  if(again){again=false;saveCloud()}
+}
+function saveDB(){if(CLOUD)return void saveCloud();try{fs.writeFileSync(DB+'.tmp',JSON.stringify(Object.fromEntries(profiles)));fs.renameSync(DB+'.tmp',DB)}catch(e){console.error('Save failed',e.message)}}
+// asks Supabase who owns a sign-in token; the browser's word alone is never trusted
+async function googleUser(access){
+  if(!CLOUD||!PUBLIC||typeof access!=='string'||!access)return null;
+  try{
+    const r=await fetch(SB+'/auth/v1/user',{headers:{apikey:PUBLIC,Authorization:'Bearer '+access},signal:AbortSignal.timeout(8000)});
+    return r.ok?(await r.json()).id||null:null;
+  }catch{return null}
+}
 function profile(u){let p=profiles.get(u.key);if(!p){p={name:u.name,best:null,coins:0,owned:[],trail:''};profiles.set(u.key,p)}return p}
 const SHOP={gold:30,ice:60,rainbow:100,fire:150};
 const wallet=p=>({coins:p.coins,owned:p.owned,trail:p.trail,best:p.best,prices:SHOP,ach:p.ach||[],daily:p.day!==today()});
@@ -241,11 +283,18 @@ const api={
     u.trail=d.trail;const r=rooms.get(u.room);if(r)send(r);
     return wallet(d);
   },
-  login({name,key}){
+  async login({name,key,access}){
     if(!/^[0-9a-f-]{36}$/.test(key||''))key=crypto.randomUUID();
+    let own=key; // the profile this player uses
+    const uid=await googleUser(access);
+    if(uid&&loaded){
+      own='g:'+uid;
+      // first sign-in: the progress made on this phone moves to the Google account
+      if(!profiles.has(own)&&profiles.has(key)){profiles.set(own,profiles.get(key));profiles.delete(key);key=crypto.randomUUID();saveDB()}
+    }
     const token=crypto.randomUUID(),id=crypto.randomUUID().slice(0,8);
-    users.set(token,{id,key,name:String(name||'Player').slice(0,12),room:null,trail:profiles.get(key)?.trail||''});
-    return{token,id,key};
+    users.set(token,{id,key:own,name:String(name||'Player').slice(0,12),room:null,trail:profiles.get(own)?.trail||''});
+    return{token,id,key,google:own!==key};
   },
   leave(d,u){leave(u);return{}},
   pick({theme},u){
@@ -293,7 +342,7 @@ const api={
     return{};
   }
 };
-http.createServer((req,res)=>{
+const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://x');
   if(url.pathname==='/events'){
     const u=users.get(url.searchParams.get('token')),r=u&&rooms.get(u.room);
@@ -307,13 +356,13 @@ http.createServer((req,res)=>{
   const fn=url.pathname.slice(5);
   if(req.method==='POST'&&url.pathname.startsWith('/api/')&&Object.hasOwn(api,fn)){
     let body='';
-    req.on('data',d=>{body+=d;if(body.length>2000)req.destroy()});
-    req.on('end',()=>{
+    req.on('data',d=>{body+=d;if(body.length>(fn==='login'?10000:2000))req.destroy()});
+    req.on('end',async()=>{
       let code=200,out;
       try{
         const d=JSON.parse(body||'{}'),u=users.get(d.token);
         if(fn!=='login'&&!u)throw'Please reload and sign in again.';
-        out=api[fn](d,u);
+        out=await api[fn](d,u);
       }catch(e){code=400;out={error:typeof e==='string'?e:'Bad request.'}}
       res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(out));
     });
@@ -328,6 +377,7 @@ http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':fs.statSync(path.join(dir,name)).size});
     return fs.createReadStream(path.join(dir,name)).pipe(res);
   }
+  if(url.pathname==='/config'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify(CLOUD&&PUBLIC?{url:SB,key:PUBLIC}:{}))}
   if(url.pathname==='/ping'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});return res.end('lucky')}
   const pic=/^\/((?:lane|hand)-\w+\.(jpg|webp))$/.exec(url.pathname); // pictures, cached by the browser for a week
   if(pic){
@@ -335,7 +385,7 @@ http.createServer((req,res)=>{
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
     res.writeHead(200,{'Content-Type':pic[2]==='jpg'?'image/jpeg':'image/webp','Cache-Control':'public, max-age=604800'});return fs.createReadStream(file).pipe(res);
   }
-  const files={'/sw.js':'text/javascript; charset=utf-8','/loading.html':'text/html; charset=utf-8','/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
+  const files={'/sw.js':'text/javascript; charset=utf-8','/loading.html':'text/html; charset=utf-8','/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/auth.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
@@ -343,4 +393,8 @@ http.createServer((req,res)=>{
   }
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','X-Lucky':'1'});
   fs.createReadStream(path.join(__dirname,'public','index.html')).pipe(res);
-}).listen(process.env.PORT||3000,()=>console.log('Lucky Lanes running'));
+});
+(async()=>{
+  if(CLOUD)await loadCloud();
+  server.listen(process.env.PORT||3000,()=>console.log('Lucky Lanes running'));
+})();
