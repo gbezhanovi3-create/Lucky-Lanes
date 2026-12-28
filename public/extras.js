@@ -90,6 +90,24 @@ async function openShop(player=''){
   sheet.append(note,el('button',{type:'button',className:'main',textContent:'Close',onclick:()=>sheet.remove()}));
   document.body.append(sheet);
 }
+// ---------- daily gift: pops up as soon as the game opens ----------
+async function dailyPopup(){
+  let w;try{await ensureLogin();w=await api('shop',{})}catch{return}
+  if(!w.daily||document.querySelector('#daily'))return;
+  const T=(ka,en)=>lang==='ka'?ka:en,now=Math.min(w.streak,6),gift=d=>10+2*(d-1);
+  const days=el('div',{});days.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px';
+  for(let d=1;d<=6;d++){const c=el('div',{},el('div',{textContent:T('დღე ','Day ')+d+(d===6?'+':'')}),el('b',{textContent:d<now?'✅':'🪙 '+gift(d)}));
+    c.style.cssText='background:#161b36;border-radius:12px;padding:10px 4px;border:2px solid '+(d===now?'#ffd24a':'transparent');days.append(c)}
+  const note=el('div',{});note.style.color='#ffd24a';
+  const take=el('button',{type:'button',className:'main',textContent:T('აღება · ','Claim · ')+'🪙 '+gift(now),onclick:async()=>{
+    take.disabled=true;
+    try{const r=await api('shop',{daily:true});take.textContent='✅ 🪙 '+r.coins;setTimeout(()=>sheet.remove(),900)}
+    catch(e){take.disabled=false;note.textContent=e}}});
+  const sheet=el('div',{className:'sheet',id:'daily'},el('h3',{textContent:T('🎁 დღის საჩუქარი','🎁 Daily gift')}),days,take,note,
+    el('button',{type:'button',textContent:T('მოგვიანებით','Later'),onclick:()=>sheet.remove()}));
+  document.body.append(sheet);
+}
+addEventListener('load',dailyPopup);
 // ---------- tutorial ----------
 const STEPS=[['👆','Aim','Tap the lane, then tap again to lock the ball.'],['🎳','Throw','Pull your finger down, then push up fast.'],['↷','Hook','Curve your finger as you push up: the ball hooks the way the curve ends.'],['🪙','Coins','Finish games to earn coins and buy ball trails.']];
 function tutorial(i=0){
