@@ -328,18 +328,19 @@ http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':fs.statSync(path.join(dir,name)).size});
     return fs.createReadStream(path.join(dir,name)).pipe(res);
   }
+  if(url.pathname==='/ping'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});return res.end('lucky')}
   const pic=/^\/((?:lane|hand)-\w+\.(jpg|webp))$/.exec(url.pathname); // pictures, cached by the browser for a week
   if(pic){
     const file=path.join(__dirname,'public',pic[1]);
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
     res.writeHead(200,{'Content-Type':pic[2]==='jpg'?'image/jpeg':'image/webp','Cache-Control':'public, max-age=604800'});return fs.createReadStream(file).pipe(res);
   }
-  const files={'/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
+  const files={'/sw.js':'text/javascript; charset=utf-8','/loading.html':'text/html; charset=utf-8','/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
     res.writeHead(200,{'Content-Type':files[url.pathname],'Cache-Control':'no-cache'});return fs.createReadStream(file).pipe(res);
   }
-  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','X-Lucky':'1'});
   fs.createReadStream(path.join(__dirname,'public','index.html')).pipe(res);
 }).listen(process.env.PORT||3000,()=>console.log('Lucky Lanes running'));
