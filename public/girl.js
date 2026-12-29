@@ -101,9 +101,9 @@ window.GirlBowler=(gl,main,kind='girl')=>{
   let faceBack=false,waveT=0,still=0,hairX=0,hairZ=0,hairVX=0,hairVZ=0,carry=0,twist=0,grip=0,pull=0,left=0,leftV=0,last=0,held=null,trip=null;
   const rot=(a,p,o)=>{const c=Math.cos(a),s=Math.sin(a),y=p[1]-o[1],z=p[2]-o[2];return[p[0],o[1]+y*c+z*s,o[2]+z*c-y*s]};
   const lerp3=(a,b,t)=>unit([mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]);
-  function draw(V,{ballX,wind,follow,want=null,spot,instant=false,mood,k=0,time=0,now=0,oz=0,aim=false,draw:drawn=0}){
+  function draw(V,{ballX,wind,follow,want=null,spot,instant=false,mood,k=0,time=0,now=0,oz=0,aim=false,draw:drawn=0,at}){
     const ms=performance.now(),dt=Math.min(.05,Math.max(.001,(ms-last)/1000)),fresh=ms-last>400;last=ms;
-    const e=mood?mood.pose(time):null,home={x:(ballX-100)/40-.55,z:wind&&!faceBack?mix(2.25,1.3,sm(1-wind/48,0,1))+oz*wind/48:(follow&&!faceBack)||mood?1.3:2.25+oz};
+    const e=mood?mood.pose(time):null,home=at?{x:at[0],z:at[1]}:{x:(ballX-100)/40-.55,z:wind&&!faceBack?mix(2.25,1.3,sm(1-wind/48,0,1))+oz*wind/48:(follow&&!faceBack)||mood?1.3:2.25+oz};
     if(instant||mood||trip)faceBack=false;
     if(pos.x===null||fresh){pos.x=home.x;pos.z=home.z;pos.vx=pos.vz=0;gait.amp=0;trip=null}
     // the ball trip: put the old ball back in its own place, take the new one, walk back
