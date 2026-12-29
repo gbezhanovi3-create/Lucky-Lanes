@@ -58,6 +58,9 @@ const localBtn=el('button',{className:'big',id:'local',type:'button',textContent
 $('online').after(localBtn,two);
 two.after(el('div',{className:'xrow'},el('button',{id:'shopbtn',type:'button',textContent:'Shop',onclick:()=>openShop()}),el('button',{id:'helpbtn',type:'button',textContent:'How to play',onclick:()=>tutorial()})));
 if(lang==='ka')document.head.append(el('style',{textContent:'#game>.row:first-child{font-size:13px;gap:4px}#game>.row:first-child button{font-size:12px;padding:6px 7px;white-space:nowrap}#game>.row:first-child span{white-space:nowrap}'}));
+// ---------- the center: one hall with the lounge, billiards and darts ----------
+two.after(el('button',{className:'big',id:'centerbtn',type:'button',textContent:lang==='ka'?'🛗 გასართობი ცენტრი':'🛗 Fun center',
+  onclick:()=>location.href='/center.html?ch='+window.myChar()}));
 // ---------- characters ----------
 // tapping Male or Female opens that choice's characters, each with a photo
 const CHARS={m:['boy'],f:['girl','girl2','girl3']},chosen={};

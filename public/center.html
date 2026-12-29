@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ka"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Lucky Lanes ცენტრი</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0b0e1d;color:#eef;font:15px system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#c,#o{position:fixed;inset:0;width:100%;height:100%}#o{pointer-events:none}
+button{font:inherit;color:#eef;background:#232a4cee;border:1px solid #47508a;border-radius:12px;padding:10px 14px;cursor:pointer}
+button.on,button.big{background:linear-gradient(135deg,#e0317f,#7b3df0);border-color:#ff8ac4}
+.bar{position:fixed;display:flex;gap:8px;left:10px;right:10px;align-items:center}
+#top{top:calc(8px + env(safe-area-inset-top))}#title{flex:1;font-size:13px;text-align:center;font-weight:700;text-shadow:0 0 10px #f3a}
+#log{position:fixed;left:10px;bottom:132px;max-width:75%;pointer-events:none;font-size:14px;text-shadow:0 1px 3px #000}
+#bottom{bottom:calc(10px + env(safe-area-inset-bottom));flex-direction:column;align-items:stretch}
+#phr{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x}#phr button{white-space:nowrap;padding:8px 10px;font-size:13px}
+#say{display:flex;gap:6px}#say input{flex:1;min-width:0;font:inherit;border-radius:12px;border:1px solid #47508a;background:#151a33;color:#eef;padding:10px}
+#act{position:fixed;left:50%;transform:translateX(-50%);bottom:190px;font-size:18px;padding:14px 26px}
+#stick{position:fixed;left:18px;bottom:190px;width:104px;height:104px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff44}
+#knob{position:absolute;left:30px;top:30px;width:40px;height:40px;border-radius:50%;background:#fffa}
+#emo{position:fixed;right:12px;bottom:190px;display:flex;flex-direction:column;gap:8px;font-size:22px}
+.sheet{position:fixed;inset:0;background:#070916ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;z-index:5;overflow:auto}
+.sheet button{min-width:240px}.cards{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.cards button{min-width:0;padding:4px;width:80px}.cards img{width:100%;border-radius:8px;display:block}
+.sheet input{font:inherit;border-radius:12px;border:1px solid #47508a;background:#151a33;color:#eef;padding:10px;width:240px;text-align:center}
+.game{position:fixed;inset:0;background:#0d1020;z-index:6;display:flex;flex-direction:column;align-items:center;padding:8px;gap:6px}
+.game canvas{touch-action:none;max-width:100%;flex:1;min-height:0;object-fit:contain}
+.game .row{display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;max-width:480px}
+[hidden]{display:none!important}
+</style></head><body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<div class="bar" id="top"><button id="home">‹ ბოულინგი</button><div id="title"></div><button id="inv" title="მოიწვიე მეგობარი">👥➕</button><button id="who">👤</button></div>
+<div id="log"></div>
+<button id="act" class="big" hidden></button>
+<div id="stick"><div id="knob"></div></div>
+<div id="emo"><button id="joy">🎉</button><button id="sad">😞</button></div>
+<div class="bar" id="bottom"><div id="phr"></div><div id="say" hidden><input id="text" maxlength="120" placeholder="მიწერე მეგობრებს…"><button id="send">➤</button></div></div>
+<script src="/girl.js"></script><script src="/emotions.js"></script><script src="/darts.js"></script><script src="/pool.js"></script><script src="/center.js"></script>
+</body></html>

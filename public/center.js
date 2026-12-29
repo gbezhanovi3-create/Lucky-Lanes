@@ -1,349 +1,267 @@
-// Lucky Center: a lift between floors, 3D rooms with walking characters, emotes and chat.
-window.Center=(()=>{
-const T=(ka,en)=>lang==='ka'?ka:en;
-const FLOORS=[
-  {icon:'🛎️',name:T('ჰოლი','Lobby')},{icon:'🎳',name:T('ბოულინგი','Bowling')},{icon:'🎱',name:T('ბილიარდი','Billiards')},
-  {icon:'🎯',name:T('დარტსი','Darts')},{icon:'🛋️',name:T('ლაუნჯი','Lounge')},{icon:'🌃',name:T('სახურავი','Rooftop')}];
-const PHRASES=[T('გამარჯობა!','Hi!'),T('ვითამაშოთ?','Want to play?'),T('მოდი ბილიარდზე','Come to billiards'),T('მოდი დარტსზე','Come to darts'),T('ყოჩაღ!','Well done!'),T('მადლობა','Thanks'),T('მალე მოვალ','Back soon'),T('ნახვამდის','Bye')];
-const EMOTES={wave:['👋',2200],dance:['💃',5200],clap:['👏',2400],cheer:['🎉',2400]};
-const S_=Math.sin;
-const POSE={
-  wave:t=>({R:[.04,.16,.15,.08],L:[2.4,.7,.5,.4+S_(t*.3)*.45],tilt:.08}),
-  dance:t=>({R:[1.3+S_(t*.2)*.9,.8,.5],L:[1.3-S_(t*.2)*.9,.8,.5],sway:S_(t*.2)*.18,tilt:-S_(t*.2)*.14,hop:Math.abs(S_(t*.2))*.08,legR:[0,Math.max(0,S_(t*.2))*.55],legL:[0,Math.max(0,-S_(t*.2))*.55],spin:S_(t*.05)*.6}),
-  clap:t=>{const c=Math.abs(S_(t*.34)),a=[.95,1.5,.16,-.2-.32*(1-c)];return{R:a,L:a,hop:Math.abs(S_(t*.17))*.08,head:-.06}},
-  cheer:t=>{const a=[2.9,.3,.45,.3],u=Math.abs(S_(t*.17));return{R:a,L:a,hop:u*.28,head:-.1,legR:[-.15*u,1.5*u]}}};
+// The center: one long hall (lounge by the entrance, then billiards, darts at the far end) where the characters walk about.
+// The hall is a list of boxes and signs; the characters are the same bowlers as on the lanes.
+(()=>{
+const $=id=>document.getElementById(id),cv=$('c'),ov=$('o'),g2=ov.getContext('2d');
+const gl=cv.getContext('webgl',{antialias:true});
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const CHARS=['girl','girl2','girl3','boy'],query=new URL(location.href).searchParams,asked=query.get('ch');
+let ch=CHARS.includes(asked)?asked:CHARS.includes(store.get('center-ch'))?store.get('center-ch'):'boy';
+let code=store.get('center-code')||'';
+if(query.get('g')){code=query.get('g').toUpperCase().slice(0,8);store.set('center-code',code)} // came by a friend's link
+const name=()=>store.get('name')||'სტუმარი';
 
-// ---------- screen ----------
-document.head.append(el('style',{textContent:`
-#center{position:fixed;inset:0;z-index:40;background:#0b0e1f;color:#fff;font-family:Outfit,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#center[hidden]{display:none}
-#cwrap{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,64dvh);overflow:hidden}
-#cwrap>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:0;box-shadow:none}
-#cwrap button{font:700 14px Outfit,system-ui,sans-serif;color:#fff;background:#1b2040e6;border:1px solid #4a5478;border-radius:12px;padding:9px 12px;margin:0}
-.ctop{position:absolute;top:calc(6px + env(safe-area-inset-top,0px));left:6px;right:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;z-index:2}
-#ctitle{text-align:center;font:16px Bungee,Outfit,sans-serif;text-shadow:0 0 10px #ff2d7a;line-height:1.3}#ctitle small{display:block;font:500 12px Outfit,sans-serif;color:#bae6fd}
-.cbot{position:absolute;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;z-index:2}
-.cbot>div{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-#cwrap .cmain{background:#e8347c;border-color:#e8347c;font-size:16px;padding:12px 20px}
-#clift{background:#ffd24a!important;color:#1b1200!important;border-color:#ffd24a!important}
-.cpanel{position:absolute;left:12px;right:12px;bottom:12%;background:#10142af7;border:1px solid #4a5478;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px;z-index:5;max-height:74%;overflow:auto;text-align:center}
-.cpanel[hidden]{display:none}
-#cchat{bottom:auto;top:60px;height:48%;z-index:45}#clog{flex:1;min-height:60px;overflow:auto;text-align:left;overflow-wrap:anywhere}#clog b{color:#35c8ff}
-.cquick{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}#cwrap .cquick button{font-size:12px;padding:6px 8px}
-#cchat form{display:flex;gap:6px}#cchat input{flex:1;min-width:0;margin:0;background:#161b36;color:#fff;border:1px solid #4a5478;border-radius:10px;padding:9px}
-#cdoors{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:hidden}
-#cdoors i{position:absolute;top:0;bottom:0;width:50.5%;background:linear-gradient(90deg,#6c7185,#c9cedd 45%,#8b90a4);border:3px solid #3c4052;box-sizing:border-box;transition:transform .55s ease-in-out}
-#cdoors i:first-child{left:0;transform:translateX(-101%)}#cdoors i:nth-child(2){right:0;transform:translateX(101%)}
-#cdoors.shut i{transform:none}
-#cdoors b{position:absolute;left:0;right:0;top:42%;z-index:1;text-align:center;font:26px Bungee,Outfit,sans-serif;color:#ffd24a;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .2s}#cdoors.shut b{opacity:1}
-#ctoast{position:absolute;left:20px;right:20px;top:66px;z-index:46;text-align:center;background:#10142aee;border:1px solid #35c8ff;border-radius:12px;padding:8px;pointer-events:none}#ctoast[hidden]{display:none}
-#centerbtn{display:block;width:100%;margin:8px 0 0;padding:15px;font:18px Bungee,Outfit,sans-serif;border-radius:16px;color:#1b1200;background:#ffd24a;box-shadow:0 5px 0 #9a7a12;border:0}
-`}));
-const gcv=el('canvas',{}),lab=el('canvas',{}),title=el('div',{id:'ctitle'}),toastBox=el('div',{id:'ctoast',hidden:true}),
-  actions=el('div',{}),log=el('div',{id:'clog'}),quick=el('div',{className:'cquick'}),text=el('input',{maxLength:120,enterKeyHint:'send',autocomplete:'off'}),
-  form=el('form',{},text,el('button',{textContent:T('გაგზავნა','Send')})),
-  chat=el('div',{id:'cchat',className:'cpanel',hidden:true},log,quick,form),
-  lift=el('div',{className:'cpanel',hidden:true}),door=el('b',{}),doors=el('div',{id:'cdoors'},el('i',{}),el('i',{}),door),
-  emotes=el('div',{}),privBtn=el('button',{type:'button'}),chatBtn=el('button',{type:'button',textContent:'💬'});
-const wrap=el('div',{id:'cwrap'},gcv,lab,
-  el('div',{className:'ctop'},el('button',{type:'button',textContent:T('✕ მენიუ','✕ Menu'),onclick:()=>close()}),title,privBtn),
-  el('div',{className:'cbot'},actions,emotes,el('div',{},el('button',{type:'button',id:'clift',textContent:T('🛗 ლიფტი','🛗 Lift'),onclick:()=>{chat.hidden=true;lift.hidden=!lift.hidden}}),chatBtn)),
-  lift,chat,toastBox,doors);
-const root=el('div',{id:'center',hidden:true},wrap);document.body.append(root);
-for(const[e,[icon]]of Object.entries(EMOTES))emotes.append(el('button',{type:'button',textContent:icon,ariaLabel:e,onclick:()=>post('cEmote',{e}).catch(say)}));
-PHRASES.forEach((p,q)=>quick.append(el('button',{type:'button',textContent:p,onclick:()=>post('cSay',{q}).catch(say)})));
-form.onsubmit=e=>{e.preventDefault();const v=text.value;if(!v.trim())return;post('cSay',{text:v}).then(()=>text.value='').catch(say)};
-let unread=0;
-chatBtn.onclick=()=>{lift.hidden=true;chat.hidden=!chat.hidden;unread=0;chatBtn.textContent='💬'};
-chat.prepend(el('button',{type:'button',textContent:T('✕ დახურვა','✕ Close'),onclick:()=>chat.hidden=true}));
-FLOORS.forEach((f,i)=>lift.prepend(el('button',{type:'button',textContent:`${i}  ${f.icon}  ${f.name}`,onclick:()=>{lift.hidden=true;go(i)}})));
-lift.append(el('button',{type:'button',textContent:T('დახურვა','Close'),onclick:()=>lift.hidden=true}));
-
-let toastT=0;
-function say(s){toastBox.textContent=typeof s==='string'?tr(s):T('კავშირი ვერ მოხერხდა','Connection failed');toastBox.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>toastBox.hidden=true,2800)}
-async function post(path,data){
-  const res=await fetch('/api/'+path,{method:'POST',body:JSON.stringify({token,...data})}),j=await res.json();
-  if(!res.ok){if(/sign in/.test(j.error))token=null;throw j.error}
-  return j;
-}
-
-// ---------- state ----------
-const people=new Map(),hidden=new Set(),tables=new Map();
-let open=false,floor=0,space='',es=null,myId=null,busy=false,cam={x:0,z:0},tick=0,raf=0,last=0;
-const listeners={table:()=>{},gone:()=>{}};
-try{space=sessionStorage.getItem('space')||''}catch{}
-const invited=new URLSearchParams(location.search).get('center');
-if(invited!==null)space=invited.toUpperCase();
-
-async function enter(f){
-  es?.close();es=null;
-  await ensureLogin();
-  const chosen=()=>({floor:f,space,name:$('name').value||T('სტუმარი','Guest'),g:$('gender').value,ch:window.myChar?.()});
-  let r;try{r=await post('cEnter',chosen())}catch(e){if(token)throw e;await ensureLogin();r=await post('cEnter',chosen())}
-  floor=r.floor;space=r.space;myId=me;try{sessionStorage.setItem('space',space)}catch{}
-  Center.voice?.reset();people.clear();tables.clear();cam={x:r.x,z:r.z};
-  build(floor);header();connect();
-}
-function connect(){
-  es=new EventSource('/center/events?token='+token);
-  const on=(n,f)=>es.addEventListener(n,e=>f(JSON.parse(e.data)));
-  on('floor',d=>{d.people.forEach(add);[...people.keys()].forEach(id=>{if(!d.people.some(p=>p.id===id))people.delete(id)});tables.clear();d.tables.forEach(t=>tables.set(t.id,t));header();d.tables.forEach(t=>listeners.table(t));Center.voice?.ready()});
-  on('join',p=>{add(p);header()});
-  on('left',d=>{Center.voice?.drop(d.id);people.delete(d.id);header()});
-  on('voice',d=>{const p=people.get(d.id);if(p)p.voice=d.on;if(!d.on)Center.voice?.drop(d.id);Center.voice?.list()});
-  on('signal',d=>Center.voice?.signal(d));
-  on('move',d=>{const p=people.get(d.id);if(p&&d.id!==myId){p.tx=d.x;p.tz=d.z;p.emote=null}});
-  on('emote',d=>{const p=people.get(d.id);if(p){p.emote={e:d.e,at:performance.now()};p.tx=p.x;p.tz=p.z}});
-  on('say',d=>{
-    if(hidden.has(d.id))return;
-    const line=d.q!==undefined?PHRASES[d.q]:d.text,p=people.get(d.id);
-    if(p)p.bubble={text:line,until:performance.now()+4500};
-    const row=el('div',{},el('b',{textContent:d.name+': '}),line);
-    if(d.id!==myId)row.append(' ',el('button',{type:'button',textContent:'🔇',ariaLabel:T('დადუმება','Mute'),onclick:()=>{hidden.add(d.id);row.remove();say(d.name+T(' დადუმებულია',' is muted'))}}));
-    log.append(row);while(log.children.length>40)log.firstChild.remove();log.scrollTop=log.scrollHeight;
-    if(chat.hidden&&d.id!==myId)chatBtn.textContent='💬 '+ ++unread;
-  });
-  on('table',t=>{tables.set(t.id,t);listeners.table(t)});
-  on('gone',d=>{tables.delete(d.id);listeners.gone(d.id)});
-  es.onerror=()=>{if(es?.readyState===2&&open){es=null;token=null;setTimeout(()=>open&&enter(floor).catch(say),2000)}};
-}
-function add(p){
-  const old=people.get(p.id);
-  if(old){old.name=p.name;if(p.id!==myId){old.tx=p.x;old.tz=p.z}return}
-  people.set(p.id,{...p,tx:p.x,tz:p.z});
-}
-function header(){
-  title.replaceChildren(FLOORS[floor].icon+' '+FLOORS[floor].name,el('small',{textContent:(space?'🔒 '+space:'🌍 '+T('საერთო','Public'))+' · '+people.size+' '+T('კაცი','here')}));
-  privBtn.textContent=space?T('📨 მოწვევა','📨 Invite'):T('🔒 ჩემი','🔒 Private');
-}
-privBtn.onclick=()=>{
-  if(space)return invite();
-  const code=el('input',{maxLength:6,placeholder:T('კოდი','Code'),style:'width:auto'});
-  const box=el('div',{className:'cpanel'},el('div',{textContent:T('მეგობრების ცენტრი: მხოლოდ კოდით შემოდიან','A center only for people with your code')}),
-    el('button',{type:'button',textContent:T('შექმნა','Create'),onclick:()=>{box.remove();change('NEW').then(invite)}}),code,
-    el('button',{type:'button',textContent:T('შესვლა','Join'),onclick:()=>{box.remove();change(code.value)}}),
-    el('button',{type:'button',textContent:T('დახურვა','Close'),onclick:()=>box.remove()}));
-  wrap.append(box);
-};
-async function change(code){space=code.trim().toUpperCase();log.replaceChildren();await enter(floor).catch(say)}
-async function invite(){
-  const url=location.origin+'/?center='+space;
-  try{if(navigator.share)await navigator.share({title:'Lucky Center',text:T('მოდი ჩემთან, კოდი ','Join me, code ')+space,url});else{await navigator.clipboard.writeText(url);say(T('ბმული დაკოპირდა','Link copied'))}}catch{}
-}
-// ride the lift: the doors close, the floor changes behind them, they open
-async function go(f){
-  if(busy||f===floor&&es)return;busy=true;
-  door.textContent=FLOORS[f].icon+' '+f;doors.classList.add('shut');
-  const wait=new Promise(ok=>setTimeout(ok,900));
-  try{await wait;listeners.gone();await enter(f);await new Promise(ok=>setTimeout(ok,350))}catch(e){say(e)}
-  doors.classList.remove('shut');busy=false;
-}
-
-// ---------- rooms ----------
-let gl,pr,uV,uM,uc,ue,meshes,scene=[],signs=[],solids=[],stations=[],fx=[];
-const chars=new Map();
-function setupGL(){
-  gl=gcv.getContext('webgl',{antialias:true});
-  if(!gl)return say(T('3D გრაფიკა არ ირთვება ამ მოწყობილობაზე','3D is not available on this device'));
-  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
-  pr=gl.createProgram();
-  gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;uniform mat4 V,M;varying vec3 N,W;void main(){vec4 w=M*vec4(p,1.);W=w.xyz;N=mat3(M)*n;gl_Position=V*w;}`));
-  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform vec3 c;uniform float e;varying vec3 N,W;
-  void main(){float d=max(dot(normalize(N),normalize(vec3(.3,.9,.5))),0.);vec3 lit=c*(.5+.6*d);gl_FragColor=vec4(mix(lit,c,e),1.);}`));
-  gl.bindAttribLocation(pr,0,'p');gl.bindAttribLocation(pr,1,'n');gl.linkProgram(pr);
-  [uV,uM,uc,ue]=['V','M','c','e'].map(n=>gl.getUniformLocation(pr,n));
-  const mesh=a=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.STATIC_DRAW);return{b,n:a.length/6}};
-  const lathe=(pts,seg=18)=>{const a=[],v=(i,j)=>{const[r,y]=pts[i],A=pts[Math.max(0,i-1)],B=pts[Math.min(pts.length-1,i+1)],dr=B[0]-A[0],dy=B[1]-A[1],h=Math.hypot(dr,dy)||1,t=j/seg*6.2832,c=Math.cos(t),s=Math.sin(t);a.push(r*c,y,r*s,c*dy/h,-dr/h,s*dy/h)};
-    for(let i=0;i<pts.length-1;i++)for(let j=0;j<seg;j++){v(i,j);v(i+1,j);v(i+1,j+1);v(i,j);v(i+1,j+1);v(i,j+1)}return mesh(a)};
-  meshes={
-    box:mesh([0,1,2].flatMap(k=>[-1,1].flatMap(s=>[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]].flatMap(([u,w])=>{const p=[0,0,0],n=[0,0,0];p[k]=s/2;p[(k+1)%3]=u/2;p[(k+2)%3]=w/2;n[k]=s;return[...p,...n]})))),
-    cyl:lathe([[0,-.5],[1,-.5],[1,-.5],[1,.5],[1,.5],[0,.5]]),
-    ball:lathe(Array.from({length:11},(_,i)=>{const t=i/10*Math.PI;return[Math.sin(t),-Math.cos(t)]}))};
-}
+// ---------- drawing ----------
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
+gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,c;attribute vec2 u;uniform mat4 V;varying vec3 C;varying vec2 U;void main(){C=c;U=u;gl_Position=V*vec4(p,1.);}`));
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D t;uniform float T;varying vec3 C;varying vec2 U;
+void main(){vec4 s=T>.5?texture2D(t,U):vec4(1.);if(s.a<.05)discard;gl_FragColor=vec4(C,1.)*s;}`));
+['p','c','u'].forEach((a,i)=>gl.bindAttribLocation(pr,i,a));gl.linkProgram(pr);
+const uV=gl.getUniformLocation(pr,'V'),uT=gl.getUniformLocation(pr,'T');
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-const part=(m,x,y,z,w,h,d,c,e=0)=>scene.push({m,M:[w,0,0,0,0,h,0,0,0,0,d,0,x,y,z,1],c:hex(c),e});
-const box=(x,y,z,w,h,d,c,e)=>part('box',x,y,z,w,h,d,c,e);
-const cyl=(x,y,z,r,h,c,e)=>part('cyl',x,y,z,r,h,r,c,e);
-const ball=(x,y,z,r,c,e)=>part('ball',x,y,z,r,r,r,c,e);
-const sign=(x,y,z,s,color='#fff',size=1)=>signs.push({x,y,z,s,color,size});
-const block=(x,z,w,d)=>solids.push([x-w/2-.45,x+w/2+.45,z-d/2-.35,z+d/2+.35]);
-const station=(x,z,label,run,r=2.3)=>stations.push({x,z,label,run,r});
-function plant(x,z){cyl(x,.35,z,.34,.7,'#8a4b2a');ball(x,1.1,z,.6,'#2f8f4e');ball(x+.2,1.6,z,.42,'#3fae62');block(x,z,.7,.7)}
-function sofa(x,z,c,w=3){box(x,.4,z,w,.5,1.1,c);box(x,.95,z-.45,w,1,.3,c);box(x-w/2,.65,z,.3,.8,1.1,c);box(x+w/2,.65,z,.3,.8,1.1,c);block(x,z,w,1.1)}
-function liftDoor(){
-  box(-6,2.4,-7.85,3,4.8,.2,'#8b90a4');box(-6.68,2.2,-7.72,1.3,4.3,.1,'#c3c8d8');box(-5.32,2.2,-7.72,1.3,4.3,.1,'#c3c8d8');box(-6,4.7,-7.7,1,.3,.1,'#ffd24a',1);
-  sign(-6,5.3,-7.6,T('🛗 ლიფტი','🛗 LIFT'),'#ffd24a');station(-6,-6.2,T('🛗 ლიფტში შესვლა','🛗 Take the lift'),()=>lift.hidden=false,1.6);
+function quad(out,pts,col,uv=[[0,0],[1,0],[1,1],[0,1]]){for(const i of[0,1,2,0,2,3])out.push(...pts[i],...col,...uv[i])}
+// a box from its centre on the floor plan: x, bottom y, z, width, height, depth
+function box(out,x,y,z,w,h,d,color,glow){
+  const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,t=y+h,k=hex(color),s=f=>glow?k:k.map(v=>v*f);
+  quad(out,[[a,t,e],[b,t,e],[b,t,c],[a,t,c]],s(1.08));quad(out,[[a,y,e],[b,y,e],[b,t,e],[a,t,e]],s(.82));
+  quad(out,[[a,y,c],[a,y,e],[a,t,e],[a,t,c]],s(.62));quad(out,[[b,y,e],[b,y,c],[b,t,c],[b,t,e]],s(.62));quad(out,[[b,y,c],[a,y,c],[a,t,c],[b,t,c]],s(.5));
 }
-function shell(floorC,wallC,trim,night){
-  if(!night){box(0,3.5,-8.2,19,7,.3,wallC);box(-9.3,3.5,-2.5,.3,7,11.6,wallC);box(9.3,3.5,-2.5,.3,7,11.6,wallC);box(0,6.2,-8,18,.12,.1,trim,1)}
-  box(0,-.25,-2,19,.5,13,floorC);box(0,.12,-7.95,18,.14,.1,trim,1);
-  for(let x=-7.5;x<9;x+=3)box(x,.006,-2,.04,.01,12.6,night?'#3a3f66':wallC);
+function disc(out,x,y,z,r,color,n=24,up=true){const k=hex(color);for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b=(i+1)/n*Math.PI*2;
+  const P=t=>up?[x+Math.cos(t)*r,y,z+Math.sin(t)*r]:[x+Math.cos(t)*r,y+Math.sin(t)*r,z];for(const p of[up?[x,y,z]:[x,y,z],P(a),P(b)])out.push(...p,...k,0,0)}}
+const buffer=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return{b,n:data.length/8}};
+function mesh(m,tex){
+  gl.useProgram(pr);gl.uniformMatrix4fv(uV,false,VP);gl.uniform1f(uT,tex?1:0);if(tex)gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.bindBuffer(gl.ARRAY_BUFFER,m.b);[[0,3,0],[1,3,12],[2,2,24]].forEach(([i,n,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,32,o)});
+  gl.drawArrays(gl.TRIANGLES,0,m.n);
 }
-const BUILD=[
-  ()=>{ // lobby
-    shell('#3a2b55','#24184a','#ff2d7a');
-    box(2.5,.6,-5.6,4,1.2,1,'#7a3d1e');box(2.5,1.25,-5.6,4.3,.12,1.2,'#e8c27a');block(2.5,-5.6,4,1);
-    sign(2.5,4.9,-8,'LUCKY CENTER','#ff6b9b',1.7);sign(2.5,3.9,-8,'A Game by Gigi','#bae6fd',.8);
-    FLOORS.slice(1).forEach((f,i)=>{const x=-.6+(i%3)*3,y=i<3?2.8:1.9;sign(x+.2,y,-8,(i+1)+' '+f.icon+' '+f.name,'#fff',.68)});
-    sofa(-5.6,-1,'#c2416b');sofa(5.6,-1,'#3b6fd4');plant(-8.2,-4.5);plant(8.2,-6.8);plant(8.2,.8);plant(-8.2,1.6);
-    cyl(0,.25,-2,1,.5,'#d9c9a3');cyl(0,.55,-2,.8,.12,'#35c8ff',1);cyl(0,1,-2,.14,.9,'#d9c9a3');ball(0,1.6,-2,.28,'#35c8ff',1);block(0,-2,1.8,1.8);
-  },
-  ()=>{ // bowling hall
-    shell('#5a3519','#1c1440','#35c8ff');
-    for(const x of[-2,1.3,4.6,7.6]){box(x,.04,-4.6,2.2,.08,6,'#d9a45b');box(x-1.3,.03,-4.6,.3,.06,6,'#20222e');box(x,1.5,-7.7,2.6,1.4,.4,'#3b1f66');box(x,2.3,-7.5,2.4,.12,.1,'#ff2d7a',1);
-      for(let r=0;r<4;r++)for(let i=0;i<=r;i++){const px=x+(i-r/2)*.42,pz=-6.1-r*.38;cyl(px,.35,pz,.11,.55,'#f4f1ea');ball(px,.74,pz,.12,'#f4f1ea');cyl(px,.6,pz,.075,.07,'#d52b3c')}
-      ball(x-.3,.36,-2.1,.3,['#2563eb','#e8347c','#10b981','#f59e0b'][Math.round(x+2)%4]);block(x,-4.8,2.9,5.4)}
-    sign(2.8,4.4,-7.4,T('🎳 ბოულინგი','🎳 BOWLING'),'#35c8ff',1.4);
-    sofa(-6,-1,'#5b46d6',2.6);plant(-8.2,1.6);
-    station(2,-.9,T('🎳 ბოულინგის თამაში','🎳 Play bowling'),()=>{close();$('friends').scrollIntoView?.({block:'center'})},5);
-  },
-  ()=>{ // billiards
-    shell('#23343a','#10261f','#ffd24a');
-    [[1.2,-5.2],[-4,-1.6],[4.6,-1]].forEach(([x,z],n)=>{
-      for(const dx of[-1.5,1.5])for(const dz of[-.65,.65])box(x+dx,.45,z+dz,.22,.9,.22,'#4a2412');
-      box(x,1,z,3.7,.3,1.95,'#6b3416');box(x,1.17,z,3.3,.06,1.6,'#0f8a5f');
-      for(const dx of[-1.6,0,1.6])for(const dz of[-.77,.77])cyl(x+dx,1.19,z+dz,.13,.05,'#07100c');
-      [['#f4f1ea',-1,0],['#eab308',.6,0],['#dc2626',.85,.16],['#1d4ed8',.85,-.16],['#111111',1.1,0]].forEach(([c,dx,dz])=>ball(x+dx,1.3,z+dz,.11,c));
-      cyl(x,3.6,z,.5,.3,'#1f6f4a');cyl(x,3.42,z,.4,.06,'#fff3c4',1);box(x,5,z,.04,2.6,.04,'#222222');
-      block(x,z,3.7,1.95);sign(x,2.3,z,T('მაგიდა ','Table ')+(n+1),'#ffd24a',.7);
-      station(x,z+1.5,T('🎱 მაგიდა ','🎱 Table ')+(n+1),()=>CenterGames.open('pool',n),2.2);
-    });
-    for(const x of[5.6,6.1,6.6,7.1])box(x,2.6,-7.9,.1,3.4,.1,'#e0b978');box(6.35,1.6,-7.9,2,.2,.3,'#6b3416');plant(-8.2,1.6);plant(8.2,-6.8);
-  },
-  ()=>{ // darts
-    shell('#3b2418','#2a1020','#45e0b0');
-    [-1.6,2.2,6].forEach((x,n)=>{
-      box(x,2.9,-7.95,2.8,3.4,.15,'#5a3519');
-      [[1.05,'#111111'],[.9,'#dc2626'],[.78,'#efe6cf'],[.56,'#16a34a'],[.46,'#171717'],[.14,'#16a34a'],[.07,'#dc2626']].forEach(([r,c],i)=>scene.push({m:'cyl',M:[r,0,0,0,0,0,.05,0,0,r,0,0,x,2.9,-7.85+i*.012,1],c:hex(c),e:.5}));
-      box(x,.02,-3.6,1.8,.03,.14,'#ffd24a',1);sign(x,5,-7.8,T('დაფა ','Board ')+(n+1),'#45e0b0',.75);
-      station(x,-4,T('🎯 დაფა ','🎯 Board ')+(n+1),()=>CenterGames.open('darts',n),1.9);
-    });
-    sofa(-5.5,-1,'#178f7a',2.6);cyl(5.5,.6,-.6,.8,.1,'#e8c27a');cyl(5.5,.3,-.6,.1,.6,'#555555');block(5.5,-.6,1.4,1.4);plant(-8.2,1.6);plant(8.2,1.6);
-  },
-  ()=>{ // lounge
-    shell('#4a2d3f','#2b1a3f','#ffb82e');
-    box(3,.7,-5.8,7,1.4,.9,'#6b2f4a');box(3,1.45,-5.8,7.3,.12,1.1,'#f0d49a');block(3,-5.8,7,.9);
-    for(let x=0;x<=6;x+=1.2){cyl(x,.55,-4.6,.3,.12,'#ffb82e');cyl(x,.28,-4.6,.07,.56,'#777777')}
-    for(const y of[2.2,3.2]){box(3,y,-7.95,6.5,.1,.4,'#8a5a2a');for(let x=.2;x<6;x+=.45)cyl(x,y+.35,-7.9,.11,.6,['#16a34a','#dc2626','#eab308','#2563eb'][Math.round(x*7)%4],.4)}
-    sign(3,4.5,-7.8,T('🍹 ბარი','🍹 BAR'),'#ffb82e',1.4);
-    for(const[x,z]of[[-4.5,-3],[-4.5,.6]]){sofa(x,z-.9,'#c2416b');cyl(x,.55,z+.5,.75,.12,'#e8c27a');cyl(x,.27,z+.5,.09,.54,'#555555');ball(x+.2,.78,z+.5,.14,'#35c8ff',.6);block(x,z+.5,1.3,1.1)}
-    sofa(5,-.6,'#3b6fd4');plant(-8.2,-6.8);plant(8.2,1.6);
-  },
-  ()=>{ // rooftop
-    shell('#1d2038','#101330','#8b5cf6',true);
-    for(let x=-9;x<=9;x+=1.5){const h=2+((x*37%7)+7)%7*.6;box(x,h/2-2,-11,1.3,h,1,'#14183a');for(let y=.3;y<h-2.5;y+=.7)box(x+((y*9|0)%2?.25:-.25),y,-10.45,.22,.25,.05,'#ffd978',1)}
-    box(0,.6,-8.1,19,.1,.15,'#8b5cf6',1);for(let x=-9;x<=9;x+=1.2)box(x,.3,-8.1,.1,.6,.1,'#666a88');
-    for(let i=0;i<60;i++)ball((i*7.31%24)-12,4+(i*3.17%7),-13,.04,'#ffffff',1);ball(6.5,8,-13,.7,'#fdf6d0',1);
-    const C=['#e8347c','#35c8ff','#ffd24a','#45e0b0','#8b5cf6'];
-    for(let i=0;i<8;i++)for(let j=0;j<4;j++){box(-4.2+i*1.2,.015,-4.6+j*1.2,1.12,.03,1.12,C[(i+j)%5],.5);fx.push({at:scene.length-1,i,j,C})}
-    box(-7.4,.8,-6,2,1.6,1,'#22263f');cyl(-7.8,1.65,-6,.4,.08,'#111111');cyl(-7,1.65,-6,.4,.08,'#111111');block(-7.4,-6,2,1);
-    sign(0,4,-8,T('🌃 საცეკვაო მოედანი','🌃 DANCE FLOOR'),'#c9b6ff',1.1);
-    sofa(6.8,-.5,'#5b46d6',2.4);plant(-8.2,1.6);plant(8.2,-6.8);
-  }];
-function build(f){
-  scene=[];signs=[];solids=[];stations=[];fx=[];actions.replaceChildren();shown=null;
-  liftDoor();BUILD[f]();
+// a neon sign: text painted on a canvas, hung flat on a wall
+function sign(text,x,y,z,w,color){
+  const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');
+  g.textAlign='center';g.textBaseline='middle';g.font='bold 66px system-ui';let f=66;while(g.measureText(text).width>480)g.font=`bold ${f-=4}px system-ui`;
+  g.shadowColor=color;g.shadowBlur=24;g.fillStyle=color;g.fillText(text,256,64);g.fillText(text,256,64);g.shadowBlur=0;g.fillStyle='#fff';g.globalAlpha=.75;g.fillText(text,256,64);
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  const out=[],h=w/4;quad(out,[[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]],[1,1,1],[[0,1],[1,1],[1,0],[0,0]]);
+  return{m:buffer(out),t};
 }
 
-// ---------- camera ----------
-const mul=(a,b)=>{const o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o};
-let V=null,view={eye:[0,9,11],fx:0,fy:0,fz:1,tan:.5,asp:.5};
-const norm=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-function camera(asp){
-  const at=[Math.max(-6.5,Math.min(6.5,cam.x)),1.2,cam.z*.45-2.3],eye=[at[0],9.6,at[2]+14.5],f=norm([at[0]-eye[0],at[1]-eye[1],at[2]-eye[2]]),s=norm(cross(f,[0,1,0])),u=cross(s,f),
-    tan=Math.tan((asp<.8?32:24)*Math.PI/180),n=.5,far=60;
-  view={eye,f,s,u,tan,asp};
-  V=mul([1/(tan*asp),0,0,0,0,1/tan,0,0,0,0,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0],[s[0],u[0],-f[0],0,s[1],u[1],-f[1],0,s[2],u[2],-f[2],0,-dot(s,eye),-dot(u,eye),dot(f,eye),1]);
-}
-function project(x,y,z,W,H){
-  const d=[x-view.eye[0],y-view.eye[1],z-view.eye[2]],depth=dot(d,view.f);if(depth<1)return null;
-  return[(dot(d,view.s)/(depth*view.tan*view.asp)+1)*W/2,(1-dot(d,view.u)/(depth*view.tan))*H/2,H/(2*view.tan*depth)];
-}
-// where a tap on the screen meets the floor
-function floorPoint(px,py,W,H){
-  const a=(px/W*2-1)*view.tan*view.asp,b=(1-py/H*2)*view.tan,d=[0,1,2].map(i=>view.f[i]+view.s[i]*a+view.u[i]*b);
-  if(d[1]>-.05)return null;
-  const k=-view.eye[1]/d[1];return[view.eye[0]+d[0]*k,view.eye[2]+d[2]*k];
-}
-const free=(x,z)=>!solids.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
-lab.addEventListener('pointerdown',e=>{
-  lift.hidden=true;
-  const r=lab.getBoundingClientRect(),p=floorPoint(e.clientX-r.left,e.clientY-r.top,r.width,r.height),m=people.get(myId);
-  if(!p||!m)return;
-  m.tx=Math.max(-8,Math.min(8,p[0]));m.tz=Math.max(-7,Math.min(3,p[1]));m.emote=null;
-  post('cMove',{x:m.tx,z:m.tz}).catch(say);
-});
-function walk(p,dt){
-  const dx=p.tx-p.x,dz=p.tz-p.z,d=Math.hypot(dx,dz);if(d<.04)return;
-  const k=Math.min(1,2.7*dt/d),nx=p.x+dx*k,nz=p.z+dz*k;
-  if(free(nx,nz)||!free(p.x,p.z)){p.x=nx;p.z=nz} // slide along furniture, or walk round its side
-  else if(Math.abs(dx)>.05&&free(nx,p.z))p.x=nx;
-  else if(Math.abs(dz)>.05&&free(p.x,nz))p.z=nz;
-  else{const side=p.side||=dx>0?1:-1;if(free(p.x+side*2.7*dt,p.z))p.x+=side*2.7*dt;else p.side=-side}
+// ---------- the hall ----------
+const X=9,BACK=-30,FRONT=3;
+const ZONES=[{z:-8.5,title:'საკომუნიკაციო სალონი',floor:['#3a2450','#432a5c'],trim:'#ff5fae'},
+  {z:-21,title:'ბილიარდის ზონა',floor:['#1d3a2e','#234536'],trim:'#46e0a0'},
+  {z:BACK,title:'დარტსის ზონა',floor:['#3d2a22','#48332a'],trim:'#ffb13b'}];
+const zoneAt=z=>ZONES.find(v=>z>v.z)||ZONES[2];
+function build(){
+  const o=[],signs=[],solids=[],spots=[];
+  for(let i=-X;i<X;i++)for(let j=BACK;j<FRONT+2;j++)quad(o,[[i,0,j+1],[i+1,0,j+1],[i+1,0,j],[i,0,j]],hex(zoneAt(j+.5).floor[(i+j)&1]));
+  const wall='#241a46',mid=(BACK+FRONT)/2,len=FRONT-BACK;
+  box(o,0,0,BACK-.15,X*2+.6,9.5,.3,wall);box(o,-X-.15,0,mid,.3,9.5,len,wall);box(o,X+.15,0,mid,.3,9.5,len,wall);
+  let from=FRONT;
+  for(const v of ZONES){const m=(from+v.z)/2,l=from-v.z;from=v.z;
+    for(const y of[.15,5.2]){box(o,-X+.02,y,m,.05,.09,l,v.trim,1);box(o,X-.02,y,m,.05,.09,l,v.trim,1)}
+    if(v.z>BACK)box(o,0,.005,v.z,X*2,.01,.14,v.trim,1)}
+  for(const y of[.15,5.2])box(o,0,y,BACK+.02,X*2,.09,.05,ZONES[2].trim,1);
+  const solid=(x,z,w,d)=>solids.push([x-w/2-.45,x+w/2+.45,z-d/2-.35,z+d/2+.35]);
+  // the lounge, with the bar on the right and the way to the lanes on the left
+  for(const[x,z,c]of[[-6,-6,'#c2367c'],[6,-1.5,'#3a67c9']]){
+    disc(o,x,.02,z,1.9,'#1e1433');box(o,x,0,z,.25,.9,.25,'#444a66');disc(o,x,.95,z,.85,'#d9b26a');
+    box(o,x-1.45,0,z,.6,.7,1.7,c);box(o,x-1.8,0,z,.2,1.5,1.7,c);box(o,x+1.45,0,z,.6,.7,1.7,c);box(o,x+1.8,0,z,.2,1.5,1.7,c);
+    box(o,x+.2,.96,z,.16,.34,.16,'#7fe7ff',1);solid(x,z,3.8,1.7)}
+  box(o,7.6,0,-6,1,1.5,3.6,'#4a2f6b');box(o,7.6,1.5,-6,1.2,.12,3.9,'#d9b26a');solid(7.6,-6,1.2,3.9);
+  for(let i=0;i<7;i++)box(o,7.7,1.62,-7.4+i*.47,.18,.5,.18,['#ff5fae','#7fe7ff','#ffd35a','#8dff9a'][i%4],1);
+  signs.push(sign('☕ ბარი',6.6,3.2,-7.8,2.4,'#7fe7ff'));
+  box(o,-7.1,.01,-1.2,3.4,.03,1.5,'#c8985a',1);
+  for(const[dx,dz]of[[0,0],[-.35,-.3],[-.35,.3],[-.7,-.55],[-.7,0],[-.7,.55]]){box(o,-7.9+dx,.04,-1.2+dz,.2,.55,.2,'#ffffff',1);box(o,-7.9+dx,.38,-1.2+dz,.22,.08,.22,'#d8303a',1)}
+  box(o,-6,.04,-1.2,.4,.4,.4,'#2255cc',1);
+  signs.push(sign('🎳 ბოულინგი',-6.4,2.7,-2.2,3.4,'#ffd35a'));
+  spots.push({x:-6.2,z:-1.2,r:2,label:'🎳 ბოულინგის თამაში',run:()=>location.href='/'});
+  // billiards
+  [[-4.6,-12.5],[4.6,-12.5],[0,-17.5]].forEach(([x,z],i)=>{
+    for(const dx of[-1.45,1.45])for(const dz of[-.7,.7])box(o,x+dx,0,z+dz,.3,.9,.3,'#4a2b16');
+    box(o,x,.85,z,3.5,.4,2,'#6b3f1f');box(o,x,1.26,z,3.1,.02,1.6,'#17845a',1);
+    for(const dx of[-1.5,0,1.5])for(const dz of[-.76,.76])disc(o,x+dx,1.29,z+dz,.13,'#050505');
+    ['#fff6e0','#e8b923','#2255cc','#cc2b2b','#111111','#e07018'].forEach((c,k)=>box(o,x+[-.9,.5,.72,.72,.94,.94][k],1.28,z+[0,0,-.13,.13,-.26,0][k],.15,.15,.15,c,1));
+    solid(x,z,3.5,2);spots.push({x,z,r:2.7,label:'🎱 ბილიარდის თამაში',game:'pool',key:'pool'+i})});
+  signs.push(sign('🎱 ბილიარდი',-5.8,3.9,-9.5,4.4,'#46e0a0'));
+  // darts, on the far wall
+  [-4,0,4].forEach((x,i)=>{
+    box(o,x,.9,BACK+.1,2.1,2.6,.14,'#5a3a22');
+    [[1,'#151515'],[.86,'#d8303a'],[.77,'#efe3c2'],[.56,'#1f8a4c'],[.47,'#151515'],[.17,'#1f8a4c'],[.07,'#d8303a']].forEach(([r,c],k)=>disc(o,x,2.25,BACK+.19+k*.006,r,c,32,false));
+    box(o,x,.02,BACK+3.4,1.6,.03,.14,'#ffb13b',1);
+    spots.push({x,z:BACK+3.6,r:1.8,label:'🎯 დარტსის სროლა',game:'darts',key:'darts'+i})});
+  signs.push(sign('🎯 დარტსი',0,4.6,BACK+.25,6,'#ffb13b'));
+  return{m:buffer(o),signs,solids,spots};
 }
 
-let shown=null;
+// ---------- you, the others, the camera ----------
+let hall=null;const room=()=>hall||(hall=build());
+let VP=new Float32Array(16),eye=[0,6,9],fwd,right,up,th=1,tv=1;
+const me={x:0,z:0,mood:null,moodAt:0,id:0},bodies={},others=new Map(),bubbles=new Map();
+const bowler=(key,kind)=>{const id=key+kind;return bodies[id]||(bodies[id]=window.GirlBowler(gl,pr,kind))};
+const shadow=(()=>{const o=[];disc(o,0,0,0,.6,'#000000',18);return o})();
+let shadowBuf=gl.createBuffer();
+function drawShadow(x,z){
+  const d=shadow.slice();for(let i=0;i<d.length;i+=8){d[i]+=x;d[i+1]=.015;d[i+2]+=z}
+  gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.DYNAMIC_DRAW);
+  gl.enable(gl.BLEND);gl.blendColor(0,0,0,.35);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);mesh({b:shadowBuf,n:d.length/8});gl.disable(gl.BLEND);
+}
+function camera(){
+  const asp=cv.width/cv.height;tv=Math.min(Math.tan(36*Math.PI/180),Math.max(Math.tan(25*Math.PI/180),Math.tan(27*Math.PI/180)/asp));th=tv*asp;
+  const tx=Math.max(-6.4,Math.min(6.4,me.x*.9)),at=[tx,.6,me.z-2.2];eye=[tx*.8,7.6,me.z+8.6];
+  const unit=v=>{const l=Math.hypot(...v);return v.map(a=>a/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  fwd=unit([at[0]-eye[0],at[1]-eye[1],at[2]-eye[2]]);right=unit(cr(fwd,[0,1,0]));up=cr(right,fwd);
+  const n=.3,far=60,A=(far+n)/(n-far),B=2*far*n/(n-far),r=[right,up,fwd.map(v=>-v)],t=r.map(a=>-dot(a,eye));
+  for(let c=0;c<3;c++){VP[c*4]=r[0][c]/th;VP[c*4+1]=r[1][c]/tv;VP[c*4+2]=A*r[2][c];VP[c*4+3]=-r[2][c]}
+  VP[12]=t[0]/th;VP[13]=t[1]/tv;VP[14]=A*t[2]+B;VP[15]=-t[2];
+}
+function screen(x,y,z){const m=VP,w=m[3]*x+m[7]*y+m[11]*z+m[15];if(w<=0)return null;
+  return[((m[0]*x+m[4]*y+m[8]*z+m[12])/w+1)/2*ov.width,(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w)/2*ov.height]}
+
+// ---------- walking ----------
+const keys={},stick={x:0,y:0,id:null};let goal=null;
+addEventListener('keydown',e=>{if(e.target.tagName!=='INPUT')keys[e.key.toLowerCase()]=1});addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);
+const st=$('stick'),knob=$('knob');
+const lever=e=>{const r=st.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/40,y=(e.clientY-r.top-r.height/2)/40;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick.x=x;stick.y=y;knob.style.transform=`translate(${x*34}px,${y*34}px)`};
+const letGo=()=>{stick.id=null;stick.x=stick.y=0;knob.style.transform=''};
+st.onpointerdown=e=>{stick.id=e.pointerId;st.setPointerCapture(e.pointerId);goal=null;lever(e)};
+st.onpointermove=e=>{if(e.pointerId===stick.id)lever(e)};st.onpointerup=st.onpointercancel=letGo;
+cv.onpointerdown=e=>{ // tap the floor to walk there
+  const nx=e.clientX/innerWidth*2-1,ny=1-e.clientY/innerHeight*2,d=[0,1,2].map(i=>fwd[i]+right[i]*nx*th+up[i]*ny*tv);
+  if(d[1]<-.02){const t=-eye[1]/d[1];goal={x:eye[0]+d[0]*t,z:eye[2]+d[2]*t}}};
+const free=(x,z)=>Math.abs(x)<X-.6&&z>BACK+.7&&z<FRONT&&!room().solids.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
+function walk(dt){
+  let x=stick.x+((keys.d||keys.arrowright)?1:0)-((keys.a||keys.arrowleft)?1:0),z=stick.y+((keys.s||keys.arrowdown)?1:0)-((keys.w||keys.arrowup)?1:0);
+  if(x||z)goal=null;else if(goal){x=goal.x-me.x;z=goal.z-me.z;if(Math.hypot(x,z)<.1){goal=null;x=z=0}}
+  const l=Math.hypot(x,z);if(l<.15)return;
+  const step=Math.min(2.7*dt*Math.min(1,l<1&&!goal?l:1),goal?l:9),dx=x/l*step,dz=z/l*step;
+  me.mood=null;
+  let moved=false;if(free(me.x+dx,me.z)){me.x+=dx;moved=Math.abs(dx)>.004}if(free(me.x,me.z+dz)){me.z+=dz;moved=moved||Math.abs(dz)>.004}
+  if(goal&&!moved)goal=null;
+}
+
+// ---------- moods ----------
+const moodOf=p=>{if(!p.mood)return{};const time=(performance.now()-p.moodAt)/16.67;if(time>200){return{}}
+  return{mood:p.mood,time,k:Math.min(1,time/18,(200-time)/18)}};
+function feel(kind){const m=window.Emotions.pick(kind,null,ch);me.mood=m;me.mood.id=++me.id;me.moodAt=performance.now();goal=null}
+$('joy').onclick=()=>feel('joy');$('sad').onclick=()=>feel('sad');
+
+// ---------- the frame ----------
+let last=performance.now(),near=null;
 function frame(now){
-  if(!open)return;raf=requestAnimationFrame(frame);
-  const dt=Math.min(.05,(now-last)/1000||.016);last=now;tick+=dt*60;
-  const W=wrap.clientWidth,H=wrap.clientHeight,dpr=Math.min(devicePixelRatio||1,low?1:2);
-  for(const c of[gcv,lab])if(c.width!==Math.round(W*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}else if(c.height!==Math.round(H*dpr))c.height=Math.round(H*dpr);
-  for(const p of people.values())walk(p,dt);
-  const m=people.get(myId);
-  if(m){cam.x+=(m.x-cam.x)*Math.min(1,dt*5);cam.z+=(m.z-cam.z)*Math.min(1,dt*5)}
-  camera(W/H);
-  if(gl){
-    gl.viewport(0,0,gcv.width,gcv.height);gl.clearColor(.043,.055,.12,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
-    for(const l of fx)scene[l.at].c=hex(l.C[(l.i+l.j+(tick/30|0))%5]);
-    gl.useProgram(pr);gl.uniformMatrix4fv(uV,false,V);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
-    for(const o of scene){const g=meshes[o.m];gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
-      gl.uniformMatrix4fv(uM,false,o.M);gl.uniform3fv(uc,o.c);gl.uniform1f(ue,o.e);gl.drawArrays(gl.TRIANGLES,0,g.n)}
-    // characters: the nearest twelve are drawn, you always
-    const near=[...people.values()].sort((a,b)=>(b.id===myId)-(a.id===myId)||Math.hypot(a.x-cam.x,a.z-cam.z)-Math.hypot(b.x-cam.x,b.z-cam.z)).slice(0,12);
-    for(const p of near){
-      let c=chars.get(p.id);
-      if(!c||c.kind!==p.ch){c={kind:p.ch,b:window.GirlBowler(gl,pr,p.ch)};chars.set(p.id,c)}
-      let mood=null,k=0,time=0;
-      if(p.emote){const ms=now-p.emote.at,len=EMOTES[p.emote.e][1];
-        if(ms>len)p.emote=null;else{mood={pose:POSE[p.emote.e]};k=Math.min(1,ms/250,(len-ms)/250);time=ms*.06}}
-      if(c.b.ready)c.b.draw(V,{ballX:100,wind:0,follow:0,at:[p.x,p.z],mood,k,time,now:tick});
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(document.querySelector('.game'))return; // a table game covers the room
+  const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
+  if(cv.width!==w||cv.height!==h){cv.width=ov.width=w;cv.height=ov.height=h}
+  walk(dt);camera();
+  const R=room();
+  gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.clearColor(.04,.05,.11,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  mesh(R.m);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);R.signs.forEach(s=>mesh(s.m,s.t));gl.disable(gl.BLEND);
+  const people=[{p:me,key:'me',ch,name:name(),id:myId}];
+  for(const o of others.values()){ // glide towards where they were last heard from
+    const dx=o.tx-o.x,dz=o.tz-o.z,d=Math.hypot(dx,dz),s=Math.min(d,2.8*dt);if(d>5){o.x=o.tx;o.z=o.tz}else if(d>.001){o.x+=dx/d*s;o.z+=dz/d*s}
+    people.push({p:o,key:o.id,ch:o.ch,name:o.name,id:o.id})}
+  const seen=people.filter(q=>q.key==='me'||[0,3.6].some(y=>{const s=screen(q.p.x,y,q.p.z);return s&&s[0]>-60&&s[0]<w+60&&s[1]>-60&&s[1]<h+60}));
+  for(const q of seen){drawShadow(q.p.x,q.p.z);const b=bowler(q.key,q.ch);if(b.ready)b.draw(VP,{ballX:100,wind:0,follow:0,roam:{x:q.p.x,z:q.p.z},...moodOf(q.p)})}
+  g2.clearRect(0,0,w,h);g2.textAlign='center';
+  for(const q of seen){
+    const s=screen(q.p.x,4.05,q.p.z);if(!s)continue;
+    g2.font=`bold ${13*dpr}px system-ui`;g2.lineWidth=3*dpr;g2.strokeStyle='#000a';g2.fillStyle=q.key==='me'?'#ffd35a':'#fff';g2.strokeText(q.name,s[0],s[1]);g2.fillText(q.name,s[0],s[1]);
+    const b=bubbles.get(q.id);if(!b||b.until<now)continue;
+    const t=b.text.length>30?b.text.slice(0,29)+'…':b.text,tw=g2.measureText(t).width+18*dpr,y=s[1]-30*dpr,x=Math.max(tw/2,Math.min(w-tw/2,s[0]));
+    g2.fillStyle='#fff';g2.beginPath();g2.roundRect(x-tw/2,y-16*dpr,tw,24*dpr,12*dpr);g2.fill();g2.fillStyle='#181530';g2.fillText(t,x,y);
+  }
+  $('title').textContent=zoneAt(me.z).title;
+  near=R.spots.find(s=>Math.hypot(me.x-s.x,me.z-s.z)<s.r)||null;
+  $('act').hidden=!near||!!document.querySelector('.sheet');if(near){const w=waiting.find(q=>q.key===near.key);$('act').textContent=w?`${near.label.slice(0,2)} შეუერთდი: ${w.name} გელოდება`:near.label}
+}
+$('act').onclick=()=>{goal=null;letGo();if(!near)return;if(near.run)return near.run();
+  const spot=near,game=window[spot.game==='pool'?'Pool':'Darts'];
+  if(waiting.some(q=>q.key===spot.key))return online(spot,game); // a friend is already sitting there
+  const pick=(text,run,cls='')=>el('button',{textContent:text,className:cls,onclick:()=>{document.querySelector('.sheet').remove();run()}});
+  sheet(el('h3',{textContent:spot.game==='pool'?'🎱 ბილიარდი':'🎯 დარტსი'}),
+    pick('🌐 მეგობართან, სხვა ტელეფონიდან',()=>online(spot,game),'big'),pick('🤖 კომპიუტერთან',()=>game.open(name())),pick('👥 ორნი ამ ტელეფონზე',()=>game.open(name(),null,false)))};
+
+// ---------- a match with another phone ----------
+let waiting=[];
+function online(spot,game){
+  let match=null,after=0,num=0,out=[],inbox=[],seat=0,started=false,closed=false;
+  const net={send:m=>out.push({...m,n:++num}),take:()=>inbox.shift(),gone:false,
+    close:()=>{closed=true;wait.remove();api('table',{token,code,key:spot.key,leave:true}).catch(()=>{})}};
+  const info=el('p',{textContent:'მაგიდასთან ჯდები…'});
+  const wait=sheet(el('h3',{textContent:'🌐 ველოდებით მეგობარს'}),info,el('button',{className:'big',textContent:'👥 მოიწვიე მეგობარი',onclick:invite}));
+  wait.lastChild.onclick=()=>net.close(); // the sheet's own "close" button also leaves the table
+  const c=code;
+  (async function turn(){
+    if(closed)return;
+    try{
+      const r=await api('table',{token,code:c,key:spot.key,match,after,send:out.slice(0,8)});
+      if(closed)return;
+      if(r.gone){net.gone=true;return}
+      match=r.match;seat=r.seat;after=r.seq;out=out.filter(m=>m.n>r.ack);inbox.push(...r.msgs);
+      info.textContent='სთხოვე მეგობარს, იმავე მაგიდასთან მოვიდეს და „შეუერთდი“ დააჭიროს.';
+      if(!started&&r.names.length===2){started=true;wait.remove();document.querySelector('.sheet')?.remove();net.seat=seat;net.names=r.names;game.open(name(),net)}
+    }catch(e){if(!started){net.close();note(e);return}}
+    setTimeout(turn,300);
+  })();
+}
+
+// ---------- inviting ----------
+async function invite(){
+  if(!code){code=Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[v%31]).join('');store.set('center-code',code);others.clear();bubbles.clear();$('log').textContent='';seq=0}
+  const url=location.origin+'/center.html?g='+code;
+  try{if(navigator.share)return await navigator.share({title:'Lucky Lanes',text:'შემოდი ჩემთან გასართობ ცენტრში!',url})}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);note('ბმული დაკოპირდა — გაუგზავნე მეგობარს')}catch{prompt('გაუგზავნე მეგობარს ეს ბმული:',url)}
+}
+$('inv').onclick=invite;
+
+// ---------- sheets ----------
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const sheet=(...kids)=>{document.querySelector('.sheet')?.remove();const s=el('div',{className:'sheet'},...kids,el('button',{textContent:'დახურვა',onclick:()=>s.remove()}));document.body.append(s);return s};
+$('home').onclick=()=>location.href='/';
+$('who').onclick=()=>{
+  const cards=el('div',{className:'cards'},...CHARS.map(c=>el('button',{className:c===ch?'on':'',onclick:()=>{ch=c;store.set('center-ch',c);me.mood=null;document.querySelector('.sheet').remove()}},el('img',{src:`/char-${c}.webp`,alt:c}))));
+  const inp=el('input',{maxLength:8,placeholder:'ჯგუფის კოდი',value:code});
+  sheet(el('h3',{textContent:'პერსონაჟი'}),cards,el('p',{textContent:'მეგობრების კოდი: ერთი და იგივე კოდით ერთმანეთს ნახავთ და მისწერთ. ცარიელი = საჯარო სალონი.'}),inp,
+    el('button',{className:'big',textContent:'შენახვა',onclick:()=>{code=inp.value.trim().toUpperCase();store.set('center-code',code);others.clear();bubbles.clear();$('log').textContent='';seq=0;document.querySelector('.sheet').remove()}}));
+};
+
+// ---------- online: others on this floor, and talk ----------
+let token=null,myId=0,seq=0,phrases=null;
+const api=async(fn,d)=>{const r=await fetch('/api/'+fn,{method:'POST',body:JSON.stringify(d)}),j=await r.json();if(!r.ok)throw j.error;return j};
+const say=d=>api('hallSay',{token,code,...d}).catch(e=>note(e));
+function note(t){const d=el('div',{textContent:t});$('log').append(d);while($('log').children.length>5)$('log').firstChild.remove();setTimeout(()=>d.remove(),12000)}
+$('send').onclick=()=>{const t=$('text').value.trim();if(t)say({text:t});$('text').value=''};
+$('text').onkeydown=e=>{if(e.key==='Enter')$('send').click()};
+async function poll(){
+  try{
+    if(!token){const r=await api('login',{name:name(),key:store.get('key')||''});token=r.token;myId=r.id}
+    const c=code,m=me.mood&&performance.now()-me.moodAt<3300?{kind:me.mood.kind,name:me.mood.name,id:me.mood.id}:null;
+    const r=await api('hall',{token,code:c,x:me.x,z:me.z,ch,mood:m,after:seq});
+    if(c===code){
+      $('say').hidden=!r.private;waiting=r.waiting;
+      if(!phrases){phrases=r.phrases;$('phr').append(...phrases.map((t,i)=>el('button',{textContent:t,onclick:()=>say({phrase:i})})))}
+      const seen=new Set();
+      for(const p of r.people){seen.add(p.id);let o=others.get(p.id);
+        if(!o){o={id:p.id,x:p.x,z:p.z,moodId:0};others.set(p.id,o)}
+        Object.assign(o,{name:p.name,ch:p.ch,tx:p.x,tz:p.z});
+        if(!p.mood)o.mood=null;else if(p.mood.id!==o.moodId){o.moodId=p.mood.id;o.mood=window.Emotions.pick(p.mood.kind,p.mood.name,p.ch);o.moodAt=performance.now()}}
+      for(const id of others.keys())if(!seen.has(id))others.delete(id);
+      for(const q of r.chat){note(q.name+': '+q.text);bubbles.set(q.by,{text:q.text,until:performance.now()+5000})}
+      seq=r.seq;
     }
-  }
-  // names, signs and speech
-  const g=lab.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);g.textAlign='center';g.textBaseline='middle';
-  const write=(s,x,y,size,color,bg)=>{g.font=`700 ${size}px Outfit,system-ui,sans-serif`;const w=g.measureText(s).width;
-    if(bg){g.fillStyle=bg;g.beginPath();g.roundRect?g.roundRect(x-w/2-8,y-size*.8,w+16,size*1.6,size*.6):g.rect(x-w/2-8,y-size*.8,w+16,size*1.6);g.fill()}
-    else{g.lineWidth=4;g.strokeStyle='#000b';g.strokeText(s,x,y)}g.fillStyle=color;g.fillText(s,x,y)};
-  for(const s of signs){const q=project(s.x,s.y,s.z,W,H);if(q)write(s.s,q[0],q[1],Math.max(9,Math.min(34,q[2]*.42*s.size)),s.color)}
-  for(const p of people.values()){
-    const q=project(p.x,4.05,p.z,W,H);if(!q)continue;
-    write((p.voice?'🎙️ ':'')+p.name,q[0],q[1],13,p.id===myId?'#ffd24a':'#fff');
-    if(p.bubble&&p.bubble.until>now){const s=p.bubble.text.length>34?p.bubble.text.slice(0,33)+'…':p.bubble.text;write(s,Math.max(90,Math.min(W-90,q[0])),q[1]-24,13,'#10142a','#fff')}
-  }
-  // the button for whatever you are standing next to
-  const at=m&&stations.find(s=>Math.hypot(m.x-s.x,m.z-s.z)<s.r)||null;
-  if(at!==shown){shown=at;actions.replaceChildren(...at?[el('button',{type:'button',className:'cmain',textContent:at.label,onclick:at.run})]:[])}
-  // a row of shortcuts, so nobody has to walk to start playing
+  }catch(e){if(/sign in/.test(e))token=null}
+  setTimeout(poll,300);
 }
-function shortcuts(){}
-
-async function start(f=0){
-  if(open)return;
-  if(!gl)setupGL();
-  open=true;root.hidden=false;$('lobby').hidden=true;last=performance.now();raf=requestAnimationFrame(frame);
-  doors.classList.add('shut');door.textContent=FLOORS[f].icon+' '+f;
-  try{await enter(f);await new Promise(ok=>setTimeout(ok,400));doors.classList.remove('shut')}
-  catch(e){doors.classList.remove('shut');say(e)}
+// you come in by the front, a step aside from whoever came before
+me.x=-2+Math.random()*4;me.z=.4+Math.random()*1.4;
+requestAnimationFrame(frame);
+// a friend who arrives by link for the first time says who they are before walking in
+if(store.get('name'))poll();else{
+  const inp=el('input',{maxLength:12,placeholder:'შენი სახელი'});
+  const cards=el('div',{className:'cards'},...CHARS.map(c=>el('button',{className:c===ch?'on':'',onclick:e=>{ch=c;store.set('center-ch',c);for(const b of cards.children)b.classList.toggle('on',b===e.currentTarget)}},el('img',{src:`/char-${c}.webp`,alt:c}))));
+  const s=sheet(el('h3',{textContent:'მოგესალმებით!'}),inp,cards,el('button',{className:'big',textContent:'შესვლა',onclick:()=>{const v=inp.value.trim();if(!v)return inp.focus();store.set('name',v);s.remove();poll()}}));
+  s.lastChild.remove();
 }
-function close(){
-  if(!open)return;open=false;Center.voice?.stop();cancelAnimationFrame(raf);listeners.gone();es?.close();es=null;post('cLeave').catch(()=>{});
-  root.hidden=true;$('lobby').hidden=false;lift.hidden=chat.hidden=true;people.clear();
-}
-// a button in the main menu, and a lift button at the bowling table
-$('solo').before(el('button',{type:'button',id:'centerbtn',textContent:T('🛗 Lucky Center','🛗 Lucky Center'),onclick:()=>start(0)}));
-$('back').after(el('button',{type:'button',ariaLabel:T('ლიფტი','Lift'),textContent:'🛗',onclick:()=>{$('back').click();setTimeout(()=>start(0),150)}}));
-if(invited!==null){$('msg').textContent=T('ჩაწერე სახელი და დააჭირე Lucky Center-ს','Type your name, then tap Lucky Center')}
-
-return{T,post,say,people,hidden,chat,chatBtn,root,wrap,tables,listeners,go,start,close,emote:e=>post('cEmote',{e}).catch(say),get me(){return myId},toggleChat:()=>chatBtn.click(),
-  debug:()=>({floor,space,people:[...people.values()],stations})};
+window.center={me,stop:()=>{goal=null},others};
 })();
