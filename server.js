@@ -238,11 +238,11 @@ function hallOf(code){
 }
 const groupCode=c=>String(c||'').trim().toUpperCase().replace(/[^0-9A-Zა-ჰ]/g,'').slice(0,8);
 const api={
-  hall({code,floor,x,z,ch,mood,after},u){
+  hall({code,floor,x,z,ch,mood,after,lane},u){
     const c=groupCode(code),h=hallOf(c),f=[2,3,4].includes(floor)?floor:2;
     const num=(v,a)=>Number.isFinite(v)?Math.max(-a,Math.min(a,v)):0;
     const m=mood&&['joy','sad'].includes(mood.kind)?{kind:mood.kind,name:String(mood.name).slice(0,12),id:mood.id|0}:null;
-    h.people.set(u.id,{id:u.id,name:u.name,floor:f,x:num(x,40),z:num(z,40),ch:Object.values(CHARS).flat().includes(ch)?ch:'boy',mood:m,seen:Date.now()});
+    h.people.set(u.id,{id:u.id,name:u.name,floor:f,x:num(x,40),z:num(z,40),ch:Object.values(CHARS).flat().includes(ch)?ch:'boy',mood:m,lane:c&&/^[0-9A-F]{6}$/.test(lane||'')?lane:null,seen:Date.now()});
     const all=[...h.people.values()],count={2:0,3:0,4:0};all.forEach(p=>count[p.floor]++);
     return{me:u.id,private:!!c,phrases:PHRASES,count,seq:h.seq,people:all.filter(p=>p.floor===f&&p.id!==u.id).slice(0,12).map(({seen,...p})=>p),
       chat:h.chat.filter(q=>q.floor===f&&q.seq>(after|0)),
