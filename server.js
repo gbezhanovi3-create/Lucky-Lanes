@@ -66,11 +66,13 @@ function botShot(r,p){
 }
 
 const botPicks=[];
+const CHARS={f:['girl','girl2','girl3'],m:['boy']}; // the characters each choice offers
+const anyChar=g=>CHARS[g][crypto.randomInt(CHARS[g].length)];
 function botLook(){
   let g=crypto.randomInt(2)?'m':'f';
   if(botPicks[0]===g&&botPicks[1]===g)g=g==='m'?'f':'m';
   botPicks.unshift(g);botPicks.length=2;
-  return{g,skin:crypto.randomInt(4)};
+  return{g,ch:anyChar(g),skin:crypto.randomInt(4)};
 }
 function frameAt(r,n=10){let i=0;for(let f=0;f<n-1;f++){if(i>=r.length)return[f,0];if(r[i]===10){i++;continue}if(i+1>=r.length)return[f,1];i+=2}
   const t=r.slice(i);return t.length<2?[n-1,t.length]:t.length===2&&t[0]+t[1]>=10?[n-1,2]:[n,0]}
@@ -147,7 +149,7 @@ function agree(r){
 }
 
 const view=r=>({theme:r.theme,picking:!!r.picking,code:r.code,canChat:!r.open&&!r.solo,rounds:r.rounds,over:r.over||null,turn:r.players[r.turn]?.id,
-  local:!!r.local,level:r.level,players:r.players.map(u=>({trail:u.trail||'',local:!!u.local,id:u.id,name:u.name,g:u.g,skin:u.skin,lefty:u.lefty,col:u.col,next:u.next,rolls:u.rolls,standing:u.standing,again:!!u.again,pick:u.pick||null})),
+  local:!!r.local,level:r.level,players:r.players.map(u=>({trail:u.trail||'',local:!!u.local,id:u.id,name:u.name,g:u.g,ch:u.ch,skin:u.skin,lefty:u.lefty,col:u.col,next:u.next,rolls:u.rolls,standing:u.standing,again:!!u.again,pick:u.pick||null})),
   log:r.log,
   top:[...profiles.values()].filter(u=>u.best!=null).sort((a,b)=>b.best-a.best).slice(0,10).map(u=>({name:u.name,best:u.best}))});
 function send(r,extra){
@@ -305,13 +307,14 @@ const api={
     if(THEME_IDS.includes(theme))u.pick=theme;
     agree(r);send(r);return{};
   },
-  join({code,open,bot,local,name2,key2,level,g,skin,lefty,name,rounds,theme},u){
+  join({code,open,bot,local,name2,key2,level,g,ch,skin,lefty,name,rounds,theme},u){
     if(name!==undefined)u.name=String(name).trim().slice(0,12)||'Player'; // the name can change between games
     Object.assign(u,{g:g==='f'?'f':'m',skin:[0,1,2,3].includes(skin)?skin:1,lefty:!!lefty,rolls:[],standing:null,streak:0,coins:0,again:false});
+    u.ch=CHARS[u.g].includes(ch)?ch:CHARS[u.g][0];
     const alone=!!bot||!!local;const r=join(u,alone?'':String(code||'').trim().toUpperCase(),!alone&&!!open,alone,[1,5].includes(rounds)?rounds:10); // whoever creates the room picks the length
     r.theme=r.theme||(THEME_IDS.includes(theme)?theme:'classic');u.pick=null;
     if(r.players.length===1)startPick(r); // a new table: ask for the lane
-    if(local){r.local=true;r.players.push({id:u.id+'b',owner:u.id,local:true,name:String(name2||'').trim().slice(0,12)||'Player 2',g:u.g==='m'?'f':'m',skin:u.skin,lefty:false,rolls:[],room:r.code});
+    if(local){r.local=true;r.players.push({id:u.id+'b',owner:u.id,local:true,name:String(name2||'').trim().slice(0,12)||'Player 2',g:u.g==='m'?'f':'m',ch:anyChar(u.g==='m'?'f':'m'),skin:u.skin,lefty:false,rolls:[],room:r.code});
       const q=r.players[r.players.length-1];if(/^[0-9a-f-]{36}$/.test(key2||'')&&key2!==u.key){q.key=key2;q.trail=profiles.get(key2)?.trail||''}}
     if(bot){r.level=['easy','medium','hard'].includes(level)?level:'medium';r.players.push({id:'bot',name:'Computer',...botLook(),rolls:[],room:r.code,bot:true})}setTimeout(()=>send(r),50);return{code:r.code}},
   throw({x,a,col,p,s:spin},u){
@@ -379,13 +382,13 @@ const server=http.createServer((req,res)=>{
   }
   if(url.pathname==='/config'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify(CLOUD&&PUBLIC?{url:SB,key:PUBLIC}:{}))}
   if(url.pathname==='/ping'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});return res.end('lucky')}
-  const pic=/^\/((?:lane|hand)-\w+\.(jpg|webp))$/.exec(url.pathname); // pictures, cached by the browser for a week
+  const pic=/^\/((?:lane|hand|char)-\w+\.(jpg|webp))$/.exec(url.pathname); // pictures, cached by the browser for a week
   if(pic){
     const file=path.join(__dirname,'public',pic[1]);
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
     res.writeHead(200,{'Content-Type':pic[2]==='jpg'?'image/jpeg':'image/webp','Cache-Control':'public, max-age=604800'});return fs.createReadStream(file).pipe(res);
   }
-  const files={'/sw.js':'text/javascript; charset=utf-8','/loading.html':'text/html; charset=utf-8','/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/boy.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/auth.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
+  const files={'/sw.js':'text/javascript; charset=utf-8','/loading.html':'text/html; charset=utf-8','/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/girl2.glb':'model/gltf-binary','/girl3.glb':'model/gltf-binary','/boy.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/auth.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
