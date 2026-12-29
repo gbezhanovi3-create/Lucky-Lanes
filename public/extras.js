@@ -58,9 +58,6 @@ const localBtn=el('button',{className:'big',id:'local',type:'button',textContent
 $('online').after(localBtn,two);
 two.after(el('div',{className:'xrow'},el('button',{id:'shopbtn',type:'button',textContent:'Shop',onclick:()=>openShop()}),el('button',{id:'helpbtn',type:'button',textContent:'How to play',onclick:()=>tutorial()})));
 if(lang==='ka')document.head.append(el('style',{textContent:'#game>.row:first-child{font-size:13px;gap:4px}#game>.row:first-child button{font-size:12px;padding:6px 7px;white-space:nowrap}#game>.row:first-child span{white-space:nowrap}'}));
-// ---------- the center: one hall with the lounge, billiards and darts ----------
-two.after(el('button',{className:'big',id:'centerbtn',type:'button',textContent:lang==='ka'?'🛗 გასართობი ცენტრი':'🛗 Fun center',
-  onclick:()=>location.href='/center.html?ch='+window.myChar()}));
 // ---------- characters ----------
 const hallMode=parent!==window&&new URLSearchParams(location.search).get('hall'); // opened from inside the center
 // tapping Male or Female opens that choice's characters, each with a photo
@@ -119,7 +116,7 @@ async function openShop(player=''){
 async function dailyPopup(){
   if(hallMode)return;
   let w;try{await ensureLogin();w=await api('shop',{})}catch{return}
-  if(hallMode||!w.daily||document.querySelector('#daily'))return;
+  if(!w.daily||document.querySelector('#daily'))return;
   const T=(ka,en)=>lang==='ka'?ka:en,now=Math.min(w.streak,6),gift=d=>10+2*(d-1);
   const days=el('div',{});days.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px';
   for(let d=1;d<=6;d++){const c=el('div',{},el('div',{textContent:T('დღე ','Day ')+d+(d===6?'+':'')}),el('b',{textContent:d<now?'✅':'🪙 '+gift(d)}));
@@ -207,7 +204,6 @@ function spotlight(moving){
   const[X,Y,r]=ballScreen,h=g.createRadialGradient(X,Y,r,X,Y,r*1.3);h.addColorStop(0,'#000');h.addColorStop(1,'#0000');
   g.save();g.globalCompositeOperation='destination-out';g.fillStyle=h;g.beginPath();g.arc(X,Y,r*1.3,0,7);g.fill();g.restore();
 }
-addEventListener('message',e=>{if(hallMode&&e.origin===location.origin&&e.source===parent&&Number.isFinite(e.data?.hallBack))window.hallBack=e.data.hallBack});
 // ---------- opened from the center: straight onto the lanes, and back to the hall from the Menu button ----------
 if(hallMode){
   const q=new URLSearchParams(location.search),ch=q.get('ch'),tell=d=>parent.postMessage(d,location.origin);
@@ -217,8 +213,6 @@ if(hallMode){
     try{
       await enter(hallMode==='join'?{code:q.get('room')}:hallMode==='solo'?{bot:true}:{});
       $('back').addEventListener('click',()=>tell({hall:'close'}));
-      // from the center the classic lane opens at once, without the lane picker
-      if(hallMode==='solo'){let tries=0;const pick=setInterval(()=>{if(state?.picking){clearInterval(pick);api('pick',{theme:'classic'}).then(()=>setTimeout(()=>tell({hall:'ready'}),600)).catch(()=>{})}else if(++tries>50)clearInterval(pick)},200)}
       if(hallMode==='create'){const wait=setInterval(()=>{if(state?.code){clearInterval(wait);tell({hall:'room',code:state.code})}},300)}
       hide.remove();
     }catch(e){tell({hall:'close',error:String(e.message||e)})}

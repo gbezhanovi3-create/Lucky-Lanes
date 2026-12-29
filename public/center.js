@@ -1,4 +1,4 @@
-// The center: a fun center you enter in the middle, with a different game on each side.
+// The center: one long hall (lounge by the entrance, then billiards, darts at the far end) where the characters walk about.
 // The hall is a list of boxes and signs; the characters are the same bowlers as on the lanes.
 (()=>{
 const $=id=>document.getElementById(id),cv=$('c'),ov=$('o'),g2=ov.getContext('2d');
@@ -47,75 +47,63 @@ function turnSign(s){
   quad(out,[[s.x-dx,s.y-h,s.z-dz],[s.x+dx,s.y-h,s.z+dz],[s.x+dx,s.y+h,s.z+dz],[s.x-dx,s.y+h,s.z-dz]],[1,1,1],[[0,1],[1,1],[1,0],[0,0]]);
   gl.bindBuffer(gl.ARRAY_BUFFER,s.m.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(out),gl.DYNAMIC_DRAW);
 }
-// a picture to stretch over any shape
-function texture(src){
-  const t=gl.createTexture(),img=new Image();
+// a photograph hung in the hall
+function picture(src,x,y,z,w,h,back){ // back: the face that looks the other way
+  const t=gl.createTexture(),img=new Image(),out=[];
   img.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
     for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)};
-  img.src=src;return t;
+  img.src=src;
+  const d=back?-w/2:w/2;quad(out,[[x-d,y-h/2,z],[x+d,y-h/2,z],[x+d,y+h/2,z],[x-d,y+h/2,z]],[1,1,1],[[0,1],[1,1],[1,0],[0,0]]);
+  return{m:buffer(out),t};
 }
 
 // ---------- the hall ----------
-// you come in at the middle: the lanes ahead (-z), darts behind (+z), billiards on the right, the lounge and bar on the left
-const X=14,BACK=-24,FRONT=14,FOUL=-9,LANES=17;
-const ZONES={mid:{title:'Lucky Center',floor:['#2b2350','#332a5e'],trim:'#ff5fae'},
-  bowl:{title:'ბოულინგის მოედანი',floor:['#222a4a','#28315a'],trim:'#ffd35a'},
-  darts:{title:'დარტსის ცენტრი',floor:['#3d2a22','#48332a'],trim:'#ffb13b'},
-  pool:{title:'ბილიარდის ზონა',floor:['#1d3a2e','#234536'],trim:'#46e0a0'},
-  lounge:{title:'საკომუნიკაციო სალონი',floor:['#3a2450','#432a5c'],trim:'#7fe7ff'}};
-const zoneAt=(x,z)=>ZONES[z<-6?'bowl':z>10?'darts':x>5?'pool':x<-5?'lounge':'mid'];
+const X=9,BACK=-30,FRONT=3;
+const ZONES=[{z:-8.5,title:'საკომუნიკაციო სალონი',floor:['#3a2450','#432a5c'],trim:'#ff5fae'},
+  {z:-21,title:'ბილიარდის ზონა',floor:['#1d3a2e','#234536'],trim:'#46e0a0'},
+  {z:BACK,title:'დარტსის ზონა',floor:['#3d2a22','#48332a'],trim:'#ffb13b'}];
+const zoneAt=z=>ZONES.find(v=>z>v.z)||ZONES[2];
 function build(){
   const o=[],signs=[],solids=[],spots=[],pictures=[],walls={back:[],front:[],left:[],right:[]},near=[];
-  const end=FRONT+2,mid=(BACK+end)/2,len=end-BACK,wall='#241a46';
-  for(let i=-X;i<X;i++)for(let j=BACK;j<end;j++)quad(o,[[i,0,j+1],[i+1,0,j+1],[i+1,0,j],[i,0,j]],hex(zoneAt(i+.5,j+.5).floor[(i+j)&1]));
+  for(let i=-X;i<X;i++)for(let j=BACK;j<FRONT+2;j++)quad(o,[[i,0,j+1],[i+1,0,j+1],[i+1,0,j],[i,0,j]],hex(zoneAt(j+.5).floor[(i+j)&1]));
+  const wall='#241a46',end=FRONT+2,mid=(BACK+end)/2,len=end-BACK;
   box(walls.back,0,0,BACK-.15,X*2+.6,9.5,.3,wall);box(walls.front,0,0,end+.15,X*2+.6,9.5,.3,wall);
   box(walls.left,-X-.15,0,mid,.3,9.5,len,wall);box(walls.right,X+.15,0,mid,.3,9.5,len,wall);
-  for(const y of[.15,5.2]){box(walls.back,0,y,BACK+.02,X*2,.09,.05,ZONES.bowl.trim,1);box(walls.front,0,y,end-.02,X*2,.09,.05,ZONES.darts.trim,1);
-    box(walls.left,-X+.02,y,mid,.05,.09,len,ZONES.lounge.trim,1);box(walls.right,X-.02,y,mid,.05,.09,len,ZONES.pool.trim,1)}
+  let from=end;
+  for(const v of ZONES){const m=(from+v.z)/2,l=from-v.z;from=v.z;
+    for(const y of[.15,5.2]){box(walls.left,-X+.02,y,m,.05,.09,l,v.trim,1);box(walls.right,X-.02,y,m,.05,.09,l,v.trim,1)}
+    if(v.z>BACK)box(o,0,.005,v.z,X*2,.01,.14,v.trim,1)}
+  for(const y of[.15,5.2]){box(walls.back,0,y,BACK+.02,X*2,.09,.05,ZONES[2].trim,1);box(walls.front,0,y,end-.02,X*2,.09,.05,ZONES[0].trim,1)}
+  near.push(sign('LUCKY LANES',0,4.3,end-.2,6.4,'#ff5fae'));
   const solid=(x,z,w,d)=>solids.push([x-w/2-.45,x+w/2+.45,z-d/2-.35,z+d/2+.35]);
-  disc(o,0,.015,0,2.4,'#ff5fae',40);disc(o,0,.02,0,2.2,'#2b2350',40); // the middle of the center
-  // bowling: the artwork of the computer game's lane, laid out 17 times
-  const pitch=(X*2-1)/LANES,far=BACK+1.2,long=FOUL-far;
-  const art=texture('/lane-classic.jpg'),adMid=texture('/lane-admid.webp'),adSide=texture('/lane-adside.webp');
-  const floor=[],deck=[];
-  for(let n=0;n<LANES;n++){const x=-X+.5+pitch*(n+.5),l=x-pitch/2,r=x+pitch/2;
-    // the picture is in perspective: find, for each strip of floor, where it sits in the artwork (1040px grid)
-    const at=k=>{const y=16+1/((1-k)/1024+k/179),z=FOUL-long*k;return{z,v:y/1040,a:(420-(y-190)*.571)/1040,b:(620+(y-190)*.579)/1040}};
-    for(let i=0;i<24;i++){const p=at(i/24),q=at((i+1)/24);
-      quad(floor,[[l,.03,p.z],[r,.03,p.z],[r,.03,q.z],[l,.03,q.z]],[1,1,1],[[p.a,p.v],[p.b,p.v],[q.b,q.v],[q.a,q.v]])}
-    quad(deck,[[l,0,far],[r,0,far],[r,1.5,far],[l,1.5,far]],[1,1,1],[[405/1040,205/1040],[635/1040,205/1040],[635/1040,60/1040],[405/1040,60/1040]]);
-    signs.push(sign('LANE '+(n+1),x,1.75,far+.1,pitch*1.05,'#ffd35a'));
-    const mid=n===(LANES-1)/2,w=pitch*.96,h=w*(mid?120/272:62/196),ad=[];
-    quad(ad,[[x-w/2,2.05,far],[x+w/2,2.05,far],[x+w/2,2.05+h,far],[x-w/2,2.05+h,far]],[1,1,1],[[0,1],[1,1],[1,0],[0,0]]);
-    pictures.push({m:buffer(ad),t:mid?adMid:adSide});
-  }
-  pictures.push({m:buffer(floor),t:art},{m:buffer(deck),t:art});
-  solids.push([-X,X,BACK-1,FOUL+.15]);
-  signs.push(sign('🎳 ბოულინგი',0,4.6,BACK+1,8,'#ffd35a'));
-  spots.push({x:0,z:FOUL+1.2,w:X,r:1.4,label:'🎳 ბოულინგის თამაში',run:bowl});
-  // lounge and bar, on the left
-  for(const[x,z,c]of[[-9,-1.5,'#c2367c'],[-9,6.5,'#3a67c9']]){
+  // the lounge, with the bar on the right and the way to the lanes on the left
+  for(const[x,z,c]of[[-6,-6,'#c2367c'],[6,-1.5,'#3a67c9']]){
     disc(o,x,.02,z,1.9,'#1e1433');box(o,x,0,z,.25,.9,.25,'#444a66');disc(o,x,.95,z,.85,'#d9b26a');
     box(o,x-1.45,0,z,.6,.7,1.7,c);box(o,x-1.8,0,z,.2,1.5,1.7,c);box(o,x+1.45,0,z,.6,.7,1.7,c);box(o,x+1.8,0,z,.2,1.5,1.7,c);
     box(o,x+.2,.96,z,.16,.34,.16,'#7fe7ff',1);solid(x,z,3.8,1.7)}
-  box(o,-12.6,0,2.5,1,1.5,3.6,'#4a2f6b');box(o,-12.6,1.5,2.5,1.2,.12,3.9,'#d9b26a');solid(-12.6,2.5,1.2,3.9);
-  for(let i=0;i<7;i++)box(o,-12.7,1.62,1.1+i*.47,.18,.5,.18,['#ff5fae','#7fe7ff','#ffd35a','#8dff9a'][i%4],1);
-  signs.push(sign('☕ ბარი',-11.6,3.4,2.5,2.6,'#7fe7ff'));
-  // billiards on the right, well apart
-  [[9,-3],[9,2.8],[9,8.6]].forEach(([x,z],i)=>{
+  box(o,7.6,0,-6,1,1.5,3.6,'#4a2f6b');box(o,7.6,1.5,-6,1.2,.12,3.9,'#d9b26a');solid(7.6,-6,1.2,3.9);
+  for(let i=0;i<7;i++)box(o,7.7,1.62,-7.4+i*.47,.18,.5,.18,['#ff5fae','#7fe7ff','#ffd35a','#8dff9a'][i%4],1);
+  signs.push(sign('☕ ბარი',6.6,3.2,-7.8,2.4,'#7fe7ff'));
+  // the doorway to the lanes: the real bowling game, shown with its own picture
+  box(o,-6.2,0,-3.12,4.5,4.55,.2,'#ff5fae',1);solid(-6.2,-3.1,4.3,.4);
+  pictures.push(picture('/lane-classic.jpg',-6.2,2.25,-3,4.2,4.2),picture('/lane-classic.jpg',-6.2,2.25,-3.24,4.2,4.2,true));
+  signs.push(sign('🎳 ბოულინგი',-6.2,5.1,-3,3.8,'#ffd35a'));
+  spots.push({x:-6.2,z:-1.6,r:1.9,label:'🎳 ბოულინგის თამაში',run:bowl});
+  // billiards
+  [[-4.6,-12.5],[4.6,-12.5],[0,-17.5]].forEach(([x,z],i)=>{
     for(const dx of[-1.45,1.45])for(const dz of[-.7,.7])box(o,x+dx,0,z+dz,.3,.9,.3,'#4a2b16');
     box(o,x,.85,z,3.5,.4,2,'#6b3f1f');box(o,x,1.26,z,3.1,.02,1.6,'#17845a',1);
     for(const dx of[-1.5,0,1.5])for(const dz of[-.76,.76])disc(o,x+dx,1.29,z+dz,.13,'#050505');
     ['#fff6e0','#e8b923','#2255cc','#cc2b2b','#111111','#e07018'].forEach((c,k)=>box(o,x+[-.9,.5,.72,.72,.94,.94][k],1.28,z+[0,0,-.13,.13,-.26,0][k],.15,.15,.15,c,1));
     solid(x,z,3.5,2);spots.push({x,z,r:2.7,label:'🎱 ბილიარდის თამაში',game:'pool',key:'pool'+i})});
-  signs.push(sign('🎱 ბილიარდი',12.5,4,2.8,4.4,'#46e0a0'));
-  // darts, on the wall behind you
-  [-5,0,5].forEach((x,i)=>{
-    box(walls.front,x,.9,end-.1,2.1,2.6,.14,'#5a3a22');
-    [[1,'#151515'],[.86,'#d8303a'],[.77,'#efe3c2'],[.56,'#1f8a4c'],[.47,'#151515'],[.17,'#1f8a4c'],[.07,'#d8303a']].forEach(([r,c],k)=>disc(walls.front,x,2.25,end-.19-k*.006,r,c,32,false));
-    box(o,x,.02,end-3.4,1.6,.03,.14,'#ffb13b',1);
-    spots.push({x,z:end-3.6,r:1.8,label:'🎯 დარტსის სროლა',game:'darts',key:'darts'+i})});
-  near.push(sign('🎯 დარტსი',0,4.6,end-.25,6,'#ffb13b'));
+  signs.push(sign('🎱 ბილიარდი',-5.8,3.9,-9.5,4.4,'#46e0a0'));
+  // darts, on the far wall
+  [-4,0,4].forEach((x,i)=>{
+    box(walls.back,x,.9,BACK+.1,2.1,2.6,.14,'#5a3a22');
+    [[1,'#151515'],[.86,'#d8303a'],[.77,'#efe3c2'],[.56,'#1f8a4c'],[.47,'#151515'],[.17,'#1f8a4c'],[.07,'#d8303a']].forEach(([r,c],k)=>disc(walls.back,x,2.25,BACK+.19+k*.006,r,c,32,false));
+    box(o,x,.02,BACK+3.4,1.6,.03,.14,'#ffb13b',1);
+    spots.push({x,z:BACK+3.6,r:1.8,label:'🎯 დარტსის სროლა',game:'darts',key:'darts'+i})});
+  signs.push(sign('🎯 დარტსი',0,4.6,BACK+.25,6,'#ffb13b'));
   return{m:buffer(o),walls:Object.fromEntries(Object.entries(walls).map(([k,v])=>[k,buffer(v)])),signs,near,pictures,solids,spots};
 }
 
@@ -132,7 +120,7 @@ function drawShadow(x,z){
   gl.enable(gl.BLEND);gl.blendColor(0,0,0,.35);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);mesh({b:shadowBuf,n:d.length/8});gl.disable(gl.BLEND);
 }
 // yaw: which way it looks, tilt: how high it looks down from, far: how far away it stands
-let yaw=0,tilt=.42,dist=12.9;
+let yaw=0,tilt=.58,dist=12.9;
 function camera(){
   const asp=cv.width/cv.height;tv=Math.min(Math.tan(36*Math.PI/180),Math.max(Math.tan(25*Math.PI/180),Math.tan(27*Math.PI/180)/asp));th=tv*asp;
   const fx=Math.sin(yaw),fz=-Math.cos(yaw),at=[me.x+fx*2.2,.6,me.z+fz*2.2],flat=dist*Math.cos(tilt);
@@ -156,7 +144,7 @@ st.onpointerdown=e=>{stick.id=e.pointerId;st.setPointerCapture(e.pointerId);goal
 st.onpointermove=e=>{if(e.pointerId===stick.id)lever(e)};st.onpointerup=st.onpointercancel=letGo;
 // on the hall itself: a tap walks there, a swipe turns the camera, two fingers bring it nearer or farther
 const touches=new Map();let moved=0,spread=0;
-const zoom=k=>dist=Math.max(7,Math.min(20,dist*k));
+const zoom=k=>dist=Math.max(7,Math.min(18,dist*k));
 const apart=()=>{const[a,b]=[...touches.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(!touches.size)moved=0;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===2){spread=apart();moved=99}};
 cv.onpointermove=e=>{
@@ -192,11 +180,10 @@ let last=performance.now(),near=null;
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(document.querySelector('.game:not(.preview)'))return; // a table game covers the room
+  if(document.querySelector('.game'))return; // a table game covers the room
   const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
   if(cv.width!==w||cv.height!==h){cv.width=ov.width=w;cv.height=ov.height=h}
   walk(dt);camera();
-  if(approach())return; // the game's own lane fills the screen
   const R=room();
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.clearColor(.04,.05,.11,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   mesh(R.m);
@@ -217,39 +204,22 @@ function frame(now){
     const t=b.text.length>30?b.text.slice(0,29)+'…':b.text,tw=g2.measureText(t).width+18*dpr,y=s[1]-30*dpr,x=Math.max(tw/2,Math.min(w-tw/2,s[0]));
     g2.fillStyle='#fff';g2.beginPath();g2.roundRect(x-tw/2,y-16*dpr,tw,24*dpr,12*dpr);g2.fill();g2.fillStyle='#181530';g2.fillText(t,x,y);
   }
-  $('title').textContent=zoneAt(me.x,me.z).title;
-  near=R.spots.find(s=>(s.run!==bowl||friendLane||code)&&(s.w?Math.abs(me.x-s.x)<s.w&&Math.abs(me.z-s.z)<s.r:Math.hypot(me.x-s.x,me.z-s.z)<s.r))||null;
+  $('title').textContent=zoneAt(me.z).title;
+  near=R.spots.find(s=>Math.hypot(me.x-s.x,me.z-s.z)<s.r)||null;
   $('act').hidden=!near||!!document.querySelector('.sheet');if(near){const w=near.run===bowl?friendLane:waiting.find(q=>q.key===near.key);$('act').textContent=w?`${near.label.slice(0,2)} შეუერთდი: ${w.name} გელოდება`:near.label}
 }
 // ---------- the lanes ----------
 // The finished bowling game opens over the hall (you stay standing there for the others). With a friend,
 // the first one makes a private room and its code travels through the hall to the second.
 let lanes=null,myLane=null,friendLane=null;
-// The game is loaded ahead and is what you see whenever you look towards the lanes, so they are the real ones
-// from the start. Near the lanes a Play button appears; pressing it starts the game right there.
-function approach(){
-  if(friendLane||document.querySelector('.sheet'))return false;
-  if(!lanes){if(!token)return false;openLanes('solo');lanes.classList.add('preview')}
-  if(!lanes.classList.contains('preview'))return false;
-  const show=!!lanes.dataset.ready&&Math.cos(yaw)>.7;
-  lanes.classList.toggle('show',show);
-  if(!show)return false;
-  const left=me.z-(FOUL+.6);
-  lanes.firstChild.contentWindow.postMessage({hallBack:Math.max(0,Math.min(5,left*5/8.4))},location.origin);
-  near=me.z<FOUL+3?{run:()=>{lanes.className='game lanes';$('act').hidden=true}}:null;
-  $('act').hidden=!near;if(near)$('act').textContent='▶ Play';
-  return true;
-}
 function openLanes(mode,room=''){
-  lanes?.remove();myLane=null;
   const f=el('iframe',{src:`/?hall=${mode}&ch=${ch}&room=${room}`,allow:'autoplay; web-share; clipboard-write'});
-  lanes=el('div',{className:'game lanes'},f);document.body.append(lanes);
+  lanes=el('div',{className:'game lanes'},f);document.body.append(lanes);goal=null;letGo();
 }
 addEventListener('message',e=>{
   if(e.origin!==location.origin||!lanes||e.source!==lanes.firstChild.contentWindow||!e.data?.hall)return;
   if(e.data.hall==='room')myLane=e.data.code;
-  if(e.data.hall==='ready')lanes.dataset.ready=1;
-  if(e.data.hall==='close'){lanes.remove();lanes=myLane=null;me.z=Math.max(me.z,-1);if(e.data.error)note(e.data.error)}
+  if(e.data.hall==='close'){lanes.remove();lanes=myLane=null;if(e.data.error)note(e.data.error)}
 });
 function bowl(){
   if(friendLane)return openLanes('join',friendLane.lane);
@@ -338,11 +308,11 @@ async function poll(){
   setTimeout(poll,300);
 }
 // you come in by the front, a step aside from whoever came before
-me.x=-1+Math.random()*2;me.z=-.5+Math.random();
+me.x=-2+Math.random()*4;me.z=.4+Math.random()*1.4;
 requestAnimationFrame(frame);
-// every visit starts by choosing your character (and a name, the first time), then you stand in the middle
-{
-  const inp=el('input',{maxLength:12,placeholder:'შენი სახელი',value:store.get('name')||''});
+// a friend who arrives by link for the first time says who they are before walking in
+if(store.get('name'))poll();else{
+  const inp=el('input',{maxLength:12,placeholder:'შენი სახელი'});
   const cards=el('div',{className:'cards'},...CHARS.map(c=>el('button',{className:c===ch?'on':'',onclick:e=>{ch=c;store.set('center-ch',c);for(const b of cards.children)b.classList.toggle('on',b===e.currentTarget)}},el('img',{src:`/char-${c}.webp`,alt:c}))));
   const s=sheet(el('h3',{textContent:'მოგესალმებით!'}),inp,cards,el('button',{className:'big',textContent:'შესვლა',onclick:()=>{const v=inp.value.trim();if(!v)return inp.focus();store.set('name',v);s.remove();poll()}}));
   s.lastChild.remove();
