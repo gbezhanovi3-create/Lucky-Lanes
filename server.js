@@ -1,6 +1,7 @@
 // Lucky Lanes online server. No dependencies.
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const users=new Map(),rooms=new Map();
+const center=require('./center-server');
 // profiles (best score, coins, shop items): in Supabase when SUPABASE_URL and SUPABASE_SECRET_KEY are set, else in a JSON file
 const SB=(process.env.SUPABASE_URL||'').replace(/\/+$/,''),SECRET=process.env.SUPABASE_SECRET_KEY||'',PUBLIC=process.env.SUPABASE_PUBLISHABLE_KEY||'';
 const CLOUD=!!(SB&&SECRET);
@@ -345,6 +346,7 @@ const api={
     return{};
   }
 };
+Object.assign(api,center.api);
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://x');
   if(url.pathname==='/events'){
@@ -356,10 +358,15 @@ const server=http.createServer((req,res)=>{
     req.on('close',()=>{if(u.res===res){u.res=null;setTimeout(()=>{if(!u.res)leave(u)},300000)}});
     return;
   }
+  if(url.pathname==='/center/events'){
+    const u=users.get(url.searchParams.get('token'));
+    if(!u||!u.floor&&u.floor!==0){res.writeHead(404);return res.end()}
+    return center.events(u,req,res);
+  }
   const fn=url.pathname.slice(5);
   if(req.method==='POST'&&url.pathname.startsWith('/api/')&&Object.hasOwn(api,fn)){
     let body='';
-    req.on('data',d=>{body+=d;if(body.length>(fn==='login'?10000:2000))req.destroy()});
+    req.on('data',d=>{body+=d;if(body.length>(fn==='login'?10000:fn==='cSignal'?30000:2000))req.destroy()});
     req.on('end',async()=>{
       let code=200,out;
       try{
@@ -388,7 +395,7 @@ const server=http.createServer((req,res)=>{
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
     res.writeHead(200,{'Content-Type':pic[2]==='jpg'?'image/jpeg':'image/webp','Cache-Control':'public, max-age=604800'});return fs.createReadStream(file).pipe(res);
   }
-  const files={'/sw.js':'text/javascript; charset=utf-8','/loading.html':'text/html; charset=utf-8','/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/girl2.glb':'model/gltf-binary','/girl3.glb':'model/gltf-binary','/boy.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/auth.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
+  const files={'/sw.js':'text/javascript; charset=utf-8','/loading.html':'text/html; charset=utf-8','/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/girl2.glb':'model/gltf-binary','/girl3.glb':'model/gltf-binary','/boy.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/auth.js':'text/javascript','/center.js':'text/javascript; charset=utf-8','/center-games.js':'text/javascript; charset=utf-8','/center-voice.js':'text/javascript; charset=utf-8','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
