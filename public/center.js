@@ -225,18 +225,19 @@ function frame(now){
 // The finished bowling game opens over the hall (you stay standing there for the others). With a friend,
 // the first one makes a private room and its code travels through the hall to the second.
 let lanes=null,myLane=null,friendLane=null;
-// The game is loaded ahead, out of sight. Walking to the lanes shows it in place: its camera follows you in,
-// and at the foul line you are playing. No menu, button or new window.
+// The game is loaded ahead and is what you see whenever you look towards the lanes, so they are the real ones
+// from the start. Near the lanes a Play button appears; pressing it starts the game right there.
 function approach(){
   if(friendLane||document.querySelector('.sheet'))return false;
   if(!lanes){if(!token)return false;openLanes('solo');lanes.classList.add('preview')}
   if(!lanes.classList.contains('preview'))return false;
-  const left=me.z-(FOUL+.6),show=me.z<-3&&Math.cos(yaw)>.7;
+  const show=!!lanes.dataset.ready&&Math.cos(yaw)>.7;
   lanes.classList.toggle('show',show);
   if(!show)return false;
-  yaw*=.9;
-  lanes.firstChild.contentWindow.postMessage({hallBack:Math.max(0,Math.min(5,left))},location.origin);
-  if(left<=0){lanes.className='game lanes';goal=null;letGo();for(const k in keys)delete keys[k]}
+  const left=me.z-(FOUL+.6);
+  lanes.firstChild.contentWindow.postMessage({hallBack:Math.max(0,Math.min(5,left*5/8.4))},location.origin);
+  near=me.z<FOUL+3?{run:()=>{lanes.className='game lanes';$('act').hidden=true}}:null;
+  $('act').hidden=!near;if(near)$('act').textContent='▶ Play';
   return true;
 }
 function openLanes(mode,room=''){
@@ -247,6 +248,7 @@ function openLanes(mode,room=''){
 addEventListener('message',e=>{
   if(e.origin!==location.origin||!lanes||e.source!==lanes.firstChild.contentWindow||!e.data?.hall)return;
   if(e.data.hall==='room')myLane=e.data.code;
+  if(e.data.hall==='ready')lanes.dataset.ready=1;
   if(e.data.hall==='close'){lanes.remove();lanes=myLane=null;me.z=Math.max(me.z,-1);if(e.data.error)note(e.data.error)}
 });
 function bowl(){

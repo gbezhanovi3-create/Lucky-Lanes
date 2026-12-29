@@ -218,7 +218,7 @@ if(hallMode){
       await enter(hallMode==='join'?{code:q.get('room')}:hallMode==='solo'?{bot:true}:{});
       $('back').addEventListener('click',()=>tell({hall:'close'}));
       // from the center the classic lane opens at once, without the lane picker
-      if(hallMode==='solo'){let tries=0;const pick=setInterval(()=>{if(state?.picking){clearInterval(pick);api('pick',{theme:'classic'}).catch(()=>{})}else if(++tries>50)clearInterval(pick)},200)}
+      if(hallMode==='solo'){let tries=0;const pick=setInterval(()=>{if(state?.picking){clearInterval(pick);api('pick',{theme:'classic'}).then(()=>setTimeout(()=>tell({hall:'ready'}),600)).catch(()=>{})}else if(++tries>50)clearInterval(pick)},200)}
       if(hallMode==='create'){const wait=setInterval(()=>{if(state?.code){clearInterval(wait);tell({hall:'room',code:state.code})}},300)}
       hide.remove();
     }catch(e){tell({hall:'close',error:String(e.message||e)})}
