@@ -207,7 +207,7 @@ function showLanes(){
 async function enter(opts){
   $('msg').textContent='Connecting…';
   await ensureLogin();
-  await api('join',{...opts,name:$('name').value,rounds:+$('rounds').value,theme:$('theme').value,g:$('gender').value,skin:+$('skin').value,lefty:!!$('hand').value,level:botLevel});
+  await api('join',{...opts,name:$('name').value,rounds:+$('rounds').value,theme:$('theme').value,g:$('gender').value,ch:window.myChar?.(),skin:+$('skin').value,lefty:!!$('hand').value,level:botLevel});
   $('msg').textContent='';
   $('lobby').hidden=true;$('game').hidden=false;$('panel').hidden=true;$('msg').textContent='';launch=null;pending=false;
   lastMoment=null;replaying=false;lastOpts=opts;$('invite').hidden=!!opts.bot;resetChat();resetOver();state=null;

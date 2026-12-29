@@ -8,7 +8,7 @@ async function ensureLogin(){
 }
 // ---------- language ----------
 const lang=store.get('lang')||(navigator.language?.startsWith('ka')?'ka':'en');
-const KA={'Your name':'შენი სახელი','Second player name':'მეორე მოთამაშის სახელი','♂ Male':'♂ კაცი','♀ Female':'♀ ქალი','Light':'ღია','Medium':'საშუალო','Tan':'შავგვრემანი','Dark':'მუქი',
+const KA={'Your name':'შენი სახელი','Choose your character':'აირჩიე პერსონაჟი','Second player name':'მეორე მოთამაშის სახელი','♂ Male':'♂ კაცი','♀ Female':'♀ ქალი','Light':'ღია','Medium':'საშუალო','Tan':'შავგვრემანი','Dark':'მუქი',
 'Right hand':'მარჯვენა','Left hand':'მარცხენა','Glove':'ხელით','Ball only':'მხოლოდ ბურთი','10 rounds':'10 რაუნდი','5 rounds':'5 რაუნდი','1 round (quick game)':'1 რაუნდი (სწრაფი)',
 'Play with computer':'კომპიუტერთან თამაში','Play with friends':'მეგობრებთან თამაში','Two players, one phone':'ორი ერთ ტელეფონზე','Start':'დაწყება','Create private room':'ოთახის შექმნა','Play with anyone':'ვინმესთან თამაში','Room code':'ოთახის კოდი','Join':'შესვლა',
 'Computer level':'კომპიუტერის დონე','Easy':'მარტივი','Normal':'საშუალო','Hard':'რთული','Shop':'მაღაზია','How to play':'როგორ ვითამაშო','Close':'დახურვა','Buy':'ყიდვა','Use':'არჩევა','In use':'არჩეულია',
@@ -58,6 +58,27 @@ const localBtn=el('button',{className:'big',id:'local',type:'button',textContent
 $('online').after(localBtn,two);
 two.after(el('div',{className:'xrow'},el('button',{id:'shopbtn',type:'button',textContent:'Shop',onclick:()=>openShop()}),el('button',{id:'helpbtn',type:'button',textContent:'How to play',onclick:()=>tutorial()})));
 if(lang==='ka')document.head.append(el('style',{textContent:'#game>.row:first-child{font-size:13px;gap:4px}#game>.row:first-child button{font-size:12px;padding:6px 7px;white-space:nowrap}#game>.row:first-child span{white-space:nowrap}'}));
+// ---------- characters ----------
+// tapping Male or Female opens that choice's characters, each with a photo
+const CHARS={m:['boy'],f:['girl','girl2','girl3']},chosen={};
+for(const g in CHARS){const v=store.get('char-'+g);chosen[g]=CHARS[g].includes(v)?v:CHARS[g][0]}
+window.myChar=()=>chosen[$('gender').value];
+const genderChips=[...$('gender').previousElementSibling.children]; // in the order of the options: m, f
+const faces=genderChips.map((b,i)=>{const img=el('img',{alt:''});img.style.cssText='width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:50% 0;vertical-align:middle;margin-right:6px';
+  b.prepend(img);b.addEventListener('click',()=>pickChar([...$('gender').options][i].value));return img});
+const showFaces=()=>faces.forEach((img,i)=>img.src='/char-'+chosen[[...$('gender').options][i].value]+'.webp');
+showFaces();
+function pickChar(g){
+  document.querySelector('#chars')?.remove();
+  const sheet=el('div',{className:'sheet',id:'chars',onclick:e=>{if(e.target===sheet)sheet.remove()}},el('h3',{textContent:'Choose your character'}));
+  const row=el('div',{});row.style.cssText='display:flex;gap:10px;justify-content:center;width:min(420px,100%)';
+  for(const c of CHARS[g]){
+    const b=el('button',{type:'button',onclick:()=>{chosen[g]=c;store.set('char-'+g,c);showFaces();sheet.remove()}},el('img',{src:'/char-'+c+'.webp',alt:c}));
+    b.style.cssText='flex:1;max-width:200px;padding:4px;border:3px solid '+(chosen[g]===c?'#35c8ff':'#363f63')+';border-radius:16px;overflow:hidden';
+    b.firstChild.style.cssText='width:100%;display:block;border-radius:11px';b.setAttribute('aria-pressed',chosen[g]===c);row.append(b)}
+  sheet.append(row,el('button',{type:'button',textContent:'Close',onclick:()=>sheet.remove()}));
+  document.body.append(sheet);
+}
 // ---------- shop ----------
 const ITEMS=[['','No trail'],['gold','Gold sparks'],['ice','Ice mist'],['rainbow','Neon light'],['fire','Fire trail']];
 // everyone who has played on this phone has their own saved wallet

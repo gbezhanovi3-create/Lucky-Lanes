@@ -1,11 +1,15 @@
-// The third-person bowlers on the classic lane: girl.glb and boy.glb carry a skeleton and skin weights
+// The third-person bowlers on the classic lane: girl.glb, girl2.glb and boy.glb carry a skeleton and skin weights
 // (16 bones); the walk, the ball pick-up, the throw and the reactions are posed here.
 const BOWLERS={ // size: height in lane units; spread: how far the arms hang clear of the body
-  f:{model:'/girl.glb',size:3.6,spread:0,eye:[.018,.42,.062],
+  girl:{model:'/girl.glb',size:3.6,spread:0,eye:[.018,.42,.062],
     joints:{sh:[.112,.262,-.018],el:[.16,.125,-.015],wr:[.218,.018,.01],tip:[.246,-.05,.025],hip:[.06,-.035,0],kn:[.069,-.227,0],an:[.08,-.434,-.022]}},
-  m:{model:'/boy.glb',size:3.78,spread:.11,eye:[.021,.42,.07],
+  girl2:{model:'/girl2.glb',size:3.6,spread:.02,eye:[.02,.415,.055],
+    joints:{sh:[.1,.255,-.018],el:[.158,.14,-.015],wr:[.238,.022,.012],tip:[.272,-.055,.028],hip:[.048,-.035,0],kn:[.052,-.23,-.002],an:[.048,-.43,-.022]}},
+  girl3:{model:'/girl3.glb',size:3.6,spread:.02,eye:[.019,.418,.062],
+    joints:{sh:[.112,.26,-.018],el:[.197,.15,-.012],wr:[.288,.045,.01],tip:[.325,-.03,.022],hip:[.06,-.035,0],kn:[.066,-.228,0],an:[.083,-.433,-.018]}},
+  boy:{model:'/boy.glb',size:3.78,spread:.11,eye:[.021,.42,.07],
     joints:{sh:[.122,.255,-.012],el:[.172,.135,.004],wr:[.228,.015,.035],tip:[.264,-.055,.065],hip:[.062,-.06,-.005],kn:[.069,-.24,-.008],an:[.078,-.432,-.043]}}};
-window.GirlBowler=(gl,main,kind='f')=>{
+window.GirlBowler=(gl,main,kind='girl')=>{
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
   gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute vec2 u;uniform mat4 V;varying vec3 N;varying vec2 U;void main(){U=u;N=n;gl_Position=V*vec4(p,1.);}`));
   gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D t;varying vec3 N;varying vec2 U;
@@ -195,15 +199,15 @@ window.GirlBowler=(gl,main,kind='f')=>{
     waveT=api.back&&!moving&&!wind&&!follow&&!aim?waveT+dt:0;
     {const c=waveT%5,w=sm(c,1.5,2)*(1-sm(c,3.4,3.9));if(w)leftArm=arm(L,1,mix(.04,1.1,w),mix(.16,1.7,w),mix(.15,.75,w),mix(.08,.5+.4*Math.sin(waveT*9),w))}
     if(e){stride=0;lean=(e.lean||0)*k;
-      const pose=(j,s,a)=>arm(j,s,mix(.04,a[0],k),mix(.16,a[1],k),mix(.15,a[2],k),a[3]);
+      const pose=(j,s,a)=>{const clear=S.spread*Math.max(0,Math.cos(a[0]));return arm(j,s,mix(.04,a[0],k),mix(.16,a[1],k),mix(.15,a[2]+clear,k),(a[3]??a[2]*.6)+clear*.6)};
       rightArm=pose(R,-1,e.R);leftArm=pose(L,1,e.L)}
     const roll=e?0:K*twist,ballNow=spin(ballAt,roll,R.el);
     const c2=Math.cos(lean),s2=Math.sin(lean),tilt=(p,w)=>{if(!w)return p;const y=p[1],z=p[2];return[p[0],y*c2-z*s2,z*c2+y*s2]};
     // standing still she is never frozen: she looks around now and then and shifts her weight
     still=!moving&&!wind&&!follow&&!e&&!trip&&!aim?still+dt:0;
     const calm=sm(still,.6,2),look=calm*.3*Math.sin(ms/1700)*sm(Math.sin(ms/4100),.1,.8),shift=calm*.006*Math.sin(ms/2100);
-    const hp=(e?.head||0)*k-.45*reach+calm*.03*Math.sin(ms/2600),hc=Math.cos(hp),hs=Math.sin(hp),NY=.335,NZ=-.015,lc=Math.cos(look),ls=Math.sin(look);
-    const head=p=>{const y=p[1]-NY,z=p[2]-NZ,fz=z*hc+y*hs;return[p[0]*lc+fz*ls,NY+y*hc-z*hs,NZ+fz*lc-p[0]*ls]};
+    const hp=(e?.head||0)*k-.45*reach+calm*.03*Math.sin(ms/2600),hc=Math.cos(hp),hs=Math.sin(hp),NY=.335,NZ=-.015,turned=look+(e?.look||0)*k,lc=Math.cos(turned),ls=Math.sin(turned),roll2=(e?.tilt||0)*k,rc=Math.cos(roll2),rs=Math.sin(roll2);
+    const head=p=>{const y=p[1]-NY,z=p[2]-NZ,fz=z*hc+y*hs,up=y*hc-z*hs,x=p[0]*lc+fz*ls;return[x*rc-up*rs,NY+up*rc+x*rs,NZ+fz*lc-p[0]*ls]};
     // long hair swings behind her steps and keeps hanging down when she bends
     {const tz=clamp((faceBack?1:-1)*pos.vz*.05+speed*.04+(e?.hop||0)*k*.3,-.12,.22)+Math.sin(ms/1300)*.012,tx=clamp(pos.vx*.07,-.18,.18)-look*.15;
       hairVZ+=((tz-hairZ)*55-hairVZ*7)*dt;hairZ+=hairVZ*dt;hairVX+=((tx-hairX)*55-hairVX*7)*dt;hairX+=hairVX*dt;

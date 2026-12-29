@@ -797,7 +797,9 @@ function neighbourReturn(l){
     else if(r.t>=(classic()?122:160)){const s0=classic()?122:160,q=Math.min(1,(r.t-s0)/(BACK_END-160)),z=from+(OUT_Z-from)*q;ball(SHELF,z,r.c,z*5)}}
 }
 const NBS=[newLane(-6.2),newLane(6.2)];
-const bowlers={f:window.GirlBowler(gl,pr,'f'),m:window.GirlBowler(gl,pr,'m')};let girl=bowlers.m,shownBy=null,third=0,girlX=100;
+const bowlers={},bowler=c=>bowlers[c]||=window.GirlBowler(gl,pr,c); // each character is loaded when first needed
+const charOf=p=>p?.ch||(p?.g==='f'?'girl':'boy');
+let girl=bowler('boy'),shownBy=null,third=0,girlX=100;
 let BT=null,BT_K=0,heldNow=0;const BT_END=250,mix1=(a,b,t)=>a+(b-a)*t;
 window.backThrow=()=>{if(!BT&&girl.back)BT={t0:performance.now(),col:heldNow,from:[girl.x,.8,3]}};
 // the room behind you: a first version, to be filled later
@@ -1037,9 +1039,10 @@ draw=function(){
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
   // the classic lane is played from behind the bowler; once the ball is away the camera goes after it
-  // girl or boy, as that player chose; the one who threw stays until the reaction and the pin setting are over
+  // the character that player chose; the one who threw stays until the reaction and the pin setting are over
   if(frames)shownBy=state?.by;else if(!(pending||wind||follow||emoteWait||hold||BT))shownBy=state?.turn;
-  {const next=bowlers[(state?.players.find(p=>p.id===shownBy)?.g??$('gender').value)==='f'?'f':'m'];
+  state?.players.forEach(p=>bowler(charOf(p))); // ready before their turn comes
+  {const p=state?.players.find(p=>p.id===shownBy),next=p?bowler(charOf(p)):girl;
     if(next!==girl){girl=next;girl.reset()}}
   const withGirl=classic()&&girl.ready;window.girlOn=withGirl;
   third+=((withGirl&&!hold&&(!rolling||by>285)?1:0)-third)*.07;
