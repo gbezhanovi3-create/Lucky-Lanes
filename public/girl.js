@@ -178,7 +178,7 @@ window.GirlBowler=(gl,main,kind='girl')=>{
     const rl=leg(R,-1,0,lr),ll=leg(L,1,Math.PI,lf);
     let rd1=armDir(-1,th-swing*(held===null?1:.35),(held===null?.15:.23)+S.spread),rd2=armDir(-1,th+el-swing*(held===null?1:.35)+.18*A,(held===null?.08:.14)+S.spread*.6),
       leftArm=arm(L,1,mix(.04,1.42,left)+(wind||follow?.35*stride:0)+swing*(1-clamp(left)),mix(.16,.22,left)+.18*A+.22*A*Math.max(0,-sway),mix(.15,.42,left)+(wind||follow?.45*stride:0)+S.spread,mix(.08,.3,left)+S.spread*.6,breathe);
-    const a=e?Math.PI*k+(e.spin||0):gait.yaw*(faceBack?1:1-stride),ca=Math.cos(a),sa=Math.sin(a),hop=(e?.hop||0)*k,side=(e?.sway||0)*k;
+    const a=e?(roam?gait.yaw+Math.atan2(Math.sin(roam.face-gait.yaw),Math.cos(roam.face-gait.yaw))*k:Math.PI*k)+(e.spin||0):gait.yaw*(faceBack?1:1-stride),ca=Math.cos(a),sa=Math.sin(a),hop=(e?.hop||0)*k,side=(e?.sway||0)*k;
     const cl=Math.cos(lean),sl=Math.sin(lean),bend=(p,w)=>{if(!w)return p;const y=p[1],z=p[2];return[p[0],y*cl-z*sl,z*cl+y*sl]};
     const palmTurn=(dir,want)=>{const r=turn(sub(R.tip,R.el),dir),v1=r(PALM),v2=r(cross(AXIS,PALM));return Math.atan2(dot(want,v2),dot(want,v1))};
     const K=palmTurn(armDir(-1,.2,.15),[0,0,-1]); // palm back when hanging = palm down when reaching forward
