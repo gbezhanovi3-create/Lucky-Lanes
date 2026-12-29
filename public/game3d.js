@@ -1062,6 +1062,8 @@ draw=function(){
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
+  // walking up from the fun center: the same camera and bowler, still this far short of the lane
+  const hb=window.hallBack||0;if(hb){look=mul(look,T(0,0,-hb));E[2]+=hb}
   V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);applyTheme();gl.uniform3fv(U('fg'),TH.fog);gl.clearColor(...TH.sky,1);gl.clear(17664);
   {const[x0,y0]=shown[0];if(!low&&!beach())reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55],bch=beach();
@@ -1141,7 +1143,7 @@ draw=function(){
     if(wind||want!==null||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
     const mine=state?.turn===me;
     const gw=BT?(bt<48?48-bt:0):wind,gf=BT?(bt>=48&&bt<78?78-bt:0):follow;
-    const hand=girl.draw(V,{ballX:girlX,wind:gw,follow:gw?0:gf,want:BT?(bt<48?BT.col:null):want,spot:c=>rackSpot(c,mine),instant:!mine,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
+    const hand=girl.draw(V,{ballX:girlX,wind:gw,follow:gw?0:gf,want:BT?(bt<48?BT.col:null):want,spot:c=>rackSpot(c,mine),instant:!mine,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:(window.girlZ||0)+hb,ahead:hb>0});
     inHand=want!==null;
     window.girlBusy=girl.busy||!!BT;window.girlHas=girl.hasBall&&!girl.busy;
     window.girlBack=girl.back&&mine;if(!BT)heldNow=want;else if(bt<48)BT.from=[...hand];

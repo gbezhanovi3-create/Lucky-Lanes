@@ -23,6 +23,8 @@ button.on,button.big{background:linear-gradient(135deg,#e0317f,#7b3df0);border-c
 .game canvas{touch-action:none;max-width:100%;flex:1;min-height:0;object-fit:contain}
 .game.lanes{padding:0}.game iframe{width:100%;height:100%;border:0}
 .game .row{display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;max-width:480px}
+.game.preview{z-index:1;visibility:hidden;pointer-events:none}.game.preview iframe{pointer-events:none}.game.preview.show{visibility:visible}
+#stick,#emo{z-index:2}
 [hidden]{display:none!important}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="o"></canvas>
