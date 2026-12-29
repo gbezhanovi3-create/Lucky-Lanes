@@ -1,7 +1,6 @@
 // Lucky Lanes online server. No dependencies.
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const users=new Map(),rooms=new Map();
-const center=require('./center-server');
 // profiles (best score, coins, shop items): in Supabase when SUPABASE_URL and SUPABASE_SECRET_KEY are set, else in a JSON file
 const SB=(process.env.SUPABASE_URL||'').replace(/\/+$/,''),SECRET=process.env.SUPABASE_SECRET_KEY||'',PUBLIC=process.env.SUPABASE_PUBLISHABLE_KEY||'';
 const CLOUD=!!(SB&&SECRET);
@@ -229,7 +228,56 @@ function join(u,code,open,solo,rounds){
   if(r.players.length===1)arm(r);
   return r;
 }
+// the center: who is standing where. With a group code only friends see each other and may type;
+// without one it is public, where (as at the lanes) strangers get ready-made phrases only.
+const halls=new Map(),PHRASES=['გამარჯობა!','ვითამაშოთ?','მაგარია!','წამო ბილიარდზე','წამო დარტსზე','ნახვამდის'];
+function hallOf(code){
+  for(const[k,h]of halls){for(const[id,p]of h.people)if(Date.now()-p.seen>6000)h.people.delete(id);if(!h.people.size&&k!==code)halls.delete(k)}
+  if(!halls.has(code))halls.set(code,{people:new Map(),chat:[],seq:0,tables:new Map()});
+  return halls.get(code);
+}
+const groupCode=c=>String(c||'').trim().toUpperCase().replace(/[^0-9A-Zა-ჰ]/g,'').slice(0,8);
 const api={
+  hall({code,floor,x,z,ch,mood,after},u){
+    const c=groupCode(code),h=hallOf(c),f=[2,3,4].includes(floor)?floor:2;
+    const num=(v,a)=>Number.isFinite(v)?Math.max(-a,Math.min(a,v)):0;
+    const m=mood&&['joy','sad'].includes(mood.kind)?{kind:mood.kind,name:String(mood.name).slice(0,12),id:mood.id|0}:null;
+    h.people.set(u.id,{id:u.id,name:u.name,floor:f,x:num(x,40),z:num(z,40),ch:Object.values(CHARS).flat().includes(ch)?ch:'boy',mood:m,seen:Date.now()});
+    const all=[...h.people.values()],count={2:0,3:0,4:0};all.forEach(p=>count[p.floor]++);
+    return{me:u.id,private:!!c,phrases:PHRASES,count,seq:h.seq,people:all.filter(p=>p.floor===f&&p.id!==u.id).slice(0,12).map(({seen,...p})=>p),
+      chat:h.chat.filter(q=>q.floor===f&&q.seq>(after|0)),
+      waiting:[...h.tables].filter(([,t])=>t.seats.length===1&&t.seats[0].id!==u.id&&Date.now()-t.seats[0].seen<5000).map(([key,t])=>({key,name:t.seats[0].name}))};
+  },
+  // a table two phones play at: the first to sit waits, the second starts the match; moves are passed on in order
+  table({code,key,match,after,send,leave},u){
+    const h=hallOf(groupCode(code));
+    if(!/^(pool|darts)[0-2]$/.test(key||''))throw'No such table.';
+    let t=h.tables.get(key);
+    // a phone may sleep for a moment during a match; someone only waiting is let go sooner
+    if(t){t.seats.forEach(s=>{if(s.id===u.id)s.seen=Date.now()});if(t.seats.some(s=>Date.now()-s.seen>(t.seats.length<2?5000:30000))){h.tables.delete(key);t=null}}
+    const mine=t?t.seats.findIndex(s=>s.id===u.id):-1;
+    if(leave){if(mine>=0)h.tables.delete(key);return{}}
+    if(match&&(!t||t.match!==match||mine<0))return{gone:true};
+    if(!t){t={match:crypto.randomUUID().slice(0,8),seats:[],msgs:[],seq:0,last:{}};h.tables.set(key,t)}
+    let seat=mine;
+    if(seat<0){if(t.seats.length>1)throw'ეს მაგიდა დაკავებულია.';seat=t.seats.push({id:u.id,name:u.name,seen:Date.now()})-1}
+    for(const m of Array.isArray(send)?send.slice(0,8):[]){
+      if(!m||!['shot','state','hit','new'].includes(m.t)||(m.n|0)<=(t.last[u.id]||0))continue;
+      t.last[u.id]=m.n|0;t.msgs.push({...m,seq:++t.seq,by:u.id});
+    }
+    t.msgs=t.msgs.slice(-60);
+    return{match:t.match,seat,names:t.seats.map(s=>s.name),ack:t.last[u.id]||0,seq:t.seq,msgs:t.msgs.filter(m=>m.seq>(after|0)&&m.by!==u.id)};
+  },
+  hallSay({code,text,phrase},u){
+    const c=groupCode(code),h=hallOf(c),p=h.people.get(u.id);
+    if(!p)throw'Enter the center first.';
+    const t=c?String(text||PHRASES[phrase]||'').trim().slice(0,120):PHRASES[phrase];
+    if(!t)throw'In the public center use the ready-made phrases.';
+    if(Date.now()-(u.said||0)<700)throw'Slow down a little.';
+    u.said=Date.now();
+    h.chat=[...h.chat,{seq:++h.seq,floor:p.floor,by:u.id,name:u.name,text:t}].slice(-40);
+    return{};
+  },
   // the screen has finished showing the last ball: the computer throws 2 seconds from now
   ready(d,u){
     const r=rooms.get(u.room),p=r?.players[r.turn];
@@ -346,7 +394,6 @@ const api={
     return{};
   }
 };
-Object.assign(api,center.api);
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://x');
   if(url.pathname==='/events'){
@@ -358,15 +405,10 @@ const server=http.createServer((req,res)=>{
     req.on('close',()=>{if(u.res===res){u.res=null;setTimeout(()=>{if(!u.res)leave(u)},300000)}});
     return;
   }
-  if(url.pathname==='/center/events'){
-    const u=users.get(url.searchParams.get('token'));
-    if(!u||!u.floor&&u.floor!==0){res.writeHead(404);return res.end()}
-    return center.events(u,req,res);
-  }
   const fn=url.pathname.slice(5);
   if(req.method==='POST'&&url.pathname.startsWith('/api/')&&Object.hasOwn(api,fn)){
     let body='';
-    req.on('data',d=>{body+=d;if(body.length>(fn==='login'?10000:fn==='cSignal'?30000:2000))req.destroy()});
+    req.on('data',d=>{body+=d;if(body.length>(fn==='login'?10000:2000))req.destroy()});
     req.on('end',async()=>{
       let code=200,out;
       try{
@@ -395,7 +437,7 @@ const server=http.createServer((req,res)=>{
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
     res.writeHead(200,{'Content-Type':pic[2]==='jpg'?'image/jpeg':'image/webp','Cache-Control':'public, max-age=604800'});return fs.createReadStream(file).pipe(res);
   }
-  const files={'/sw.js':'text/javascript; charset=utf-8','/loading.html':'text/html; charset=utf-8','/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/girl2.glb':'model/gltf-binary','/girl3.glb':'model/gltf-binary','/boy.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/auth.js':'text/javascript','/center.js':'text/javascript; charset=utf-8','/center-games.js':'text/javascript; charset=utf-8','/center-voice.js':'text/javascript; charset=utf-8','/.well-known/assetlinks.json':'application/json'};
+  const files={'/center.html':'text/html; charset=utf-8','/center.js':'text/javascript; charset=utf-8','/darts.js':'text/javascript; charset=utf-8','/pool.js':'text/javascript; charset=utf-8','/sw.js':'text/javascript; charset=utf-8','/loading.html':'text/html; charset=utf-8','/emotions.js':'text/javascript; charset=utf-8','/girl.js':'text/javascript; charset=utf-8','/girl.glb':'model/gltf-binary','/girl2.glb':'model/gltf-binary','/girl3.glb':'model/gltf-binary','/boy.glb':'model/gltf-binary','/manifest.json':'application/manifest+json','/icon-192.png':'image/png','/icon-512.png':'image/png','/icon-mask-192.png':'image/png','/icon-mask-512.png':'image/png','/privacy.html':'text/html; charset=utf-8','/style.css':'text/css','/game.js':'text/javascript','/game3d.js':'text/javascript','/beach.js':'text/javascript','/cat.js':'text/javascript','/lemur.js':'text/javascript','/lemuri.glb':'model/gltf-binary','/emotes.js':'text/javascript','/extras.js':'text/javascript','/auth.js':'text/javascript','/.well-known/assetlinks.json':'application/json'};
   if(Object.hasOwn(files,url.pathname)){
     const file=path.join(__dirname,'public',path.basename(url.pathname));
     if(!fs.existsSync(file)){res.writeHead(404);return res.end()}
