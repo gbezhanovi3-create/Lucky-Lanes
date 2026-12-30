@@ -11,10 +11,13 @@ const BOWLERS={ // size: height in lane units; spread: how far the arms hang cle
     joints:{sh:[.122,.255,-.012],el:[.172,.135,.004],wr:[.228,.015,.035],tip:[.264,-.055,.065],hip:[.062,-.06,-.005],kn:[.069,-.24,-.008],an:[.078,-.432,-.043]}}};
 window.GirlBowler=(gl,main,kind='girl')=>{
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
-  gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute vec2 u;uniform mat4 V;varying vec3 N;varying vec2 U;void main(){U=u;N=n;gl_Position=V*vec4(p,1.);}`));
-  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D t;varying vec3 N;varying vec2 U;
-  void main(){vec3 n=normalize(N);float d=max(dot(n,normalize(vec3(.25,.7,.65))),0.);
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute vec2 u;uniform mat4 V;varying vec3 N;varying vec2 U;varying float Y;void main(){U=u;N=n;Y=p.y;gl_Position=V*vec4(p,1.);}`));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D t;uniform vec3 shirt,hair;uniform float shade;varying vec3 N;varying vec2 U;varying float Y;
+  void main(){if(shade>0.){gl_FragColor=vec4(.05,.02,.01,shade);return;}vec3 n=normalize(N);float d=max(dot(n,normalize(vec3(.25,.7,.65))),0.);
   vec3 c=texture2D(t,U).rgb;c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08);
+  float l=dot(c,vec3(.3,.59,.11));
+  if(dot(shirt,shirt)>0.&&c.g>c.r*1.12&&c.g>=c.b*.98)c=shirt*(l*2.2+.12);
+  if(dot(hair,hair)>0.&&Y>2.85&&l<.36&&c.r>=c.b)c=hair*(l*2.4+.15);
   vec3 rim=vec3(1.,.2,.7)*pow(max(-n.x,0.),3.)*.22+vec3(.15,.8,1.)*pow(max(n.x,0.),3.)*.2;
   rim*=clamp((length(N)-.6)*2.5,.15,1.);
   gl_FragColor=vec4(c*(.66+.5*d)+rim,1.);}`));
@@ -92,7 +95,22 @@ window.GirlBowler=(gl,main,kind='girl')=>{
     [[pb,placed,3],[nb,norm,3],[ub,null,2]].forEach(([buf,data,n],i)=>{gl.bindBuffer(gl.ARRAY_BUFFER,buf);if(data&&fresh)gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,0,0)});
     const bound=gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.drawElements(gl.TRIANGLES,I.length,gl.UNSIGNED_SHORT,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bound);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.drawElements(gl.TRIANGLES,I.length,gl.UNSIGNED_SHORT,0);
+    // the shadow: the same posed body once more, pressed flat onto the floor away from the lamps
+    const uS=gl.getUniformLocation(pr,'shade'),F=new Float32Array(16);
+    // three faint copies a hair apart give the edge a soft falloff
+    [[0,0,.2],[.03,.02,.11],[-.03,-.02,.11]].forEach(([dx,dz,alpha],k)=>{
+      F.set(V);const y=.016+k*.001;
+      for(let i=0;i<4;i++){F[4+i]=V[i]*.45-V[8+i]*.55+V[4+i]*.002;F[12+i]=V[i]*dx+V[4+i]*y+V[8+i]*dz+V[12+i]}
+      gl.uniformMatrix4fv(uV,false,F);gl.uniform1f(uS,alpha);
+      // depth first, then colour only the top layer, so overlapping limbs do not darken twice
+      gl.colorMask(false,false,false,false);gl.drawElements(gl.TRIANGLES,I.length,gl.UNSIGNED_SHORT,0);gl.colorMask(true,true,true,true);
+      gl.enable(gl.BLEND);gl.blendFuncSeparate(770,771,0,1);gl.depthFunc(gl.EQUAL);
+      gl.drawElements(gl.TRIANGLES,I.length,gl.UNSIGNED_SHORT,0);
+      gl.depthFunc(gl.LESS);gl.disable(gl.BLEND);
+    });
+    gl.uniform1f(uS,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bound);
     gl.disableVertexAttribArray(2);gl.useProgram(main);gl.bindTexture(gl.TEXTURE_2D,was);
   }
   // wind: 48..1 while the arm swings, follow: 30..1 after the release.
@@ -253,6 +271,6 @@ window.GirlBowler=(gl,main,kind='girl')=>{
   }
   // the other character has bowled in between: start again from the spot, with empty hands
   const reset=()=>{held=null;trip=null;pos.x=null;carry=grip=twist=pull=left=leftV=waveT=still=0;faceBack=false;last=0;cache.key=null};
-  const api={draw,reset,back:false,keep:c=>{held=c;trip=null},holes:[],face:null,hand:null,busy:false,x:0,get ready(){return ready}};
+  const api={draw,reset,dress:(s,h)=>{gl.useProgram(pr);gl.uniform3f(gl.getUniformLocation(pr,'shirt'),...s);gl.uniform3f(gl.getUniformLocation(pr,'hair'),...h);gl.useProgram(main)},back:false,keep:c=>{held=c;trip=null},holes:[],face:null,hand:null,busy:false,x:0,get ready(){return ready}};
   return api;
 };

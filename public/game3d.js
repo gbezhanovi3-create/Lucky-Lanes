@@ -358,7 +358,7 @@ function glow(me,M,c,m,al){
 function rackHud(){
   const {state,mask}=rackApi,on=i=>mask>>i&1;let n=0;for(let i=0;i<10;i++)n+=on(i);
   g.save();g.textAlign='center';g.textBaseline='middle';
-  g.save();g.translate(133,71);g.scale(57/484,22/180);g.translate(-14,-46);
+  g.save();g.translate(4,316);g.scale(48/484,19/180);g.translate(-14,-46);
   g.strokeStyle='#2fe6ff';g.lineWidth=9;g.strokeRect(14,46,484,180);
   // bright colours with a dark outline, so the count and pins read clearly over the sign
   g.textBaseline='alphabetic';g.lineJoin='round';g.strokeStyle='#05020f';
@@ -586,9 +586,9 @@ function laneTexture(){
   // one board at a time: tone, flowing grain, figure and end joints
   const board=(i,y0,y1,maple)=>{const x=i*bw,tone=rnd();
     q.save();q.beginPath();q.rect(x,y0,bw+.5,y1-y0);q.clip();
-    q.fillStyle=maple?`hsl(${32+tone*5},${50+rnd()*10}%,${57+tone*11}%)`:`hsl(${27+tone*6},${52+rnd()*10}%,${47+tone*10}%)`;q.fillRect(x,y0,bw+1,y1-y0);
+    q.fillStyle=maple?`hsl(${31+tone*6},${48+rnd()*14}%,${50+tone*20}%)`:`hsl(${25+tone*8},${50+rnd()*14}%,${40+tone*18}%)`;q.fillRect(x,y0,bw+1,y1-y0);
     const sh=q.createLinearGradient(x,0,x+bw,0);sh.addColorStop(0,'#3a1c060f');sh.addColorStop(.5,'#fff0c814');sh.addColorStop(1,'#3a1c0612');q.fillStyle=sh;q.fillRect(x,y0,bw,y1-y0);
-    const ph=rnd()*9,fq=.004+rnd()*.008,amp=.4+rnd()*(maple?1.2:2.4),lines=maple?11:17;
+    const ph=rnd()*9,fq=.004+rnd()*.008,amp=.2+rnd()*(maple?.6:1.1),lines=maple?11:17;
     for(let k=0;k<lines;k++){const gx=x+(k+rnd())*bw/lines,light=rnd()<.28;
       q.strokeStyle=light?`rgba(255,228,178,${.08+rnd()*.14})`:`rgba(${maple?'132,76,30':'104,50,14'},${.07+rnd()*(maple?.17:.27)})`;q.lineWidth=.25+rnd()*(maple?.7:1.1);
       q.beginPath();for(let y=y0;y<=y1+14;y+=14){const px=gx+Math.sin(y*fq+ph)*amp+Math.sin(y*fq*3.7+k)*.35;y===y0?q.moveTo(px,y):q.lineTo(px,y)}q.stroke()}
@@ -600,6 +600,8 @@ function laneTexture(){
     board(i,deck,H,true);
     q.fillStyle='#45210750';q.fillRect(i*bw,0,.65,H);q.fillStyle='#fff0c826';q.fillRect(i*bw+.65,0,.5,H)}
   q.fillStyle='#3b1b0c70';q.fillRect(0,deck,W,1.2);
+  const oil=q.createLinearGradient(0,0,W,0);for(const[at,c]of[[0,'#1a0a0240'],[.18,'#0000'],[.4,'#fff4d820'],[.5,'#fff8e438'],[.6,'#fff4d820'],[.82,'#0000'],[1,'#1a0a0240']])oil.addColorStop(at,c);
+  q.fillStyle=oil;q.fillRect(0,0,W,H);
   // scuffs on the pin deck
   for(let k=0;k<220;k++){const x=X((rnd()-.5)*3.6),y=Z(wz(28)+.5-rnd()*3);q.strokeStyle=`rgba(45,28,20,${.05+rnd()*.16})`;q.lineWidth=.5+rnd()*1.6;q.beginPath();q.moveTo(x,y);q.lineTo(x+(rnd()-.5)*14,y-rnd()*26);q.stroke()}
   const inlay=(draw)=>{q.save();q.translate(0,1.5);q.fillStyle='#ffe8b866';draw();q.restore();q.fillStyle='#3b1b0ce0';draw()};
@@ -706,7 +708,7 @@ function reflections(mineBall){
   for(let i=-1;i<2;i++)box(i*6.2,.015-MASK_Y,MASK_Z,5.7,.04,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3);
   // two slightly shifted copies soften the image, as worn lacquer does
   for(const dx of low?[0]:[-.014,.014]){
-    gl.depthMask(false);gl.uniform1f(uAl,low?.26:.155);
+    gl.depthMask(false);gl.uniform1f(uAl,low?.34:.23);
     const flip=(o,b)=>{if(b.gone||b.h<-.1||Math.abs(Math.sin(b.t))>.8)return;put(PINM,mul(M1,pinM(o+dx,b,classic()?b.up||0:0)),[1,1,1],b.hit?5:2)};
     if(!hold||classic()&&hold<=100)mine.forEach(b=>flip(0,b));
     for(const l of NBS){if(l.k===null||classic()&&(!l.k||l.k>100))l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92&&!(classic()&&wz(l.b.y)>BZ))ball(l.o+wx(l.b.x)+dx,0,wz(l.b.y),hex(COLORS[l.col]||[45,95,200]))}
@@ -814,6 +816,8 @@ function ceiling(){
   // side banners, pennants and a row of running lights
   for(const x of[-11,-8.6,8.6,11]){const c=C[Math.abs(Math.round(x))%4];box(x,6.3,z,1.7,2.2,.08,c.map(v=>v*.45),3);box(x,6.3,z+.07,.8,.8,.04,c,3)}
   for(let i=0;i<32;i++){const x=-15.5+i,on=((i+(clock>>3))%4)<2;box(x,5.05,z+.1,.16,.16,.08,C[i%4].map(v=>on?v:v*.35),3);box(x,7.9-.12*Math.sin(i*.8),z+.2,.5,.34,.04,C[(i+1)%4],3)}
+  const deck=wz(SPOTS.reduce((t,p)=>t+p[1],0)/SPOTS.length);
+  for(let i=-2;i<3;i++)for(const[r,a]of[[2,.16],[1.2,.2]])glow(DISC,mul(T(i*6.2,.012,deck),S(r,1,r)),[1,.95,.8],8,a);
   // beams and hanging lamps of the roof
   for(let q=END+3;q<-6;q+=5){box(0,8.4,q,32,.18,.3,[.2,.18,.34],0);
     for(const x of[-9.3,-3.1,3.1,9.3]){box(x,8,q,.05,.7,.05,[.5,.52,.6],0);box(x,7.62,q,.7,.14,.5,[.14,.12,.26],0);box(x,7.53,q,.5,.05,.34,[1,.93,.72],3)}}
@@ -1062,7 +1066,7 @@ draw=function(){
     if(next!==girl){girl=next;girl.reset()}}
   const withGirl=classic()&&girl.ready;window.girlOn=withGirl;
   third+=((withGirl&&!hold&&(!rolling||by>285)?1:0)-third)*.07;
-  if(third>.001&&look===view){const gx=girl.ready?girl.x*.8:wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.5*third;E[2]+=(5.9-camZ)*third;
+  if(third>.001&&look===view){const gx=girl.ready?girl.x*.8:wx(girlX);E[0]+=(gx*.55-E[0])*third;E[1]+=1.85*third;E[2]+=(5.9-camZ)*third;
     look=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],T(-E[0],-E[1],-E[2]))}
   // classic lane: after a strike or a gutter ball the camera closes in on the bowler's face
   // throwing behind you: its own little animation, and the camera swings round to see it
