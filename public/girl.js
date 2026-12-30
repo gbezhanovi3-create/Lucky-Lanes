@@ -116,10 +116,10 @@ window.GirlBowler=(gl,main,kind='girl')=>{
   // wind: 48..1 while the arm swings, follow: 30..1 after the release.
   // want: the colour she should be holding (null: none). spot(c): where that ball sits on the return rack.
   const gait={phase:0,amp:0,dir:1,yaw:0},pos={x:null,z:0,vx:0,vz:0};
-  let faceBack=false,waveT=0,still=0,hairX=0,hairZ=0,hairVX=0,hairVZ=0,carry=0,twist=0,grip=0,pull=0,left=0,leftV=0,last=0,held=null,trip=null;
+  let heading=0,faceBack=false,waveT=0,still=0,hairX=0,hairZ=0,hairVX=0,hairVZ=0,carry=0,twist=0,grip=0,pull=0,left=0,leftV=0,last=0,held=null,trip=null;
   const rot=(a,p,o)=>{const c=Math.cos(a),s=Math.sin(a),y=p[1]-o[1],z=p[2]-o[2];return[p[0],o[1]+y*c+z*s,o[2]+z*c-y*s]};
   const lerp3=(a,b,t)=>unit([mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]);
-  function draw(V,{ballX,wind,follow,want=null,spot,instant=false,mood,k=0,time=0,now=0,oz=0,aim=false,draw:drawn=0,roam=null}){ // roam: {x,z} to stroll freely (the center's rooms)
+  function draw(V,{ballX,wind,follow,want=null,spot,instant=false,mood,k=0,time=0,now=0,oz=0,aim=false,draw:drawn=0,roam=null,joy=null,ready=false}){ // roam: {x,z} to stroll freely (the center's rooms)
     const ms=performance.now(),dt=Math.min(.05,Math.max(.001,(ms-last)/1000)),fresh=ms-last>400;last=ms;
     const e=mood?mood.pose(time):null,home=roam?{x:roam.x,z:roam.z}:{x:(ballX-100)/40-.55,z:wind&&!faceBack?mix(2.25,1.3,sm(1-wind/48,0,1))+oz*wind/48:(follow&&!faceBack)||mood?1.3:2.25+oz};
     if(instant||mood||trip)faceBack=false;
@@ -150,12 +150,17 @@ window.GirlBowler=(gl,main,kind='girl')=>{
     const speed=Math.hypot(pos.vx,pos.vz),moving=!wind&&!follow&&!mood&&speed>.05;
     gait.amp+=((moving?Math.min(1,.5+speed*.35):0)-gait.amp)*(1-Math.exp(-dt*(moving?10:7)));
     if(gait.amp<.01&&!moving)gait.amp=0;
-    // she turns the way she is going; coming back with the joystick she turns round, faces you and walks forward
-    let yaw=0;
-    if(trip&&trip.step!=='walk'&&ball)yaw=Math.atan2(-(ball[0]-pos.x),-(ball[2]-pos.z))+.35;
-    else if(roam){faceBack=false;yaw=moving?Math.atan2(-pos.vx,-pos.vz):gait.yaw;gait.dir=1}
-    else if(moving){const back=pos.vz>Math.abs(pos.vx)*.6&&!trip;gait.dir=1;yaw=Math.atan2(-pos.vx,-pos.vz);if(!trip){if(back)faceBack=true;else if(pos.vz<-.15)faceBack=false;if(!faceBack)yaw=clamp(yaw,-1.15,1.15)}}
-    else if(faceBack)yaw=Math.PI; // she stays turned to you until you walk her forward again
+    // walking with the joystick she turns that way and stays so; after picking up a ball she faces the lane
+    let yaw=0;gait.dir=1;
+    if(trip&&trip.step!=='walk'&&ball){yaw=Math.atan2(-(ball[0]-pos.x),-(ball[2]-pos.z))+.35;heading=0}
+    else if(roam){faceBack=false;yaw=moving?Math.atan2(-pos.vx,-pos.vz):gait.yaw}
+    else if(trip){heading=0;
+      if(moving){if(trip.goal==='home')gait.dir=pos.vz>.05?-1:1;else yaw=Math.atan2(-pos.vx,-pos.vz)}}
+    else{
+      if(wind||follow||mood||instant||fresh)heading=faceBack&&wind?Math.PI:0;
+      else if(joy)heading=Math.atan2(-joy[0],-joy[1]);
+      else if(ready&&!faceBack)heading=0; // aiming: turn back to the lane
+      yaw=heading;faceBack=Math.cos(heading)<-.8}
     {let d=yaw-gait.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));gait.yaw+=d*(1-Math.exp(-dt*9))}
     if(gait.amp)gait.phase+=dt*clamp(speed*4,5.5,10)*gait.dir;
     // the arm with the ball follows the finger; the free arm swings forward with a little weight of its own
@@ -270,7 +275,7 @@ window.GirlBowler=(gl,main,kind='girl')=>{
     cache.key=key;return cache.hand=world(tilt(rightArm[1](ballNow),1));
   }
   // the other character has bowled in between: start again from the spot, with empty hands
-  const reset=()=>{held=null;trip=null;pos.x=null;carry=grip=twist=pull=left=leftV=waveT=still=0;faceBack=false;last=0;cache.key=null};
+  const reset=()=>{held=null;trip=null;pos.x=null;carry=grip=twist=pull=left=leftV=waveT=still=heading=0;faceBack=false;last=0;cache.key=null};
   const api={draw,reset,dress:(s,h)=>{gl.useProgram(pr);gl.uniform3f(gl.getUniformLocation(pr,'shirt'),...s);gl.uniform3f(gl.getUniformLocation(pr,'hair'),...h);gl.useProgram(main)},back:false,keep:c=>{held=c;trip=null},holes:[],face:null,hand:null,busy:false,x:0,get ready(){return ready}};
   return api;
 };

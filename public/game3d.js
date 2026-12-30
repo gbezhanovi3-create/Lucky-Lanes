@@ -256,7 +256,7 @@ const body=(i,up=true)=>({x:SPOTS[i][0],y:SPOTS[i][1],vx:0,vy:0,t:0,w:0,dx:0,dy:
 function pinPos(b){
   const a=Math.sin(b.t)*b.dx/(Math.hypot(b.dx,b.dy)||1),lim=2.44-.18;
   const x=Math.max(-lim-Math.min(-.4*a,.6*a),Math.min(lim-Math.max(-.4*a,.6*a),wx(b.x)+b.ox));
-  return{x,z:Math.max(END-(classic()?.45:.6),wz(b.y)+b.oz-b.back),low:(Math.abs(x)>2.1?Math.min(.12,b.back*.4):0)+b.drop};
+  return{x,z:Math.max(END-(classic()?.45:.6),wz(b.y)+b.oz-b.back),low:(b.sink||0)+b.drop};
 }
 // faint outline marking the place of a pin that is still standing
 const ring=(o,i)=>glow(DISC,mul(T(o+wx(SPOTS[i][0]),.006,wz(SPOTS[i][1])),S(.21,1,.21)),[1,.97,.85],7,.75);
@@ -282,7 +282,7 @@ function step(b,n){
     const l=Math.hypot(b.dx,b.dy)||1,ux=-b.dy/l,uz=b.dx/l,mx=px-b.px,mz=pz-b.pz,move=mx*ux+mz*uz;
     let coast=0;
     if(Math.hypot(mx,mz)>.004*n)b.rs+=(Math.max(-.06,Math.min(.06,move/n))-b.rs)*Math.min(1,.25*n); // still being pushed
-    else{b.rs*=Math.pow(.978,n);coast=b.rs*n;b.ox+=ux*coast;b.oz+=uz*coast;
+    else{b.rs*=Math.pow(.93,n);coast=b.rs*n;b.ox+=ux*coast;b.oz+=uz*coast;
       if(Math.abs(wx(b.x)+b.ox)>2.05&&(wx(b.x)+b.ox)*ux*b.rs>0)b.rs*=-.45;
       // thick belly, thin neck: it rolls in an arc
       const a=-coast*1.1,c=Math.cos(a),s=Math.sin(a),x=b.dx;b.dx=x*c-b.dy*s;b.dy=x*s+b.dy*c}
@@ -294,24 +294,30 @@ function step(b,n){
   if(!b.mark&&Math.abs(Math.sin(b.t))>.99&&b.h<=0&&b.y>-92)b.mark={x:b.x,y:b.y,a:Math.atan2(b.dy,b.dx)+.5};
   if(b.y<(classic()?-92:-95)){b.p+=(classic()?.006:.004)*n;b.h-=b.p*n;if(classic())b.t+=.04*n}
   // a fallen pin that reaches the side channel slides back along the wall and drops into the pit
-  else if(b.h<=0&&Math.abs(wx(b.x))>1.95&&Math.abs(Math.sin(b.t))>.8){
-    b.bv=Math.min(.09,b.bv+.0025*n);b.back+=b.bv*n;
+  else if(b.h<=0&&Math.abs(wx(b.x)+b.ox)>1.95&&Math.abs(Math.sin(b.t))>.8){
+    b.sink=Math.min(.22,(b.sink||0)+.025*n); // off the boards: down into the channel
+    b.bv=Math.min(.15,b.bv+.007*n);b.back+=b.bv*n;
     if(wz(b.y)-b.back<END){b.drop+=b.bv*n;if(b.drop>1.6)b.gone=true}
   }
 }
 // keeps fallen pins from passing through each other (visual only, the score is the server's)
 function separate(list){
   if(!classic())return;
-  const seg=list.filter(b=>!b.gone&&b.h>-.3).map(b=>{const q=pinPos(b),l=Math.hypot(b.dx,b.dy)||1,s=Math.sin(b.t),c=Math.cos(b.t);
-    return{b,p:[-2,-1,0,1,2].map(k=>[q.x+s*b.dx/l*k*.15,.4*Math.abs(c)+.13*Math.abs(s)+b.h+c*k*.15,q.z+s*b.dy/l*k*.15])}});
-  for(let i=0;i<seg.length;i++)for(let j=i+1;j<seg.length;j++){
-    const A=seg[i],B=seg[j];if(!A.b.hit&&!B.b.hit)continue;
-    let d=.25,dx=0,dz=0;
-    for(const u of A.p)for(const v of B.p){const m=Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2]);if(m<d){d=m;dx=v[0]-u[0];dz=v[2]-u[2]}}
-    if(d>=.25)continue;
-    const l=Math.hypot(dx,dz)||1,push=(.25-d)*.5/(A.b.hit&&B.b.hit?2:1);
-    if(A.b.hit){A.b.ox-=dx/l*push;A.b.oz-=dz/l*push}
-    if(B.b.hit){B.b.ox+=dx/l*push;B.b.oz+=dz/l*push}
+  // a few passes, so a heap comes apart instead of merging
+  for(let pass=0;pass<3;pass++){
+    const seg=list.filter(b=>!b.gone&&b.h>-.3).map(b=>{const q=pinPos(b),l=Math.hypot(b.dx,b.dy)||1,s=Math.sin(b.t),c=Math.cos(b.t);
+      return{b,side:Math.abs(q.x)>1.95,p:[-2,-1,0,1,2].map(k=>[q.x+s*b.dx/l*k*.15,.4*Math.abs(c)+.13*Math.abs(s)+b.h-q.low+c*k*.15,q.z+s*b.dy/l*k*.15])}});
+    for(let i=0;i<seg.length;i++)for(let j=i+1;j<seg.length;j++){
+      const A=seg[i],B=seg[j];if(!A.b.hit&&!B.b.hit)continue;
+      let d=.29,dx=0,dz=0;
+      for(const u of A.p)for(const v of B.p){const m=Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2]);if(m<d){d=m;dx=v[0]-u[0];dz=v[2]-u[2]}}
+      if(d>=.29)continue;
+      if(A.side&&B.side){dx=0;dz=dz||1} // in the channel there is only room to move along it
+      const l=Math.hypot(dx,dz);if(!l){dx=1}
+      const push=(.29-d)*.6/(A.b.hit&&B.b.hit?2:1),ux=dx/(l||1),uz=dz/(l||1);
+      if(A.b.hit){A.b.ox-=ux*push;A.b.oz-=uz*push}
+      if(B.b.hit){B.b.ox+=ux*push;B.b.oz+=uz*push}
+    }
   }
 }
 // paint chips and wood flecks knocked off at the moment of contact
@@ -699,11 +705,15 @@ const lemur=window.LemurSweeper(gl,pr);
 gl.uniform1f(U('END_Z'),END);gl.uniform1f(U('LEN_Z'),LEN);
 const BX=window.BeachMap({lemur:(k,dust)=>lemur.draw(k,V,clock,dust),gl,glow,main:pr,cam:()=>V,put,box,bar,mesh,decal,BALL,CYL,CONE,DISC,BOX,PINM,GUTTER,mul,T,S,R,RY,wx,wz,END,SPOTS,body,drawPin,pinPos,ease,sandTex:laneTex,get low(){return low}});
 // mirror image of pins, balls and the lit edge of the masking panel, clipped to the wood
-function reflections(mineBall){
+function reflections(mineBall,rest){
   gl.enable(2960);gl.stencilFunc(519,1,255);gl.stencilOp(7680,7680,7681);floors();
   gl.clear(256);gl.stencilFunc(514,1,255);gl.stencilOp(7680,7680,7680);
   gl.enable(3042);gl.blendFuncSeparate(770,771,0,1);gl.uniform1f(uRefl,1);
-  const M1=S(1,-1,1),ball=(x,y,z,c)=>put(BALL,mul(T(x,-.31,z),S(.31,.31,.31)),c,4);
+  const M1=S(1,-1,1);
+  // the mirrored ball has the same pattern, finger holes and turn as the real one, so it rolls with it
+  const ball=(x,z,col,y,hk)=>{const r=.31,M=mul(M1,mul(T(x,r,z),mul(RY(clock*.2*hk),R(.94,.34,-(wz(350)-wz(y))/r))));
+    put(BALL,mul(M,S(r,r,r)),COLORS[col]?hex(COLORS[col]):[.17,.37,.78],10+(col||0));
+    for(const[a,b]of[[-.2,.95],[.2,.95],[0,.7]])put(BALL,mul(M,mul(T(a*r,b*r*.93,(1-b)*r*1.5),S(.04,.04,.04))),[.02,.02,.03],3)};
   gl.uniform1f(uAl,.2);
   for(let i=-1;i<2;i++)box(i*6.2,.015-MASK_Y,MASK_Z,5.7,.04,.07,TH.trim?TH.trim[(i+2)%2]:[1,.86,.62],3);
   // two slightly shifted copies soften the image, as worn lacquer does
@@ -711,8 +721,8 @@ function reflections(mineBall){
     gl.depthMask(false);gl.uniform1f(uAl,low?.34:.23);
     const flip=(o,b)=>{if(b.gone||b.h<-.1||Math.abs(Math.sin(b.t))>.8)return;put(PINM,mul(M1,pinM(o+dx,b,classic()?b.up||0:0)),[1,1,1],b.hit?5:2)};
     if(!hold||classic()&&hold<=100)mine.forEach(b=>flip(0,b));
-    for(const l of NBS){if(l.k===null||classic()&&(!l.k||l.k>100))l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92&&!(classic()&&wz(l.b.y)>BZ))ball(l.o+wx(l.b.x)+dx,0,wz(l.b.y),hex(COLORS[l.col]||[45,95,200]))}
-    if(mineBall)ball(wx(mineBall[0])+dx,0,wz(mineBall[1]),hex(mineBall[2]||[45,95,200]));
+    for(const l of NBS){if(l.k===null||classic()&&(!l.k||l.k>100))l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92&&!(classic()&&wz(l.b.y)>BZ))ball(l.o+wx(l.b.x)+dx,wz(l.b.y),l.col,l.b.y,0)}
+    if(mineBall)ball(wx(mineBall[0])+dx,wz(mineBall[1]),mineBall[2],mineBall[1],rest?0:hookNow());
   }
   gl.depthMask(true);gl.disable(3042);gl.disable(2960);gl.uniform1f(uAl,1);gl.uniform1f(uRefl,0);
   gl.clear(256);gl.colorMask(false,false,false,false);floors();gl.colorMask(true,true,true,true);
@@ -1083,7 +1093,7 @@ draw=function(){
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
   V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);applyTheme();gl.uniform3fv(U('fg'),TH.fog);gl.clearColor(...TH.sky,1);gl.clear(17664);
-  {const[x0,y0]=shown[0];if(!low&&!beach())reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
+  {const[x0,y0]=shown[0];if(!low&&!beach())reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,ballColor(who())]:null,!rolling)}
   const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55],bch=beach();
   if(bch){ // one lane on the sand, with its own scenery
     BX.scenery(clock);box(0,-.27,mid,4,.5,len,[.86,.69,.43],26);BX.hut(clock);
@@ -1160,11 +1170,12 @@ draw=function(){
     if(wind||want!==null||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
     const mine=state?.turn===me;
     const gw=BT?(bt<48?48-bt:0):wind,gf=BT?(bt>=48&&bt<78?78-bt:0):follow;
-    const hand=girl.draw(V,{ballX:girlX,wind:gw,follow:gw?0:gf,want:BT?(bt<48?BT.col:null):want,spot:c=>rackSpot(c,mine),instant:!mine,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
+    const hand=girl.draw(V,{ballX:girlX,wind:gw,follow:gw?0:gf,want:BT?(bt<48?BT.col:null):want,spot:c=>rackSpot(c,mine),instant:!mine,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0,joy:mine?window.joy:null,ready:phase==='ang'});
     inHand=want!==null;
     window.girlBusy=girl.busy||!!BT;window.girlHas=girl.hasBall&&!girl.busy;
     window.girlBack=girl.back&&mine;if(!BT)heldNow=want;else if(bt<48)BT.from=[...hand];
     if(girl.hasBall){const id=girl.hand;
+      decal(hand[0]+.45*hand[1],hand[2]-.55*hand[1],0,.33,.35,.5); // shadow of the ball in the hand, cast the same way as the bowler's
       put(BALL,mul(T(...hand),S(.3,.3,.3)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0));
       for(const h of girl.holes)put(BALL,mul(T(...hand.map((v,i)=>v+(h[i]-v)*.89)),S(.036,.036,.036)),[.015,.015,.02],3);
       const w=V[3]*hand[0]+V[7]*hand[1]+V[11]*hand[2]+V[15];
@@ -1235,10 +1246,11 @@ draw=function(){
   pad.style.cssText='position:fixed;width:92px;height:92px;border-radius:50%;background:#0d0a2488;border:2px solid #00f0ffaa;touch-action:none;z-index:4;display:none';
   knob.style.cssText='position:absolute;left:25px;top:25px;width:38px;height:38px;border-radius:50%;background:#ff3fc8cc;border:2px solid #fff';
   pad.append(knob);document.body.append(pad);
-  const move=e=>{const r=pad.getBoundingClientRect();let X=(e.clientX-r.left-46)/32,Y=(e.clientY-r.top-46)/32;const d=Math.max(1,Math.hypot(X,Y));jx=X/d;jy=Y/d;knob.style.transform=`translate(${jx*26}px,${jy*26}px)`};
-  const stop=()=>{id=null;jx=jy=0;knob.style.transform=''};
+  const move=e=>{const r=pad.getBoundingClientRect();let X=(e.clientX-r.left-46)/32,Y=(e.clientY-r.top-46)/32;const d=Math.max(1,Math.hypot(X,Y));jx=X/d;jy=Y/d;window.joy=Math.hypot(jx,jy)>.2?[jx,jy]:null;knob.style.transform=`translate(${jx*26}px,${jy*26}px)`};
+  const stop=()=>{id=null;jx=jy=0;window.joy=null;knob.style.transform=''};
   pad.onpointerdown=e=>{e.preventDefault();e.stopPropagation();id=e.pointerId;try{pad.setPointerCapture(id)}catch{}
     if(phase==='idle'){phase='pos';t=0;hold=party=0;reset();drop=0}
+    if(phase==='ang'){phase='pos';a=0;render()} // taking the stick again unlocks the aim
     if(phase==='pos')window.manual=true;
     move(e)};
   pad.onpointermove=e=>{if(e.pointerId===id)move(e)};pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=stop;
