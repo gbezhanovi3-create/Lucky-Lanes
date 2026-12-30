@@ -709,7 +709,7 @@ function reflections(mineBall){
     gl.depthMask(false);gl.uniform1f(uAl,low?.26:.155);
     const flip=(o,b)=>{if(b.gone||b.h<-.1||Math.abs(Math.sin(b.t))>.8)return;put(PINM,mul(M1,pinM(o+dx,b,classic()?b.up||0:0)),[1,1,1],b.hit?5:2)};
     if(!hold||classic()&&hold<=100)mine.forEach(b=>flip(0,b));
-    for(const l of NBS){if(l.k===null||classic()&&(!l.k||l.k>100))l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92)ball(l.o+wx(l.b.x)+dx,0,wz(l.b.y),hex(COLORS[l.col]||[45,95,200]))}
+    for(const l of NBS){if(l.k===null||classic()&&(!l.k||l.k>100))l.pins.forEach(b=>flip(l.o,b));if(l.wait<=0&&l.b.y>-92&&!(classic()&&wz(l.b.y)>BZ))ball(l.o+wx(l.b.x)+dx,0,wz(l.b.y),hex(COLORS[l.col]||[45,95,200]))}
     if(mineBall)ball(wx(mineBall[0])+dx,0,wz(mineBall[1]),hex(mineBall[2]||[45,95,200]));
   }
   gl.depthMask(true);gl.disable(3042);gl.disable(2960);gl.uniform1f(uAl,1);gl.uniform1f(uRefl,0);
@@ -796,81 +796,27 @@ function neighbourReturn(l){
   if(r&&r.t>=0){if(r.t<120){const z=END+(HOOD_Z-.3-END)*r.t/120;ball(.36,z,r.c,z*5)} // rolls home in its own colour
     else if(r.t>=(classic()?122:160)){const s0=classic()?122:160,q=Math.min(1,(r.t-s0)/(BACK_END-160)),z=from+(OUT_Z-from)*q;ball(SHELF,z,r.c,z*5)}}
 }
-const NBS=[newLane(-6.2),newLane(6.2)];
+const NBS=[newLane(-6.2),newLane(6.2),newLane(-12.4),newLane(12.4)];
 const bowlers={},bowler=c=>bowlers[c]||=window.GirlBowler(gl,pr,c); // each character is loaded when first needed
 const charOf=p=>p?.ch||(p?.g==='f'?'girl':'boy');
 let girl=bowler('boy'),shownBy=null,third=0,girlX=100;
 let BT=null,BT_K=0,heldNow=0;const BT_END=250,mix1=(a,b,t)=>a+(b-a)*t;
 window.backThrow=()=>{if(!BT&&girl.back)BT={t0:performance.now(),col:heldNow,from:[girl.x,.8,3]}};
 // the room behind you: a first version, to be filled later
-// ---------- free walking: the same scene, no new window ----------
-const WALK={on:false,x:0,z:1.5,yaw:0,jx:0,jy:0,t:0};
-const walkUi=(()=>{
-  const el=(css,text,tag='div')=>{const e=document.createElement(tag);e.style.cssText=css;e.textContent=text||'';return e};
-  const btn=el('position:fixed;right:10px;top:62px;z-index:8;width:auto;margin:0;padding:10px 14px;border-radius:14px;border:1px solid #7fe7ff;background:#161b36e6;color:#fff;font-size:14px','🚶 სიარული','button');
-  const pad=el('position:fixed;inset:56px 0 0;z-index:7;display:none;touch-action:none');
-  const stick=el('position:absolute;left:18px;bottom:40px;width:110px;height:110px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff55;touch-action:none');
-  const knob=el('position:absolute;left:32px;top:32px;width:46px;height:46px;border-radius:50%;background:#ffffffbb;pointer-events:none');
-  stick.append(knob);pad.append(stick);$('game').append(pad,btn);
-  const move=(x,y)=>{WALK.jx=x;WALK.jy=y;knob.style.transform=`translate(${x*32}px,${y*32}px)`};
-  stick.onpointerdown=stick.onpointermove=e=>{e.stopPropagation();if(e.type==='pointerdown')stick.setPointerCapture(e.pointerId);if(!stick.hasPointerCapture(e.pointerId))return;
-    const r=stick.getBoundingClientRect(),x=(e.clientX-r.left-55)/40,y=(e.clientY-r.top-55)/40,d=Math.max(1,Math.hypot(x,y));move(x/d,y/d)};
-  stick.onpointerup=stick.onpointercancel=()=>move(0,0);
-  let last=null; // dragging anywhere else turns the view
-  pad.onpointerdown=e=>{last=e.clientX;pad.setPointerCapture(e.pointerId)};
-  pad.onpointermove=e=>{if(last!==null){WALK.yaw+=(last-e.clientX)*.008;last=e.clientX}};
-  pad.onpointerup=pad.onpointercancel=()=>last=null;
-  btn.onclick=()=>{WALK.on=!WALK.on;Object.assign(WALK,{x:0,z:1.5,yaw:0,t:0});move(0,0);
-    pad.style.display=WALK.on?'block':'none';btn.textContent=WALK.on?'🎳 თამაშზე დაბრუნება':'🚶 სიარული';$('c').style.opacity=$('balls').style.opacity=WALK.on?0:1};
-  return{btn};
-})();
-// ---------- darts at the boards: against the computer, or a friend on another phone ----------
-const dartsUi=(()=>{
-  const el=(tag,css,text)=>{const e=document.createElement(tag);e.style.cssText=css;e.textContent=text||'';return e};
-  document.head.append(el('style','','.game{position:fixed;inset:0;background:#0d1020;z-index:20;display:flex;flex-direction:column;align-items:center;padding:8px;gap:6px}.game canvas{touch-action:none;max-width:100%;flex:1;min-height:0;object-fit:contain}.game .row{display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;max-width:480px}.game button{width:auto;margin:0}'));
-  const box_=el('div','position:fixed;left:50%;transform:translateX(-50%);bottom:170px;z-index:9;display:none;flex-direction:column;gap:8px;width:250px;text-align:center');
-  const css='margin:0;padding:12px;border-radius:14px;border:1px solid #ffb13b;background:#161b36f2;color:#fff;font-size:15px';
-  const solo=el('button',css,'🎯 დარტსი კომპიუტერთან'),pal=el('button',css,'🌐 დარტსი მეგობართან'),info=el('div','color:#ffd35a');
-  box_.append(solo,pal,info);$('game').append(box_);
-  let waiting=null;
-  const label=()=>{pal.textContent=waiting?'✖ გაუქმება':'🌐 დარტსი მეგობართან';if(!waiting)info.textContent=''};
-  const load=run=>{if(window.Darts)return run();const t=document.createElement('script');t.src='/darts.js';t.onload=run;t.onerror=()=>info.textContent='darts.js ვერ ჩაიტვირთა';document.head.append(t)};
-  const myName=()=>state?.players.find(p=>p.id===me)?.name||'მე';
-  solo.onclick=()=>{waiting?.close();load(()=>Darts.open(myName()))};
-  pal.onclick=()=>{
-    if(waiting){waiting.close();return}
-    const code=(prompt('დარტსის კოდი: შენ და მეგობარმა ერთი და იგივე ჩაწერეთ (მაგ. 1234)')||'').trim();if(!code)return;
-    let match=null,after=0,num=0,out=[],inbox=[],started=false,closed=false;
-    const net={send:m=>out.push({...m,n:++num}),take:()=>inbox.shift(),gone:false,
-      close:()=>{closed=true;waiting=null;label();api('table',{code,key:'darts0',leave:true}).catch(()=>{})}};
-    waiting=net;label();info.textContent='ველოდებით მეგობარს… კოდი: '+code;
-    (async function turn(){
-      if(closed)return;
-      try{
-        const r=await api('table',{code,key:'darts0',match,after,send:out.slice(0,8)});
-        if(closed)return;
-        if(r.gone){net.gone=true;return}
-        match=r.match;after=r.seq;out=out.filter(m=>m.n>r.ack);inbox.push(...r.msgs);
-        if(!started&&r.names.length===2){started=true;net.seat=r.seat;net.names=r.names;waiting=null;label();load(()=>Darts.open(myName(),net))}
-      }catch(e){if(!started){net.close();info.textContent=String(e);return}}
-      setTimeout(turn,300);
-    })();
-  };
-  return{show:on=>{box_.style.display=on?'flex':'none'}};
-})();
-function walkStep(){
-  const now=performance.now(),dt=Math.min(.05,(now-(WALK.t||now))/1000);WALK.t=now;
-  const fx=Math.sin(WALK.yaw),fz=-Math.cos(WALK.yaw),go=-WALK.jy*4*dt,side=WALK.jx*4*dt;
-  WALK.x=Math.max(-9,Math.min(9,WALK.x+fx*go-fz*side));WALK.z=Math.max(1,Math.min(19,WALK.z+fz*go+fx*side));
-}
-// the room behind the player, with the darts boards on its far wall
-function dartsRoom(){
-  box(0,-.14,12.5,20,.22,17,[.2,.1,.32],0);box(0,3,21,20,6,.3,[.17,.11,.34],0);
-  for(const x of[-10,10])box(x,3,12.5,.3,6,17,[.13,.09,.27],0);
-  for(const x of[-5,0,5]){box(x,2.3,20.8,2.4,2.8,.1,[.35,.23,.13],0);
-    [[1,[.08,.08,.08]],[.86,[.85,.19,.23]],[.76,[.94,.89,.76]],[.55,[.12,.54,.3]],[.46,[.08,.08,.08]],[.16,[.12,.54,.3]],[.07,[.85,.19,.23]]]
-      .forEach(([r,c],k)=>put(CYL,mul(T(x,2.3,20.72-k*.012),mul(R(1,0,Math.PI/2),S(r,.02,r))),c,3));
-    box(x,.01,17,1.8,.03,.14,[1,.7,.2],3)}
+const BZ=-21; // where the neighbours let go of the ball
+const FONT={L:'100100100100111',U:'101101101101111',C:'111100100100111',K:'101101110101101',Y:'101101010010010',A:'010101111101101',N:'101111111111101',E:'111100110100111',S:'111100111001111'};
+function ceiling(){
+  const z=MASK_Z+.4,C=[[1,.25,.7],[.25,.9,1],[1,.8,.15],[.45,.95,.4]];
+  // the big banner with its neon frame
+  box(0,6.4,z,13,1.9,.1,[.09,.06,.2],3);
+  for(const y of[5.4,7.4])box(0,y,z+.08,13.2,.09,.06,C[0],3);for(const x of[-6.6,6.6])box(x,6.4,z+.08,.09,2,.06,C[1],3);
+  [...'LUCKY LANES'].forEach((ch,i)=>{const f=FONT[ch];if(f)for(let k=0;k<15;k++)if(f[k]==='1')box((i-5)*1.05+(k%3-1)*.26,6.92-(k/3|0)*.26,z+.1,.23,.23,.05,[1,.84,.25],3)});
+  // side banners, pennants and a row of running lights
+  for(const x of[-11,-8.6,8.6,11]){const c=C[Math.abs(Math.round(x))%4];box(x,6.3,z,1.7,2.2,.08,c.map(v=>v*.45),3);box(x,6.3,z+.07,.8,.8,.04,c,3)}
+  for(let i=0;i<32;i++){const x=-15.5+i,on=((i+(clock>>3))%4)<2;box(x,5.05,z+.1,.16,.16,.08,C[i%4].map(v=>on?v:v*.35),3);box(x,7.9-.12*Math.sin(i*.8),z+.2,.5,.34,.04,C[(i+1)%4],3)}
+  // beams and hanging lamps of the roof
+  for(let q=END+3;q<-6;q+=5){box(0,8.4,q,32,.18,.3,[.2,.18,.34],0);
+    for(const x of[-9.3,-3.1,3.1,9.3]){box(x,8,q,.05,.7,.05,[.5,.52,.6],0);box(x,7.62,q,.7,.14,.5,[.14,.12,.26],0);box(x,7.53,q,.5,.05,.34,[1,.93,.72],3)}}
 }
 function backRoom(t){
   const Z=14,hit=Math.max(0,t-130),C=[[1,.25,.4],[.2,.8,1],[1,.8,.15],[.45,.9,.35],[.75,.4,1]];
@@ -907,7 +853,8 @@ neighbourTick=function(){
     live.forEach(p=>{const d=Math.pow(.96,l.pace);p.vx*=d;p.vy*=d;if(p.vy>0)p.vy*=-.35;if(p.x<8||p.x>192){p.x=p.x<8?8:192;p.vx*=-.5}p.y=Math.max(-120,p.y);step(p,1)});
     if(!l.sent&&b.y<-95){l.sent=true;l.back={c:l.col,t:-90}} // into the pit: 1.5 s to fall out of sight, then the trip back
     if(l.k===null&&b.y<-95&&++l.out>100)l.k=0; // let the pins finish falling before the sweep
-    else if(l.k!==null&&++l.k>=200){const left=l.keep;l.second=!l.second&&left.length>0;l.pins=SPOTS.map((_,i)=>body(i,!l.second||left.includes(i)));newBall(l);l.wait=240+Math.random()*360}
+    else if(l.k!==null&&++l.k>=200){const left=l.keep;l.second=!l.second&&left.length>0;l.pins=SPOTS.map((_,i)=>body(i,!l.second||left.includes(i)));newBall(l);l.wait=240+Math.random()*360;
+      }
     else if(l.k===100)l.pins.forEach(p=>{if(p.hit)p.gone=true});
     if(l.k===0)l.keep=l.second?[]:l.pins.map((p,i)=>i).filter(i=>!l.pins[i].gone&&!l.pins[i].hit);
   }
@@ -1120,7 +1067,7 @@ draw=function(){
   // classic lane: after a strike or a gutter ball the camera closes in on the bowler's face
   // throwing behind you: its own little animation, and the camera swings round to see it
   const bt=BT?(performance.now()-BT.t0)/16.7:0;if(BT&&(bt>BT_END||!withGirl)){if(BT.col!==null)girl.keep(BT.col);BT=null}
-  BT_K+=((BT?1:0)-BT_K)*.08;
+  BT_K=0; // the camera stays on the lane while the ball comes back
   if(BT_K>.002){const a=BT_K*Math.PI,k=BT_K*BT_K*(3-2*BT_K),gz=girl.face?girl.face.z:2.3,
       eye=[girl.x*.6+1.3*k-Math.sin(a)*5.5,3.1,gz+Math.cos(a)*5.5],cy=Math.cos(a),sy=Math.sin(a);
     eye.forEach((v,i)=>E[i]=mix1(E[i],v,k));
@@ -1131,11 +1078,6 @@ draw=function(){
     const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const fw=unit(to.map((a,i)=>a-eye[i])),rt=unit(cross(fw,[0,1,0])),up=cross(rt,fw);
     eye.forEach((a,i)=>E[i]=a);look=[rt[0],up[0],-fw[0],0,rt[1],up[1],-fw[1],0,rt[2],up[2],-fw[2],0,-dot(rt,eye),-dot(up,eye),dot(fw,eye),1]}
-  walkUi.btn.style.display=classic()?'':'none';
-  dartsUi.show(WALK.on&&WALK.z>12);
-  if(WALK.on){walkStep();const cy=Math.cos(WALK.yaw),sy=Math.sin(WALK.yaw);
-    E[0]=WALK.x-sy*5.5;E[1]=3.1;E[2]=WALK.z+cy*5.5;
-    look=mul([1,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,1],mul([cy,0,-sy,0,0,1,0,0,sy,0,cy,0,0,0,0,1],T(-E[0],-E[1],-E[2])))}
   V=mul(proj,look);gl.uniformMatrix4fv(uV,false,V);gl.uniform3fv(uE,E);applyTheme();gl.uniform3fv(U('fg'),TH.fog);gl.clearColor(...TH.sky,1);gl.clear(17664);
   {const[x0,y0]=shown[0];if(!low&&!beach())reflections(!wind&&!hold&&(frames||pending||!held()&&!away()&&!bare())&&x0>18&&x0<182&&y0>-92?[x0,y0,COLORS[ballColor(who())]]:null)}
   const len=4-END,mid=(4+END)/2,steel=[.5,.52,.55],bch=beach();
@@ -1156,7 +1098,6 @@ draw=function(){
     }
     backWall(o,i);decor(o,i);
     if(classic())for(const e of[-1,1]){box(o+e*2.29,-.04,4.1,.64,.1,12.6,[.46,.29,.15],0);box(o+e*2.29,.012,-2.2,.64,.006,.07,[.75,.77,.8],9)}
-    if(Math.abs(i)>1){SPOTS.forEach((_,k)=>{ring(o,k);drawPin(o,body(k))});machine(o,0,[],[])}
   }
   if(party&&!bch)for(const o of[-6.2,0,6.2])for(let j=0;j<16;j++){const z=3-j*len/16;if((j+(clock>>2))%4<1)for(const e of[-1,1])box(o+e*2.6,.045,z,.06,.012,.4,hue(j*.4+clock*.03),3)}
   if(!bch)box(0,6,END-2.2,cine()?18:30,12,.1,TH.wall,3);
@@ -1165,7 +1106,7 @@ draw=function(){
     machine(l.o,l.k||0,l.keep||[],l.pins);
     l.pins.forEach((p,i)=>{if(!p.gone&&!p.hit)ring(l.o,i)});
     if(!l.k)l.pins.forEach(p=>{if(!p.gone)drawPin(l.o,p)});
-    if(l.wait<=0){const y=l.b.y;if(y<-92)l.f=(l.f||0)+n;else l.f=0;drawBall(l.o,l.b.x,y,l.col,l.f,(350-y)*K3/.31)}
+    if(l.wait<=0&&!(classic()&&wz(l.b.y)>BZ)){const y=l.b.y;if(y<-92)l.f=(l.f||0)+n;else l.f=0;drawBall(l.o,l.b.x,y,l.col,l.f,(350-y)*K3/.31)}
   }
   // your lane
   if(hold){
@@ -1215,11 +1156,11 @@ draw=function(){
     if(wind||want!==null||!frames&&!pending&&!hold)girlX=shown[0][0]>-500?shown[0][0]:100;
     const mine=state?.turn===me;
     const gw=BT?(bt<48?48-bt:0):wind,gf=BT?(bt>=48&&bt<78?78-bt:0):follow;
-    const hand=girl.draw(V,WALK.on?{ballX:100,wind:0,follow:0,roam:{x:WALK.x,z:WALK.z,face:Math.PI-WALK.yaw}}:{ballX:girlX,wind:gw,follow:gw?0:gf,want:BT?(bt<48?BT.col:null):want,spot:c=>rackSpot(c,mine),instant:!mine,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
+    const hand=girl.draw(V,{ballX:girlX,wind:gw,follow:gw?0:gf,want:BT?(bt<48?BT.col:null):want,spot:c=>rackSpot(c,mine),instant:!mine,aim:phase==='ang'&&!!drag?.aiming,draw:drag?(drag.p||0)*(1-.3*Math.min(1,(drag.up||0)/.2)):0,mood,k:mk,time:180-emoteWait,now:clock,oz:window.girlZ||0});
     inHand=want!==null;
     window.girlBusy=girl.busy||!!BT;window.girlHas=girl.hasBall&&!girl.busy;
     window.girlBack=girl.back&&mine;if(!BT)heldNow=want;else if(bt<48)BT.from=[...hand];
-    if(girl.hasBall&&!WALK.on){const id=girl.hand;
+    if(girl.hasBall){const id=girl.hand;
       put(BALL,mul(T(...hand),S(.3,.3,.3)),COLORS[id]?hex(COLORS[id]):[.17,.37,.78],10+(id||0));
       for(const h of girl.holes)put(BALL,mul(T(...hand.map((v,i)=>v+(h[i]-v)*.89)),S(.036,.036,.036)),[.015,.015,.02],3);
       const w=V[3]*hand[0]+V[7]*hand[1]+V[11]*hand[2]+V[15];
@@ -1227,7 +1168,7 @@ draw=function(){
     else window.heldBall=null
     if(!$('unlock').hidden)placeUnlock();
   }
-  if(classic()&&WALK.on)dartsRoom();else if(classic()&&BT_K>.002)backRoom(BT?bt:0);
+  if(classic())ceiling();
   const[bx,y]=shown[0];
   fallT=y<-92?fallT+n:0;
   if(curT>=0){curT+=n;if(curT>110||(rolling&&y>0))curT=-1}
@@ -1249,6 +1190,8 @@ draw=function(){
     else if(u&&thrower&&(thrower===me)===mine)out.push(ballColor(u)||0);
     const near=classic()&&girl.ready&&!cine();if(near)gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,PUSH)));
     returner(x,out,ret&&!!ret.mine===mine?ret:null,mine?'me':'them');if(near)gl.uniformMatrix4fv(uV,false,V)}}
+  if(classic()){const near=girl.ready&&!cine();if(near)gl.uniformMatrix4fv(uV,false,mul(V,T(0,0,PUSH)));
+    for(const x of[-9.3,9.3])returner(x,[],null,x<0?'far1':'far2');if(near)gl.uniformMatrix4fv(uV,false,V)}
   if(party&&!cheered)party_(word);cheered=party>0;
   if(rolling&&!threw)whoosh();threw=!!rolling;
   rumble(!!rolling&&!dramaOn()&&!impact&&shown[0][0]>-500&&shown[0][1]>-92,shown[0][0],shown[0][1]);
